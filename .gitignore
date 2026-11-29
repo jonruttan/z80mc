@@ -1,0 +1,16 @@
+# Built files are not committed (docs/layout.md).  resources/ keeps
+# others' files as published, built ones among them, so these rules
+# name only our own folders.
+/*/src/**/*.hex
+/*/src/**/*.HEX
+/*/src/**/*.lst
+/*/src/**/*.LST
+/*/src/**/*.bin
+/*/src/**/*.com
+/*/src/**/*.COM
+/*/src/**/*.rel
+/*/src/**/*.prn
+/*/src/**/*.sym
+/tools/src/cpmdisk/cpmdisk
+
+.DS_Store

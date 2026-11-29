@@ -1,0 +1,73 @@
+# Layout
+
+Everything for the Z80 Membership Card goes in this repo: what others
+published, and what is made here. The top level says whose a thing is,
+and then what kind of thing it is.
+
+```
+README.md
+docs/                our own writing: this, notes, how things build
+resources/           others' work, exactly as published
+  archive/           the downloads themselves, byte for byte
+  docs/              manuals, schematics, application notes
+  roms/v15/          ZMCv15.zip unpacked
+  sdcard/            SD-CARD.zip unpacked
+roms/src/NAME/       firmware for the card's ROM
+cpm/src/NAME/        CP/M programs
+  include/           includes the CP/M programs share
+tools/src/NAME/      programs that run on the host
+lib/src/NAME/        Z80 routines for any program to include
+```
+
+## resources/
+
+Others' work, kept as they published it, so there is always a copy of
+the original.
+
+- A file in `resources/` is never edited, not even to fix it.
+- `archive/` holds each download as it came: ZMCv15.zip, SD-CARD.zip,
+  SD-CARD-BIGBOOT.zip and CPMDEv13.zip.
+- An unpacked folder holds exactly what its archive does, with nothing
+  added and nothing built from it: `roms/v15` is ZMCv15.zip, and
+  `sdcard` is SD-CARD.zip.
+- A new download goes in `archive/`. Unpack it beside the others only
+  when its files are used.
+
+## Our work: KIND/src/NAME
+
+- `KIND` is the kind of thing: `roms`, `cpm`, `tools` or `lib`. A new
+  kind gets a new top-level folder in the same shape.
+- `NAME` is one program, or one firmware line, with all its sources in
+  its own folder.
+- To change something from `resources/`, copy it to `KIND/src/NAME`
+  first, under a name of its own, and list it under Origins below.
+- Built files (`.hex`, `.lst`, `.bin`, `.com`, `.rel`, `.prn`) are not
+  committed. Each `NAME` is built from its folder; `.gitignore` keeps
+  the outputs out.
+
+## Origins
+
+What here started as someone else's file:
+
+| Here | From |
+|---|---|
+| `roms/src/v15jr/` | `resources/roms/v15/`: v1.5 with INITFAT taking partition type 0Eh (v1.5.1); `BASICZ80.ASM` is unchanged, copied for the INCLUDE |
+| `cpm/src/sdtest/sdtest.asm` | `resources/sdcard/Z80MC_GO.ASM`, changed |
+
+## Building
+
+From the program's folder, with asmx:
+
+    cd roms/src/v15jr && asmx -e -C Z80 -o ZMCV15.ASM.hex ZMCV15.ASM
+    cd cpm/src/sd && asmx -e -C Z80 -b 0x100 -o cpm-sd.bin cpm-sd.asmx
+
+`cpm/src/cd/Makefile` builds with M80 and L80 under a CP/M emulator.
+
+## Outside this repo
+
+Whole projects with their own history stay as their own clones, beside
+this repo:
+
+- asmx, the assembler: `../asmx`
+- z80pack and z80ex, emulators: `../../z80pack`, `../../z80ex`
+- the Z80MC I/O board: `../../z80mc-io-board`
