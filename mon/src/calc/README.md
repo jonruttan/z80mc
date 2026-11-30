@@ -38,16 +38,25 @@ several keys, as in the panel. F+keys are the commands:
 | Keys | |
 |---|---|
 | F+D | enter |
-| F+5 | the tree of operations: 8 / 2 up and down, 6 or D in, 4 or B out, D does it |
+| F+5 | the tree of operations, open where it was left: 8 / 2 up and down, 6 or D in, 4 or B out, D does it |
 | F+8 / F+2 | the base: `HEX` `dEC` `SiGnEd` `bin` `oct` `rEAL` `FLAGS` `CHAr` `FiXEd`, round and round. Also `F+5 > bASE`. A real has `rEAL`, `HEX` (its four bytes) and `FLAGS` |
 | F+4 / F+6 | slide a real's digits; the binary line's nibble to the left / right. While typing, F+4 rubs out |
 | F+A | again: the last operation, or the recording |
 | F+C | nothing yet: it switches view across the app. Swap is `F+5 > StAC > SuAP` |
 | F+3 | undo (8 are kept) |
 | F+B | clear: drops a number being typed, else clears X; twice running, clears the stack |
-| F+7 | help on what is in front of you (plain 7 in the tree). In help: 2 / 8 lines, 6 / 4 slide a window (with F, one character), 4 at the start, 5 or B back, F leaves |
+| F+7 | help on what is in front of you (plain 7 in the tree). In help: 2 / 8 lines, 6 / 4 slide a window (with F, one character), 4 at the start, 5 or B back, F leaves, D goes to the manual (`F+5 > HELP`) |
 | F+9 | record keys; F+9 again stops, F+A plays |
 | F+E | back to the monitor |
+
+## Help
+
+F+7 is help on what is in front of you: the line, the tree's item, LooK.
+`F+5 > HELP` is the manual: `StArt hEYS tYPinG bASES StACh trEE rEALS
+FLAGS rECord`. D in any help goes to it.
+
+A key that means nothing where it is says `no hEY`; a number that does
+not fit says `too biG`.
 
 ## Signs
 
@@ -55,7 +64,9 @@ On the `d` line (`SiGnEd`) C is the sign: `1 2 3 C` is -123. C on a
 number already there, on the `d` or the `r` line, changes its sign.
 
 On the `dEC` and `SiGnEd` lines E, then a digit, puts that many 0s after
-the number: `1 E 4` is 10000.
+the number: `1 E 4` is 10000. D there is the point: the number becomes
+a real, typed on on the `r` line. A digit on `FLAGS`, `CHAr` or `FiXEd`
+starts a number on the line last typed on.
 
 ## Reals
 

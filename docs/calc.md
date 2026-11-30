@@ -215,6 +215,17 @@ The line shows `u    1E` until the digit comes. One that doesn't fit the
 word says `Err`, so `1 E 5` does in 16 bits; on the `r` line it is a
 real, and fits.
 
+**The point on a decimal line**: D on the `u` or `d` line is the point
+too. The digits typed so far become a real's and the typing goes on on
+the `r` line: `1 2 D 5` on `dEC` is 12.5.
+
+**A digit on a line that takes none** (`FLAGS`, `CHAr`, `FiXEd`) starts
+a number on the line last typed on, so there is no going back first.
+
+**Why not**: a key that means nothing where it is says `no hEY`, and a
+number that does not fit says `too biG`. `Err` is left for sums that
+can't be done.
+
 **Typing a real**: on the hex keypad, A-F aren't digits in decimal, so
 three of them do the rest. D is the decimal point, E starts the
 exponent, and C changes the sign of the number, or of the exponent once
@@ -325,10 +336,15 @@ F+E are never commands.
 ### The tree
 
 Each list opens on its first item, and a setting on its current value.
+**F+5 opens the tree where it was left**, so the next sum is a key or
+two from the last: after `Add`, `Sub` is `F+5 2 D`. A setting's list
+shuts first, to open again on what is set. 4 or B goes back out to the
+top.
 
 ```
 -bASE    HEX dEC SiGnEd bin oct rEAL FLAGS CHAr inSt FiXEd
 -AritH   Add Sub Prod div rESt nEG AbS inC dEC JrEL
+-StAC    LooK SuAP droP roLL LASt CLr CLEAr
 -LoGiC   And or Xor CPL
 -SHiFt   SLA SrA SrL rLC rrC rL rr
 -bit     bit SEt rES onES LEAd tAiL LEFt riGht FLiP hiLo nibS SiGn
@@ -338,10 +354,10 @@ Each list opens on its first item, and a setting on its current value.
 -CArrY   AdC SbC CP dAA SCF CCF
 -bLoc    SuM Cr16
 -dbL     d Prod   d div   d rESt
--StAC    LooK SuAP droP roLL LASt CLr CLEAr
 -in      Ad bYtE PAir
 -out     Goto bYtE PAir bACh
 -SEt     SizE > 16 bit, 8 bit     AnGLE > dEG, rAd
+-HELP    StArt hEYS tYPinG bASES StACh trEE rEALS FLAGS rECord
 ```
 
 `Xor` keeps the hard X, as the handbook does, because it is the
@@ -349,6 +365,11 @@ instruction's name. `Prod` and `rESt` stand in for MUL and MOD, which
 need an M.
 
 ## Help, everywhere
+
+**The manual is in the tree**: `F+5 > HELP` lists `StArt hEYS tYPinG
+bASES StACh trEE rEALS FLAGS rECord`, each a page or two of lines read
+like any help. From any help, D goes there, so F+7 then D reaches it
+from anywhere. Every line's help ends `d MorE HELP`.
 
 **F+7 is help on whatever is in front of you**, and it should be that
 in every view of the app, not only here. In the menus and the tree,
