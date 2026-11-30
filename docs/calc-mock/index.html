@@ -638,30 +638,45 @@ function octValue(s) {
 }
 const parseReal = s => Number(s.replace(/E$/, 'E0').replace(/E-$/, 'E-0').replace(/^-?\./, m => m.replace('.', '0.')) || '0');
 function digit(k) {
-  const l = curLine();
-  if ('udr'.includes(l) && (k === 0xA || k === 0xB || k === 0xF))   // not digits here: add, take away, multiply
-    return doOp(k === 0xA ? OPS.Add : k === 0xB ? OPS.Sub : OPS.Prod);
-  if (l === 'r') {                                     // 0-9, D the point, E the exponent, C the sign
-    if (!C.typing && k === 0xC) return doOp(OPS.nEG);  // C on a finished number changes its sign
-    if (!C.typing) { if (k > 9 && k !== 0xD) return say('Err', 500); startTyping('r', 'r'); C.lname.r = 'r'; }
+  const l = curLine(), flipE = b => b[0] === '-' ? b.slice(1) : '-' + b;
+  // The decimal lines: A B C D are the sums, F the point, E the sign and (twice) the exponent.
+  if ('udr'.includes(l) && k >= 0xA && k <= 0xD) return doOp([OPS.Add, OPS.Sub, OPS.Prod, OPS.div][k - 0xA]);
+  if ((l === 'u' || l === 'd') && k === 0xF) {          // the point: the digits so far become a real's
+    const t = C.typing;
+    if (t && t.exp) return say('no hEY', 500);
+    if (!t) { startTyping('r', 'r'); C.typing.buf = '.'; }
+    else { const mag = t.neg ? (-C.x) & mask() : C.x; C.typing = { type: 'r', line: 'r', buf: (t.neg ? '-' : '') + mag + '.' }; }
+    C.lname.r = 'r'; C.x = real(parseReal(C.typing.buf) || 0); return;
+  }
+  if (l === 'r') {
+    if (!C.typing && k === 0xE) return doOp(OPS.nEG);  // E on a finished number changes its sign
+    if (!C.typing) { if (k > 9 && k !== 0xF) return say('no hEY', 500); startTyping('r', 'r'); C.lname.r = 'r'; }
     const t = C.typing;
     let b = t.buf;
     if (k <= 9) b += k;
-    else if (k === 0xD) { if (b.includes('.') || b.includes('E')) return say('Err', 500); b += '.'; }
-    else if (k === 0xE) { if (b.includes('E') || !/[0-9]/.test(b)) return say('Err', 500); b += 'E'; }
-    else if (k === 0xC) { b = b.includes('E') ? b.replace(/E(-?)/, (m, s) => s ? 'E' : 'E-') : (b[0] === '-' ? b.slice(1) : '-' + b); }
-    else return say('Err', 500);
+    else if (k === 0xF) { if (b.includes('.') || b.includes('E')) return say('no hEY', 500); b += '.'; }
+    else if (k === 0xE) {
+      if (b.includes('E')) b = b.replace(/E(-?)/, (m, sg) => sg ? 'E' : 'E-');          // in the exponent: its sign
+      else if (prevE) { if (!/[0-9]/.test(b)) return say('no hEY', 500); b = flipE(b) + 'E'; }   // E twice: the exponent
+      else { b = flipE(b); lastE = true; }                                              // E: the sign
+    }
+    else return say('no hEY', 500);
     t.buf = b; const v = parseReal(b); if (Number.isFinite(v)) C.x = real(v);
     return;
   }
-  if (l === 'd' && k === 0xC) {                        // the signed line: C is the sign
-    if (!C.typing) return doOp(OPS.nEG);
-    C.typing.neg = !C.typing.neg; C.x = (-C.x) & mask(); return;
-  }
-  if ((l === 'u' || l === 'd') && k === 0xE) {          // the decimal lines: E, then how many 0s
+  if (l === 'd' && k === 0xE) {                        // the signed line: E the sign, twice the power of ten
     const t = C.typing;
-    if (!t || t.exp) return say('Err', 500);
-    t.exp = 1; t.mant = t.neg ? (-C.x) & mask() : C.x; return;
+    if (!t) return doOp(OPS.nEG);
+    if (t.exp) return say('no hEY', 500);
+    t.neg = !t.neg; C.x = (-C.x) & mask();
+    if (prevE) { t.exp = 1; t.mant = t.neg ? (-C.x) & mask() : C.x; } else lastE = true;
+    return;
+  }
+  if (l === 'u' && k === 0xE) {                        // no sign here: one E is the power, a second passes
+    const t = C.typing;
+    if (t && t.exp === 1 && prevE) return;
+    if (!t || t.exp) return say('no hEY', 500);
+    t.exp = 1; t.mant = C.x; lastE = true; return;
   }
   const base = BASE[l];
   if (!base || k >= base) return say('Err', 500);
@@ -720,8 +735,8 @@ const OPHELP = {
   SuAP: ['x and y', 'suapped'],
 };
 const LINEHELP = {
-  h: ['hex', 'type 0-f'], u: ['unsigned', 'type 0-9', 'e tens 1e4'], d: ['signed', 'type 0-9', 'c sign', 'e tens 1e4'],
-  b: ['binary', 'type 0 1', 'f4 f6 page'], o: ['octal', 'byte by byte'], r: ['real', '0-9', 'd point', 'e exponent', 'c sign'],
+  h: ['hex', 'type 0-f'], u: ['unsigned', 'type 0-9', 'e tens 1e4', 'f point: real', 'a add b sub', 'c prod d div'], d: ['signed', 'type 0-9', 'e sign', 'ee tens 1ee4', 'f point: real', 'a add b sub', 'c prod d div'],
+  b: ['binary', 'type 0 1', 'f4 f6 page'], o: ['octal', 'byte by byte'], r: ['real', '0-9 f point', 'e sign', 'ee exponent', 'then e its sign', 'a add b sub', 'c prod d div'],
   F: ['flags', 's z h p n c'], c: ['lou byte', 'as a char'], i: ['x as opcode', 'bytes'], q: ['8.8 fixed', 'point'],
 };
 const seg7 = t => t.replace(/[a-z]/g, ch => 'bdhinoqrtuy'.includes(ch) ? ch : ch.toUpperCase());
@@ -771,10 +786,11 @@ function play() {
 let msg = null, msgUntil = 0, shiftLatch = false, shiftHeld = false;
 const said = [];
 function say(t, ms = 900) { if (playing && t !== 'Err') return; msg = t; msgUntil = performance.now() + ms; said.push(t); if (said.length > 12) said.shift(); }
-let clrArm = false, prevClr = false;
+let clrArm = false, prevClr = false, lastE = false, prevE = false;
 function press(code) {
   const k = code & 15, sh = (code & 0xF0) === 0x90;
   prevClr = clrArm; clrArm = false;
+  prevE = lastE; lastE = false;
   if (!(sh && (k === 4 || k === 6))) C.slide = 0;      // any other key, and the number is seen from its start
   msg = null;
   if (sh && k === 0) return say('rESEt', 1000);
@@ -859,7 +875,7 @@ addEventListener('keyup', e => { if (e.key === 'Shift') shiftHeld = false; });
 
 // ---- drawing ----
 const HELP = [
-  ['0–F', 'Digits in the line\'s base. r line: 0–9, D point, E exponent, C sign. u, d and r lines: A adds, B subtracts, F multiplies. u and d lines: 0–9, E then a digit for that many 0s (1 E 4 is 10000); d: C sign. b line: 0 and 1'],
+  ['0–F', 'Digits in the line\'s base. On the dEC, SiGnEd and rEAL lines: 0–9; F the point (on dEC and SiGnEd it makes the number a real); E the sign, E twice the exponent or power of ten, and E in the exponent its sign; A add, B subtract, C multiply, D divide'],
   ['F+D', 'Enter: X is copied into Y, and the number ends'],
   ['F+5', 'The tree of operations; D or 5 does one'],
   ['F+A', 'Again: the last operation (or the recording) once more'],

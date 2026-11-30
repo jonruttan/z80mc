@@ -9,7 +9,11 @@ def nav(*path):
         k += ['2'] * n + ['\r']
     return k
 REAL = ['/2'] * 5           # from h to the r line
+# the reals' keys: F the point, E the sign, E twice the exponent.  The sums below
+# are written with . for the point, - for the sign and e for the exponent.
+NEW = {'d': ['f'], 'c': ['e'], 'e': ['e', 'e']}
 def t(name, keys, show=3):
+    keys = [n for k in keys for n in NEW.get(k, [k])]
     out = run('../calc.hex', keys)
     print('%-22s %s' % (name, ' | '.join(l[:7].rstrip() + (l[7:] if '*' in l[8:] else '') for l in out[-show:])))
 SCI = lambda i: nav('SCi', i)

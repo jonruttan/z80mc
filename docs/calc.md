@@ -184,8 +184,8 @@ A word has ten lines:
 | line | 16 bits | 8 bits | typing |
 |---|---|---|---|
 | h hex | `h  3E05` | `h    F6` | 0-F |
-| u unsigned | `u 15877` | `u   246` | 0-9, E a power of ten |
-| d signed | `d 15877` | `d   -10` | 0-9, C the sign, E a power of ten |
+| u unsigned | `u 15877` | `u   246` | 0-9, and the letters below |
+| d signed | `d 15877` | `d   -10` | 0-9, and the letters below |
 | b binary, a nibble at a time | `bC 0011` | `b4 1111` | 0 and 1 |
 | o octal, byte by byte | `o076005` | `o   366` | 0-7 |
 | r as a real | `r 15877` | `r   246` | a real: starts a new number |
@@ -198,30 +198,37 @@ A real has three:
 
 | line | | typing |
 |---|---|---|
-| r the value | `r3.1415` (slides), `r-0.001`, `r1.5E-3` | 0-9, D the point, E the exponent, C the sign |
+| r the value | `r3.1415` (slides), `r-0.001`, `r1.5E-3` | 0-9, and the letters below |
 | h its IEEE bytes | `h40490FdB` (slides) | a word: starts a new number |
 | F the flags | `F------` | none |
 
 `u` and `d` are printf's `%u` and `%d`. The sign of `d` sits against the
 digits: `d    -1`, `d-32768`.
 
-**Typing a negative number**: on the `d` line, C is the sign, as it is
-for a real: `1 2 3 C` is -123, and C again is 123. On either line, C on
-a number already there changes its sign, as `nEG` does.
+**The decimal lines' letters.** On `u`, `d` and `r` the keys A to F
+are not digits, so they do the rest:
 
-**Powers of ten**: on the `u` and `d` lines E, then one digit, puts
-that many 0s after the number: `1 E 4` is 10000 and `6 5 E 3` is 65000.
-The line shows `u    1E` until the digit comes. One that doesn't fit the
-word says `Err`, so `1 E 5` does in 16 bits; on the `r` line it is a
-real, and fits.
+| key | on `u` `d` `r` |
+|---|---|
+| A B C D | add, subtract, multiply, divide: `1 2 F+D 3 A` is 15, with no trip to the tree |
+| F | the decimal point. On `u` and `d` the digits typed so far become a real's and the typing goes on on the `r` line: `1 2 F 5` is 12.5 |
+| E | the sign: of the number being typed, or of one already there (as `nEG`) |
+| E E | twice running, the exponent instead: `1 F 5 E E 3` is 1.5E3. On `d` it is a power of ten, one digit: `5 E E 2` is 500 |
+| E in the exponent | the exponent's sign: `1 F 5 E E E 3` is 1.5E-3 |
 
-**Sums without the tree**: on the `u`, `d` and `r` lines A, B and F are
-not digits, so A adds, B takes away and F multiplies: `1 2 F+D 3 A` is
-15. On `HEX` they are digits still, and the tree has the sums.
+So the sign needs no key of its own: E means "the sign of the part I am
+in", and doubling it moves on to the exponent. The `u` line has no
+sign, so there one E is the power of ten (`1 E 4` is 10000) and a second
+is let pass. On `HEX` all six are digits still, and the tree has the
+sums.
 
-**The point on a decimal line**: D on the `u` or `d` line is the point
-too. The digits typed so far become a real's and the typing goes on on
-the `r` line: `1 2 D 5` on `dEC` is 12.5.
+A power of ten that doesn't fit the word says `too biG`, so `1 E 5`
+does in 16 bits; on the `r` line it is a real, and fits. The display has
+no decimal point, so the font's `.`, a low bar, is the point. **A real
+shows every digit it has, and F+4 / F+6 slide them**: `r3.1415`, then
+`r.14159`, on to `r415927`. The letter stays put, and so does the
+exponent, at the right: `r1.2E-5`, `r.23E-5`. Nothing is rounded to fit.
+At either end the slide just stops, as the panel's do.
 
 **A digit on a line that takes none** (`FLAGS`, `CHAr`, `FiXEd`) starts
 a number on the line last typed on, so there is no going back first.
@@ -229,16 +236,6 @@ a number on the line last typed on, so there is no going back first.
 **Why not**: a key that means nothing where it is says `no hEY`, and a
 number that does not fit says `too biG`. `Err` is left for sums that
 can't be done.
-
-**Typing a real**: on the hex keypad, A-F aren't digits in decimal, so
-three of them do the rest. D is the decimal point, E starts the
-exponent, and C changes the sign of the number, or of the exponent once
-E is typed. So `1 D 5 E C 3` is `1.5E-3`. The display has no decimal
-point, so the font's `.`, a low bar, is the point. **A real shows every
-digit it has, and F+4 / F+6 slide them**: `r3.1415`, then `r.14159`, on
-to `r415927`. The letter stays put, and so does the exponent, at the
-right: `r1.2E-5`, `r.23E-5`. Nothing is rounded to fit. At either end
-the slide just stops, as the panel's do.
 
 **Octal** is split octal, three digits per byte, as the opcode chooser
 thinks. `3E05` is `076 005`: x 0, y 7, z 6, which is `LD A,n`. Plain

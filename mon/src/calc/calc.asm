@@ -264,6 +264,10 @@ PRESS		LD	A,(CLRARM)	;was the last key F+B clearing X?
 		LD	(CLRPREV),A
 		XOR	A
 		LD	(CLRARM),A
+		LD	A,(ELAST)	;was the last key an E, for the sign?
+		LD	(EPREV),A
+		XOR	A
+		LD	(ELAST),A
 		LD	A,C		;any key but a slide: the number from its start
 		CP	94H
 		JR	Z,PRESSA
@@ -610,7 +614,8 @@ OPENT3		INC	A
 SETLISTS	DW	M_BASE,M_SIZE,M_ANG
 
 ; On the decimal lines, where they are not digits: A adds, B takes
-; away and F multiplies, with no trip to the tree.  B = the key.
+; away, C multiplies and D divides, with no trip to the tree.  B = the
+; key.
 QUICK		LD	A,B
 		LD	HL,I_ADD
 		CP	0AH
@@ -619,7 +624,10 @@ QUICK		LD	A,B
 		CP	0BH
 		JR	Z,QUICK1
 		LD	HL,I_PROD
-		CP	0FH
+		CP	0CH
+		JR	Z,QUICK1
+		LD	HL,I_DIV
+		CP	0DH
 		RET	NZ
 QUICK1		POP	DE		;not back to the digits
 		JP	DOITEM
@@ -640,22 +648,16 @@ WHY		XOR	A
 DIGIT		CALL	ELINE
 		CP	L_R
 		JP	Z,RDIGIT
-		CP	L_D		;on the signed line C is the sign
-		JR	NZ,DIGIT0
-		LD	A,B
-		CP	0CH
-		JP	Z,DSIGN
-		LD	A,L_D
-DIGIT0		CP	L_U		;on the decimal lines E is a power of ten
-		JR	Z,DIGIT00
-		CP	L_D
+		CP	L_U		;the decimal lines: A B C D are the sums,
+		JR	Z,DIGIT00	;E the sign and the power of ten, F the
+		CP	L_D		;point
 		JR	NZ,DIGIT01
 DIGIT00		LD	C,A
 		CALL	QUICK
 		LD	A,B
 		CP	0EH
-		JP	Z,DEXPKEY
-		CP	0DH		;and D is the point: the number is a real
+		JP	Z,DEKEY
+		CP	0FH		;the point: the number is a real
 		JP	Z,DPOINT
 		LD	A,C
 DIGIT01		LD	HL,BASES
@@ -707,8 +709,37 @@ DIGMAX		PUSH	HL
 DSETX		CALL	DMAG
 		JP	SETX
 
-; E on a decimal line: the number typed so far is kept, and the next
-; digit is how many 0s go after it: 1 E 4 is 10000.
+; E on a decimal line.  On the signed line it is the sign: of a number
+; already there, or of the one being typed; E twice running is the
+; power of ten instead.  The unsigned line has no sign, so one E is the
+; power, and a second is let pass.  C = the line.
+DEKEY		LD	A,C
+		CP	L_U
+		JR	Z,DEKEYU
+		LD	A,(CTYP)
+		OR	A
+		JP	Z,CHS
+		LD	A,(DEXP)
+		OR	A
+		JP	NZ,NOKEY
+		LD	A,(EPREV)
+		OR	A
+		JR	NZ,DEKEY2
+		INC	A
+		LD	(ELAST),A
+		JP	DSIGN1
+DEKEY2		CALL	DSIGN1		;the sign back as it was
+		JR	DEXPKEY
+DEKEYU		LD	A,(DEXP)
+		DEC	A
+		JR	NZ,DEKEYU1
+		LD	A,(EPREV)
+		OR	A
+		RET	NZ
+DEKEYU1		LD	A,1
+		LD	(ELAST),A
+; The number typed so far is kept, and the next digit is how many 0s go
+; after it: 1 E 4 is 10000.
 DEXPKEY		LD	A,(CTYP)
 		OR	A
 		JP	Z,NOKEY
@@ -741,7 +772,7 @@ DEXPD2		LD	A,2
 		LD	(DEXP),A
 		RET
 
-; D on a decimal line is the point: the digits so far become a real's,
+; F on a decimal line is the point: the digits so far become a real's,
 ; and the typing goes on on the r line.
 DPOINT		LD	A,(CTYP)
 		OR	A
@@ -760,16 +791,13 @@ DPOINT		LD	A,(CTYP)
 		LD	(CTYP),A
 		LD	A,L_R
 		LD	(RLINE),A
-		LD	B,0DH
+		LD	B,0FH
 		JP	RDIGIT
 
-; C on the signed line: the number being typed changes sign; a number
-; already there is negated, as nEG does.
-DSIGN		LD	A,(CTYP)
-		OR	A
-		JR	NZ,DSIGN1
+; The sign of a number already there: as nEG does.
 CHS		LD	HL,I_NEG
 		JP	DOITEM
+; The sign of the signed number being typed.
 DSIGN1		CALL	GETX
 		CALL	NEGHL
 		CALL	SETX
@@ -1612,11 +1640,11 @@ RDIGIT		CALL	QUICK
 		OR	A
 		JR	NZ,RDIG1
 		LD	A,B		;a number starts with a digit or the point;
-		CP	10		;C changes the sign of the one there
+		CP	10		;E changes the sign of the one there
 		JR	C,RDIG0
-		CP	0CH
+		CP	0EH
 		JP	Z,CHS
-		CP	0DH
+		CP	0FH
 		JP	NZ,NOKEY
 RDIG0		PUSH	BC
 		CALL	SNAP
@@ -1654,30 +1682,41 @@ RDIGP		LD	(HL),A
 		INC	HL
 		LD	(HL),0
 		JR	RPARSE
-RDIG3		CP	0DH		;D, the point
+RDIG3		CP	0FH		;F, the point
 		JR	NZ,RDIG4
 		LD	A,C
 		AND	3
 		JP	NZ,NOKEY
 		LD	A,'.'
 		JR	RDIGP
-RDIG4		CP	0EH		;E, the exponent
-		JR	NZ,RDIG5
+RDIG4		CP	0EH		;E: the sign.  Twice running: the exponent.
+		JP	NZ,NOKEY	;In the exponent: its sign.
 		BIT	1,C
-		JP	NZ,NOKEY
-		LD	A,D
+		JR	NZ,RDIG6
+		LD	A,(EPREV)
+		OR	A
+		JR	NZ,RDIG5
+		INC	A
+		LD	(ELAST),A
+		LD	HL,RSGN
+		LD	A,(HL)
+		XOR	1
+		LD	(HL),A
+		JR	RPARSE
+RDIG5		LD	A,D		;E again: the sign back, and the exponent
 		OR	A
 		JP	Z,NOKEY
+		PUSH	HL
+		LD	HL,RSGN
+		LD	A,(HL)
+		XOR	1
+		LD	(HL),A
+		POP	HL
 		LD	A,'E'
 		JR	RDIGP
-RDIG5		CP	0CH		;C, the sign: the exponent's once it is there
-		JP	NZ,NOKEY
-		LD	A,1
-		BIT	1,C
-		JR	Z,RDIG6
-		INC	A
 RDIG6		LD	HL,RSGN
-		XOR	(HL)
+		LD	A,(HL)
+		XOR	2
 		LD	(HL),A
 ; RTXT = the text as it reads, and its value into X.
 RPARSE		CALL	RTEXT
@@ -3811,7 +3850,7 @@ M_ARITH		DB	10
 I_ADD		ITM	K_OP,O_ADD,H_ADD,"Add   "
 I_SUB		ITM	K_OP,O_SUB,H_SUB,"Sub   "
 I_PROD		ITM	K_OP,O_PROD,H_PROD,"Prod  "
-		ITM	K_OP,O_DIV,H_DIV,"div   "
+I_DIV		ITM	K_OP,O_DIV,H_DIV,"div   "
 		ITM	K_OP,O_REST,H_REST,"rESt  "
 I_NEG		ITM	K_OP,O_NEG,H_NEG,"nEG   "
 		ITM	K_OP,O_ABS,H_ABS,"AbS   "
@@ -4087,10 +4126,10 @@ O_POKEW		OPN	C2,0,PPOKEW,P_PLAIN
 LINEHELP	DW	HL_H,HL_U,HL_D,HL_B,HL_O,HL_R,HL_F,HL_C,HL_Q
 
 HL_H		DB	"h  HEX",0,"tYPE 0-F",0,"F8 F2 bASE",0,"d MorE HELP",0,0
-HL_U		DB	"u  unSiGnEd",0,"tYPE 0-9",0,"E tEnS 1E4",0,"A Add b Sub",0,"F Prod",0,"F8 F2 bASE",0,"d MorE HELP",0,0
-HL_D		DB	"d  SiGnEd",0,"tYPE 0-9",0,"C SiGn",0,"E tEnS 1E4",0,"A Add b Sub",0,"F Prod",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_U		DB	"u  unSiGnEd",0,"tYPE 0-9",0,"E tEnS 1E4",0,"F Point: rEAL",0,"A Add b Sub",0,"C Prod d div",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_D		DB	"d  SiGnEd",0,"tYPE 0-9",0,"E SiGn",0,"EE tEnS 1EE4",0,"F Point: rEAL",0,"A Add b Sub",0,"C Prod d div",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_B		DB	"b  binArY",0,"tYPE 0 1",0,"F4 F6 PAGE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
-HL_R		DB	"r  rEAL",0,"0-9 d Point",0,"E EXPonEnt",0,"C SiGn",0,"A Add b Sub",0,"F Prod",0,"F4 F6 SLidE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_R		DB	"r  rEAL",0,"0-9 F Point",0,"E SiGn",0,"EE EXPonEnt",0,"tHEn E itS SiGn",0,"A Add b Sub",0,"C Prod d div",0,"F4 F6 SLidE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_O		DB	"o  oCtAL",0,"bYtE bY bYtE",0,"377 377",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_F		DB	"F  FLAGS",0,"S 2 h P n C",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_C		DB	"C  CHAr",0,"LoU bYtE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
@@ -4106,7 +4145,7 @@ H_DBL		DB	"doubLE",0,"uidth",0,0
 H_CONV		DB	"ConVErSionS",0,0
 H_HELP		DB	"HoU to uSE",0,"ALL oF it",0,0
 HT_START	DB	"CALC iS rPn",0,"tYPE A nuMbEr",0,"F+d EntEr",0,"tYPE AnotHEr",0
-		DB	"F+5 trEE",0,"2 d d: Add",0,"AnSuEr in X",0,"F+7 HELP on",0
+		DB	"F+5 trEE",0,"2 d d: Add",0,"or on dEC: A",0,"AnSuEr in X",0,"F+7 HELP on",0
 		DB	"AnYtHinG",0
 		DB	0
 HT_KEYS		DB	"PLAin: diGitS",0,"F+d EntEr",0,"F+5 trEE oF oPS",0,"F+A AGAin",0
@@ -4114,11 +4153,11 @@ HT_KEYS		DB	"PLAin: diGitS",0,"F+d EntEr",0,"F+5 trEE oF oPS",0,"F+A AGAin",0
 		DB	"F+4 F+6 SLidE",0,"F+4 rub out",0,"F+7 HELP",0,"F+9 rECord",0
 		DB	"F+E Monitor",0
 		DB	0
-HT_TYPE		DB	"HEX 0-F",0,"dEC 0-9",0,"SiGnEd C SiGn",0,"E tEnS 1E4",0
-		DB	"d Point: rEAL",0,"bin 0 1",0,"oct 0-7",0,"rEAL 0-9",0
-		DB	"d Point",0,"E EXPonEnt",0,"C SiGn",0,"C on A nuMbEr",0
-		DB	"CHAnGES SiGn",0,"on FLAGS CHAr",0,"FiXEd A diGit",0,"GoES to tHE",0
-		DB	"LASt bASE",0,"dEC SiGnEd rEAL",0,"A Add b Sub",0,"F Prod",0
+HT_TYPE		DB	"HEX 0-F",0,"bin 0 1",0,"oct 0-7",0,"dEC SiGnEd rEAL:",0
+		DB	"0-9",0,"F Point",0,"E SiGn",0,"EE tEnS 1EE4",0
+		DB	"EEE 1E-4 rEAL",0,"E on A nuMbEr",0,"CHAnGES SiGn",0,"A Add b Sub",0
+		DB	"C Prod d div",0,"F Point on dEC",0,"MAhES A rEAL",0,"on FLAGS CHAr",0
+		DB	"FiXEd A diGit",0,"GoES to tHE",0,"LASt bASE",0
 		DB	0
 HT_BASE		DB	"F+8 F+2 turn",0,"HEX dEC SiGnEd",0,"bin oct rEAL",0,"FLAGS CHAr",0
 		DB	"FiXEd 8.8",0,"LEFt LEttEr",0,"nAMES it",0,"bin: F+4 F+6",0
@@ -4352,6 +4391,8 @@ SLASH		DS	1
 CLRARM		DS	1
 TREEOK		DS	1		;the tree has been opened: it opens where it was left
 CTLINE		DS	1		;the line a word was last typed on
+ELAST		DS	1		;this key was E, the sign
+EPREV		DS	1		;the last key was
 DNEG		DS	1		;the signed number being typed is negative
 DEXP		DS	1		;its power of ten: 1 E typed, 2 the digit too
 DMANT		DS	2		;the number before the E

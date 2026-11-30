@@ -58,31 +58,29 @@ FLAGS rECord`. D in any help goes to it.
 A key that means nothing where it is says `no hEY`; a number that does
 not fit says `too biG`.
 
-## Sums
+## The decimal lines
 
-On the `dEC`, `SiGnEd` and `rEAL` lines A adds, B takes away and F
-multiplies, with no trip to the tree: `1 2 F+D 3 A` is 15. On `HEX`
-they are digits.
+On `dEC`, `SiGnEd` and `rEAL` the keys A to F are not digits:
 
-## Signs
+| Key | |
+|---|---|
+| A B C D | add, subtract, multiply, divide |
+| F | the point. On `dEC` and `SiGnEd` it makes the number a real, typed on on the `rEAL` line |
+| E | the sign, of the number being typed or of one already there |
+| E E | the exponent: `1 F 5 E E 3` is 1.5E3. On `SiGnEd`, a power of ten: `5 E E 2` is 500 |
+| E in the exponent | its sign: `1 F 5 E E E 3` is 1.5E-3 |
 
-On the `d` line (`SiGnEd`) C is the sign: `1 2 3 C` is -123. C on a
-number already there, on the `d` or the `r` line, changes its sign.
-
-On the `dEC` and `SiGnEd` lines E, then a digit, puts that many 0s after
-the number: `1 E 4` is 10000. D there is the point: the number becomes
-a real, typed on on the `r` line. A digit on `FLAGS`, `CHAr` or `FiXEd`
+`dEC` has no sign, so one E there is the power of ten: `1 E 4` is 10000.
+On `HEX` they are all digits. A digit on `FLAGS`, `CHAr` or `FiXEd`
 starts a number on the line last typed on.
 
 ## Reals
 
-Go to the `r` line (`rEAL`) and type: 0-9, D for the point, E for the
-exponent, C for the sign (the exponent's once E is typed). `1 D 5 E C 3`
-is 1.5E-3. A word on the `r` line shows as it counts, and the first
-digit starts a real. A word that meets a real in `Add`, `Sub`, `Prod`,
-`div`, `rESt` or `CP` becomes one; the logic and shift operations say
-`no rEAL`. `F+5 > SCi` has the functions, `ConSt` the constants and
-`Conv` the conversions; `SEt > AnGLE` chooses degrees or radians.
+A word on the `rEAL` line shows as it counts, and the first digit starts
+a real. A word that meets a real in a sum becomes one; the logic and
+shift operations say `no rEAL`. `F+5 > SCi` has the functions, `ConSt`
+the constants and `Conv` the conversions; `SEt > AnGLE` chooses degrees
+or radians.
 
 There is no cursor here, so memory goes by addresses on the stack:
 `PEEh > bYtE` and `PAir` read at X, `Put bY` and `Put PA` write X at Y.
