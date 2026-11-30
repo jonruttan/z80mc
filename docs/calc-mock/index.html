@@ -577,7 +577,7 @@ function fmtReal(v, w) {
   return 'Err';
 }
 function lineText(l, x = C.x, page = C.page) {
-  const r = s => l + String(s).padStart(6);
+  const r = s => l + (String(s) + (C.typing && C.typing.exp === 1 && C.typing.line === l ? 'E' : '')).padStart(6);
   if (C.typing && C.typing.line === l && (l === 'o' || l === 'r')) return r(C.typing.buf.slice(-6));
   if (isR(x)) {
     if (l === 'r') return r(fullReal(x.r));
@@ -656,6 +656,11 @@ function digit(k) {
     if (!C.typing) return doOp(OPS.nEG);
     C.typing.neg = !C.typing.neg; C.x = (-C.x) & mask(); return;
   }
+  if ((l === 'u' || l === 'd') && k === 0xE) {          // the decimal lines: E, then how many 0s
+    const t = C.typing;
+    if (!t || t.exp) return say('Err', 500);
+    t.exp = 1; t.mant = t.neg ? (-C.x) & mask() : C.x; return;
+  }
   const base = BASE[l];
   if (!base || k >= base) return say('Err', 500);
   if (!C.typing) { startTyping('w', l); C.lname.w = l; }
@@ -666,9 +671,11 @@ function digit(k) {
     return;
   }
   if (base === 10) {
-    const neg = C.typing.neg, mag = neg ? (-C.x) & m : C.x;
-    const v = mag * 10 + k, max = l === 'd' ? top() - 1 : m;
+    const t = C.typing, neg = t.neg, mag = neg ? (-C.x) & m : C.x, max = l === 'd' ? top() - 1 : m;
+    if (t.exp === 2) return say('Err', 500);
+    const v = t.exp ? t.mant * 10 ** k : mag * 10 + k;
     if (v > max) return say('Err', 500);
+    if (t.exp) t.exp = 2;
     C.x = neg ? (-v) & m : v; return;
   }
   C.x = (C.x * base + k) & m;
@@ -680,6 +687,7 @@ function rubOut() {
     t.buf = t.buf.slice(0, -1);
     C.x = t.line === 'o' ? (octValue(t.buf) ?? 0) : real(parseReal(t.buf) || 0); return;
   }
+  if (t.exp) { t.exp--; if (t.exp) C.x = t.neg ? (-t.mant) & mask() : t.mant; return; }
   if (t.neg) { C.x = (-Math.floor(((-C.x) & mask()) / 10)) & mask(); return; }
   C.x = Math.floor(C.x / BASE[t.line]);
 }
@@ -710,7 +718,7 @@ const OPHELP = {
   SuAP: ['x and y', 'suapped'],
 };
 const LINEHELP = {
-  h: ['hex', 'type 0-f'], u: ['unsigned', 'type 0-9'], d: ['signed', 'type 0-9', 'c sign'],
+  h: ['hex', 'type 0-f'], u: ['unsigned', 'type 0-9', 'e tens 1e4'], d: ['signed', 'type 0-9', 'c sign', 'e tens 1e4'],
   b: ['binary', 'type 0 1', 'f4 f6 page'], o: ['octal', 'byte by byte'], r: ['real', '0-9', 'd point', 'e exponent', 'c sign'],
   F: ['flags', 's z h p n c'], c: ['lou byte', 'as a char'], i: ['x as opcode', 'bytes'], q: ['8.8 fixed', 'point'],
 };
@@ -849,7 +857,7 @@ addEventListener('keyup', e => { if (e.key === 'Shift') shiftHeld = false; });
 
 // ---- drawing ----
 const HELP = [
-  ['0–F', 'Digits in the line\'s base. r line: 0–9, D point, E exponent, C sign. d line: 0–9, C sign. b line: 0 and 1'],
+  ['0–F', 'Digits in the line\'s base. r line: 0–9, D point, E exponent, C sign. u and d lines: 0–9, E then a digit for that many 0s (1 E 4 is 10000); d: C sign. b line: 0 and 1'],
   ['F+D', 'Enter: X is copied into Y, and the number ends'],
   ['F+5', 'The tree of operations; D or 5 does one'],
   ['F+A', 'Again: the last operation (or the recording) once more'],

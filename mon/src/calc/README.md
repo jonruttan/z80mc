@@ -54,6 +54,9 @@ several keys, as in the panel. F+keys are the commands:
 On the `d` line (`SiGnEd`) C is the sign: `1 2 3 C` is -123. C on a
 number already there, on the `d` or the `r` line, changes its sign.
 
+On the `dEC` and `SiGnEd` lines E, then a digit, puts that many 0s after
+the number: `1 E 4` is 10000.
+
 ## Reals
 
 Go to the `r` line (`rEAL`) and type: 0-9, D for the point, E for the

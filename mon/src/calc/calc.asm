@@ -594,9 +594,18 @@ DIGIT		CALL	ELINE
 		JR	NZ,DIGIT0
 		LD	A,B
 		CP	0CH
-		JR	Z,DSIGN
+		JP	Z,DSIGN
 		LD	A,L_D
-DIGIT0
+DIGIT0		CP	L_U		;on the decimal lines E is a power of ten
+		JR	Z,DIGIT00
+		CP	L_D
+		JR	NZ,DIGIT01
+DIGIT00		LD	C,A
+		LD	A,B
+		CP	0EH
+		JP	Z,DEXPKEY
+		LD	A,C
+DIGIT01
 		LD	HL,BASES
 		CALL	ADDA
 		LD	A,B
@@ -607,13 +616,16 @@ DIGIT0
 		CALL	Z,STARTTYP
 		LD	A,(CLINE)
 		CP	L_H
-		JR	Z,DIGHEX
+		JP	Z,DIGHEX
 		CP	L_B
-		JR	Z,DIGBIN
+		JP	Z,DIGBIN
 		CP	L_O
-		JR	Z,DIGOCT
+		JP	Z,DIGOCT
 ; Decimal: too big is refused.  A number made negative by C is worked
 ; on without its sign.
+		LD	A,(DEXP)
+		OR	A
+		JR	NZ,DEXPDIG
 		CALL	GETX
 		CALL	DMAG
 		CALL	MUL10
@@ -623,7 +635,7 @@ DIGIT0
 		LD	D,0
 		ADD	HL,DE
 		JP	C,ERR
-		PUSH	HL
+DIGMAX		PUSH	HL
 		CALL	DECMAX		;HL = the most
 		POP	DE
 		OR	A
@@ -632,6 +644,40 @@ DIGIT0
 		JP	C,ERR
 DSETX		CALL	DMAG
 		JP	SETX
+
+; E on a decimal line: the number typed so far is kept, and the next
+; digit is how many 0s go after it: 1 E 4 is 10000.
+DEXPKEY		LD	A,(CTYP)
+		OR	A
+		JP	Z,ERR
+		LD	A,(DEXP)
+		OR	A
+		JP	NZ,ERR
+		CALL	GETX
+		CALL	DMAG
+		LD	(DMANT),HL
+		LD	A,1
+		LD	(DEXP),A
+		RET
+DEXPDIG		DEC	A
+		JP	NZ,ERR		;one digit is all that can fit
+		LD	HL,(DMANT)
+		LD	A,B
+		OR	A
+		JR	Z,DEXPD2
+DEXPD1		CALL	MUL10
+		OR	A
+		JP	NZ,ERR
+		DJNZ	DEXPD1
+DEXPD2		LD	A,2
+		LD	(DEXP),A
+		CALL	DIGMAX		;too big, and the digit is not taken
+		LD	A,(MSGON)
+		OR	A
+		RET	Z
+		LD	A,1
+		LD	(DEXP),A
+		RET
 
 ; C on the signed line: the number being typed changes sign; a number
 ; already there is negated, as nEG does.
@@ -725,6 +771,7 @@ START2		LD	A,(CLINE)
 		LD	(CTYP),A
 		XOR	A
 		LD	(DNEG),A
+		LD	(DEXP),A
 		LD	HL,COBUF
 		LD	B,6
 START3		LD	(HL),0
@@ -809,8 +856,16 @@ RUBOUT		LD	A,(CTYP)
 		CALL	GETX
 		SRL	H
 		RR	L
-		JR	SETX
-RUBDEC		CALL	GETX		;decimal: divide by 10
+		JP	SETX
+RUBDEC		LD	A,(DEXP)	;a power of ten goes first: its digit,
+		OR	A		;then its E
+		JR	Z,RUBDEC1
+		DEC	A
+		LD	(DEXP),A
+		RET	Z
+		LD	HL,(DMANT)
+		JP	DSETX
+RUBDEC1		CALL	GETX		;decimal: divide by 10
 		CALL	DMAG
 		LD	BC,10
 		CALL	DIV16
@@ -2927,6 +2982,7 @@ DLH2		XOR	A
 DLU		CALL	GETX
 		LD	DE,NUMBUF
 		CALL	UDEC
+		CALL	DEXPE
 		LD	A,'u'
 		JP	LABELRJ
 
@@ -2939,8 +2995,23 @@ DLD		CALL	GETX
 		LD	(DE),A
 		INC	DE
 DLD1		CALL	UDEC
+		CALL	DEXPE
 		LD	A,'d'
 		JP	LABELRJ
+
+; An E after the number while its power of ten is awaited.
+DEXPE		LD	A,(CTYP)
+		OR	A
+		RET	Z
+		LD	A,(DEXP)
+		DEC	A
+		RET	NZ
+		LD	A,'E'
+		LD	(DE),A
+		INC	DE
+		XOR	A
+		LD	(DE),A
+		RET
 
 ; HL = -HL, at the size.
 NEGHL		PUSH	DE
@@ -3890,8 +3961,8 @@ O_POKEW		OPN	C2,0,PPOKEW,P_PLAIN
 LINEHELP	DW	HL_H,HL_U,HL_D,HL_B,HL_O,HL_R,HL_F,HL_C,HL_Q
 
 HL_H		DB	"h  HEX",0,"tYPE 0-F",0,"F8 F2 bASE",0,0
-HL_U		DB	"u  unSiGnEd",0,"tYPE 0-9",0,"F8 F2 bASE",0,0
-HL_D		DB	"d  SiGnEd",0,"tYPE 0-9",0,"C SiGn",0,"F8 F2 bASE",0,0
+HL_U		DB	"u  unSiGnEd",0,"tYPE 0-9",0,"E tEnS 1E4",0,"F8 F2 bASE",0,0
+HL_D		DB	"d  SiGnEd",0,"tYPE 0-9",0,"C SiGn",0,"E tEnS 1E4",0,"F8 F2 bASE",0,0
 HL_B		DB	"b  binArY",0,"tYPE 0 1",0,"F4 F6 PAGE",0,"F8 F2 bASE",0,0
 HL_R		DB	"r  rEAL",0,"0-9 d Point",0,"E EXPonEnt",0,"C SiGn",0,"F4 F6 SLidE",0,"F8 F2 bASE",0,0
 HL_O		DB	"o  oCtAL",0,"bYtE bY bYtE",0,"377 377",0,"F8 F2 bASE",0,0
@@ -4113,6 +4184,8 @@ ESCT		DS	2
 SLASH		DS	1
 CLRARM		DS	1
 DNEG		DS	1		;the signed number being typed is negative
+DEXP		DS	1		;its power of ten: 1 E typed, 2 the digit too
+DMANT		DS	2		;the number before the E
 CSLIDE		DS	1		;how far a long number is slid
 WS		DS	1
 WR		DS	1
