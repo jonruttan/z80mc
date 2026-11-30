@@ -79,9 +79,9 @@ or the SD card's loader starts. The reset button brings the EPROM back.
 `cpm/src/cd/Makefile` builds with M80 and L80 under a CP/M emulator.
 
 The handbook in `docs/handbook/` becomes the front panel's HELP outline
-with Python 3; `docs/handbook/README.md` says more:
+with awk; `docs/handbook/README.md` says more:
 
-    python3 tools/src/hlp/md2hlp.py docs/handbook/0*.md -o HELP.HLP
+    awk -f tools/src/hlp/md2hlp.awk docs/handbook/0*.md > HELP.HLP
 
 ## Outside this repo
 

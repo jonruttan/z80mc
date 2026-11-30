@@ -1,4 +1,4 @@
-<!-- Made by tools/src/hlp/opcodes.py. Edit opcodes.py, not this file. -->
+<!-- Made by tools/src/hlp/opcodes.awk. Edit opcodes.awk, not this file. -->
 
 ## Opcodes {OPCODE}
 

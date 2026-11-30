@@ -14,5 +14,4 @@
 /tools/src/cpmdisk/cpmdisk
 
 .DS_Store
-/tools/src/**/__pycache__/
 /*.HLP

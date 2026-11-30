@@ -1,5 +1,5 @@
-<!-- The parts between "begin tables.py" and "end tables.py" markers are
-     made by tools/src/hlp/tables.py, the font from the firmware source.
+<!-- The parts between "begin tables.awk" and "end tables.awk" markers are
+     made by tools/src/hlp/tables.awk, the font from the firmware source.
      Edit the script for those; the rest of this file is written by hand. -->
 
 # Tables {TABLES}
@@ -115,7 +115,7 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 7F DEL
 ```
 
-<!-- begin tables.py ascii -->
+<!-- begin tables.awk ascii -->
 
 ### Codes 00-0F, control {00-0F}
 
@@ -437,7 +437,7 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 7F DEL 127
 ```
 
-<!-- end tables.py ascii -->
+<!-- end tables.awk ascii -->
 
 ## Number bases {BASES}
 
@@ -451,7 +451,7 @@ HEX BASE 16
  = 1 BYTE
 ```
 
-<!-- begin tables.py powers -->
+<!-- begin tables.awk powers -->
 
 ### Nibbles {NIBBLE}
 
@@ -566,7 +566,7 @@ Each hex digit to the left is worth sixteen times the one to its right.
 16^5 1048576
 ```
 
-<!-- end tables.py powers -->
+<!-- end tables.awk powers -->
 
 ### Round numbers {ROUND}
 
@@ -601,7 +601,7 @@ FFFF 65535
 80000 512K
 ```
 
-<!-- begin tables.py convert -->
+<!-- begin tables.awk convert -->
 
 ### Hex to decimal {TO 10}
 
@@ -730,7 +730,7 @@ last that fits in 16 bits.
 60000 EA60
 ```
 
-<!-- end tables.py convert -->
+<!-- end tables.awk convert -->
 
 ### Signed bytes {SIGNED}
 
@@ -836,7 +836,7 @@ HEX DEC
  SIGNED
 ```
 
-<!-- begin tables.py bytes -->
+<!-- begin tables.awk bytes -->
 
 Unsigned value of every byte; the row is the high digit, the column the low.
 
@@ -1185,14 +1185,14 @@ FE 254 -2
 FF 255 -1
 ```
 
-<!-- end tables.py bytes -->
+<!-- end tables.awk bytes -->
 
 ## Seven-segment font {FONT}
 
 The firmware draws characters on the display from two tables in the
 EPROM, `LED_HEX` at 2900 and `LED_FONT` at 2920 (ASM 7063-7081; LST
 7259, 7265). The tables below are read from the firmware source by
-`tables.py`, so they are the bytes the EPROM holds. Machine › Front
+`tables.awk`, so they are the bytes the EPROM holds. Machine › Front
 panel says how the display is driven.
 
 ```panel
@@ -1298,7 +1298,7 @@ row lands on the annunciator byte (ASM 3418-3419, 3435).
 A0-FF=20-7F
 ```
 
-<!-- begin tables.py font -->
+<!-- begin tables.awk font -->
 
 ### Hex digits {DIGITS}
 
@@ -1598,4 +1598,4 @@ From `LED_FONT` (ASM 7080-7081), at 2970-297F.
 7F DEL EB
 ```
 
-<!-- end tables.py font -->
+<!-- end tables.awk font -->

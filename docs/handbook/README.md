@@ -15,11 +15,18 @@ keypad on the seven-digit display.
 | [06-tables.md](06-tables.md) | Tables: ASCII, number bases, the seven-segment font | `TABLES` |
 | [07-opcodes.md](07-opcodes.md) | Tables, continued: every opcode, generated | `TABLES` |
 
-`07-opcodes.md` is made by `tools/src/hlp/opcodes.py`; change the script,
-not the file. `tools/src/hlp/tables.py` fills the marked regions of
-`06-tables.md` (the ASCII, number and font tables, the font decoded from
-the firmware source). Both take `--check` to report whether the files are
-current without writing them.
+`07-opcodes.md` is made by `tools/src/hlp/opcodes.awk`; change the
+script, not the file. `tools/src/hlp/tables.awk` fills the marked
+regions of `06-tables.md` (the ASCII, number and font tables, the font
+decoded from the firmware source). Run them from the top of the repo:
+
+```
+awk -f tools/src/hlp/opcodes.awk
+awk -f tools/src/hlp/tables.awk
+```
+
+With `-v check=1`, each writes nothing and only reports whether its file
+is current.
 
 ## How a page is written
 
@@ -93,7 +100,7 @@ and the text says so.
 
 ## The device outline (.HLP)
 
-`tools/src/hlp/md2hlp.py` turns these files into the outline the panel
+`tools/src/hlp/md2hlp.awk` turns these files into the outline the panel
 reads, the same format it reads from `.HLP` files on the SD card:
 
 - a line starting `*` is a heading; it nests under the nearest heading
@@ -111,17 +118,26 @@ uses the page for its HL form (`dd176` goes to `176`), and a `ddcb` or
 `fdcb` form the page for its `cb` form.
 
 ```
-python3 tools/src/hlp/md2hlp.py docs/handbook/0*.md -o HELP.HLP
-python3 tools/src/hlp/md2hlp.py docs/handbook/0*.md --split out/
-python3 tools/src/hlp/md2hlp.py docs/handbook/0*.md --check
+awk -f tools/src/hlp/md2hlp.awk docs/handbook/0*.md > HELP.HLP
+awk -v splitdir=out -f tools/src/hlp/md2hlp.awk docs/handbook/0*.md
+awk -v check=1 -f tools/src/hlp/md2hlp.awk docs/handbook/0*.md
 ```
 
-`--split` writes one file per domain (`CARD.HLP`, `CPU.HLP`, ...), for
-loading a domain on its own. `--check` writes nothing and reports
-headings over six characters, names with hard letters, panel lines over
-twelve characters and headings without a panel block. Where any page
-has opcode keys, it also reports documented opcodes no page covers, keys
-that match no documented opcode, and ties; the list of documented opcodes
-comes from `opcodes.py`. `--opmap` prints every documented opcode with
-the page its keys choose. Text lines are written without indentation;
-only headings are indented.
+The scripts are plain POSIX awk: the awk that comes with macOS and gawk
+give the same output.
+
+- `-v splitdir=DIR` writes one file per domain (`CARD.HLP`, `CPU.HLP`,
+  ...), for loading a domain on its own. The name is `splitdir` because
+  `split` is one of awk's own functions.
+- `-v check=1` writes nothing and reports headings over six characters,
+  names with hard letters, panel lines over twelve characters and
+  headings without a panel block. Where any page has opcode keys, it
+  also reports documented opcodes no page covers, keys that match no
+  documented opcode, and ties. The list of documented opcodes comes from
+  `awk -v list=1 -f tools/src/hlp/opcodes.awk`; another command can be
+  given with `-v opcmd=...`.
+- `-v strict=1` counts warnings as errors.
+- `-v opmap=1` prints every documented opcode with the page its keys
+  choose.
+
+Text lines are written without indentation; only headings are indented.
