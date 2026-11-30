@@ -478,6 +478,7 @@ function doOp(o) {                                    // from the tree, or Again
 const item = o => ({ name: o.name, op: o });
 const ops = (...ks) => ks.map(k => item(OPS[k] || SPECIAL[k]));
 const TREE = [
+  { name: 'bASE', setting: () => LNAME[curLine()], kids: [] },
   { name: 'AritH', kids: ops('Add', 'Sub', 'Prod', 'div', 'rESt', 'nEG', 'AbS', 'inC', 'dEC', 'JrEL') },
   { name: 'LoGiC', kids: ops('And', 'or', 'Xor', 'CPL') },
   { name: 'SHiFt', kids: ops('SLA', 'SRA', 'SRL', 'RLC', 'RRC', 'RL', 'RR') },
@@ -521,7 +522,7 @@ function treeKey(k, sh) {
   const [L, it] = curItem();
   if (k === 0x8 || k === 0x2) { const i = L.i + (k === 0x2 ? 1 : -1); if (i >= 0 && i < L.list.length) L.i = i; return; }
   if (k === 0x6 || ((k === 0xD || k === 0x5) && it.kids)) {
-    if (it.kids) tree.levels.push({ list: it.kids, i: it.setting ? Math.max(0, it.kids.findIndex(c => c.name === it.setting())) : 0 });
+    if (it.kids) { if (it.name === 'bASE') it.kids = lineKids(); tree.levels.push({ list: it.kids, i: it.setting ? Math.max(0, it.kids.findIndex(c => c.name === it.setting())) : 0 }); }
     return;
   }
   if (k === 0x4) { if (tree.levels.length > 1) tree.levels.pop(); return; }
@@ -542,10 +543,23 @@ const WLINES = ['h', 'u', 'd', 'b', 'o', 'r', 'F', 'c', 'i', 'q'];
 const RLINES = ['r', 'h', 'F'];
 const typeOf = v => isR(v) ? 'r' : 'w';
 const curLines = () => isR(C.x) && !(C.typing && C.typing.type === 'w') ? RLINES : WLINES;
+const lineKids = () => curLines().map(l => ({ name: LNAME[l], pick: () => setLine(l) }));
 const curLine = () => { const ls = curLines(), k = ls === RLINES ? 'r' : 'w'; return ls.includes(C.lname[k]) ? C.lname[k] : ls[0]; };
+const LNAME = { h: 'HEX', u: 'dEC', d: 'SiGnEd', b: 'bin', o: 'oct', r: 'rEAL', F: 'FLAGS', c: 'CHAr', i: 'inSt', q: 'FiXEd' };
+function setLine(l) { C.lname[curLines() === RLINES ? 'r' : 'w'] = l; C.slide = 0; say(LNAME[l], 450); }
 const BASE = { h: 16, u: 10, d: 10, o: 8 };
 const CTRL = { 0: 'nuL', 8: 'bS', 9: 'tAb', 10: 'LF', 13: 'Cr', 27: 'ESC', 32: 'SP', 127: 'dEL' };
 // a real in w characters, the exponent always showing
+function fullReal(v) {                                // every digit of a single; the line slides over it
+  if (v === 0) return '0';
+  const a = Math.abs(v);
+  for (let p = 1; p <= 9; p++) {
+    if (Math.fround(Number(v.toPrecision(p))) !== v) continue;
+    if (a >= 1e-3 && a < 1e9) { const s = String(Number(v.toPrecision(p))); if (!s.includes('e')) return s; }
+    return v.toExponential(p - 1).replace('e+', 'E').replace('e', 'E');
+  }
+  return String(v);
+}
 function fmtReal(v, w) {
   if (v === 0) return '0';
   const a = Math.abs(v);
@@ -565,7 +579,7 @@ function lineText(l, x = C.x, page = C.page) {
   const r = s => l + String(s).padStart(6);
   if (C.typing && C.typing.line === l && (l === 'o' || l === 'r')) return r(C.typing.buf.slice(-6));
   if (isR(x)) {
-    if (l === 'r') return r(fmtReal(x.r, 6));
+    if (l === 'r') return r(fullReal(x.r));
     if (l === 'h') { const b = new DataView(new ArrayBuffer(4)); b.setFloat32(0, x.r); return 'h' + h4(b.getUint16(0)) + h4(b.getUint16(2)); }
     if (l === 'F') return lineText('F', 0);
   }
@@ -588,6 +602,15 @@ function lineText(l, x = C.x, page = C.page) {
   }
 }
 const pages = () => C.size / 4;
+// The letter stays put and the six places after it slide.  A real's
+// exponent stays put too, at the right: the digits slide between them.
+function lineParts() {
+  const l = lineText(curLine()), body = l.slice(1), e = curLine() === 'r' && !C.typing ? body.indexOf('E') : -1;
+  const tail = e < 0 ? '' : body.slice(e), digits = e < 0 ? body : body.slice(0, e);
+  return { l: l[0], digits, tail, room: 6 - tail.length };
+}
+const maxSlide = () => { const p = lineParts(); return Math.max(0, p.digits.length - p.room); };
+function lineWindow() { const p = lineParts(); return p.l + p.digits.substr(Math.min(C.slide, maxSlide()), p.room).padStart(p.room) + p.tail; }
 function insText(x) {                                 // X's bytes as an instruction, at the cursor
   if (isR(x)) return '--';
   const bytes = C.size === 16 ? [x >> 8, x & 0xFF] : [x];
@@ -693,7 +716,7 @@ function helpFor() {
   if (C.look !== null) return OPHELP.LooK;
   const l = curLine();
   if (l === 'i') return [insText(C.x).split(' ')[0], 'its page in', 'help > ops'];
-  return [l + ' line', ...(LINEHELP[l] || [])];
+  return [l + ' line', ...(LINEHELP[l] || []), 'F+8 F+2 other bases', 'F+4 F+6 slide'];
 }
 let help = null;
 function openHelp() { help = { lines: helpFor().map(seg7), i: 0, x: 0 }; }
@@ -731,8 +754,11 @@ function play() {
 let msg = null, msgUntil = 0, shiftLatch = false, shiftHeld = false;
 const said = [];
 function say(t, ms = 900) { if (playing && t !== 'Err') return; msg = t; msgUntil = performance.now() + ms; said.push(t); if (said.length > 12) said.shift(); }
+let clrArm = false, prevClr = false;
 function press(code) {
   const k = code & 15, sh = (code & 0xF0) === 0x90;
+  prevClr = clrArm; clrArm = false;
+  if (!(sh && (k === 4 || k === 6))) C.slide = 0;      // any other key, and the number is seen from its start
   msg = null;
   if (sh && k === 0) return say('rESEt', 1000);
   if (sh && k === 0xE) return say('SoFt', 1000);
@@ -758,23 +784,25 @@ function press(code) {
       restore(); return say('undo ' + C.undo.length, 700);
     case 0x8: case 0x2: {
       if (!endTyping()) return;
-      const i = ls.indexOf(curLine()) + (k === 2 ? 1 : -1);
-      if (i >= 0 && i < ls.length) { C.lname[ls === RLINES ? 'r' : 'w'] = ls[i]; C.slide = 0; }
+      setLine(ls[(ls.indexOf(curLine()) + (k === 2 ? 1 : ls.length - 1)) % ls.length]);   // round and round
       return;
     }
     case 0x4:
       if (C.typing) return rubOut();
       if (curLine() === 'b' && C.page < pages() - 1) C.page++;
       else if (C.slide > 0) C.slide--;
+      else say('End', 300);
       return;
     case 0x6:
       if (curLine() === 'b') { if (C.page > 0) C.page--; }
-      else if (C.slide < lineText(curLine()).length - 7) C.slide++;
+      else if (C.slide < maxSlide()) C.slide++;
+      else say('End', 300);
       return;
     case 0x1: return doOp(SPECIAL.Goto);
-    case 0xB:
+    case 0xB:                                        // drop what is typed; else clear X; twice, clear all
       if (C.typing) { C.typing = null; restore(); return say('Cancel', 500); }
-      return say('bYtE', 700);
+      if (prevClr) return doOp(SPECIAL.CLEAr);
+      clrArm = true; return doOp(SPECIAL.CLr);
     default: return say('Err', 600);
   }
 }
@@ -782,8 +810,8 @@ function swap() { const a = lev(0), b = lev(1); if (C.st.length < 2) C.st = [a, 
 
 // ---- keypad ----
 const LAYOUT = ['7', '8', '9', 'A', '4', '5', '6', 'B', '1', '2', '3', 'C', '0', 'F', 'E', 'D'];
-const FNAME = { 0: 'reset', 1: 'goto X', 2: 'line ↓', 3: 'undo', 4: 'slide ←', 5: 'tree', 6: 'slide →',
-  7: 'help', 8: 'line ↑', 9: 'record', 0xA: 'again', 0xB: 'drop · leave', 0xC: 'swap', 0xD: 'enter', 0xE: 'soft rst' };
+const FNAME = { 0: 'reset', 1: 'goto X', 2: 'base ↓', 3: 'undo', 4: 'slide ←', 5: 'tree', 6: 'slide →',
+  7: 'help', 8: 'base ↑', 9: 'record', 0xA: 'again', 0xB: 'clear', 0xC: 'swap', 0xD: 'enter', 0xE: 'soft rst' };
 const keyEls = {};
 for (const ch of LAYOUT) {
   const v = parseInt(ch, 16), b = document.createElement('button');
@@ -823,12 +851,12 @@ const HELP = [
   ['F+A', 'Again: the last operation (or the recording) once more'],
   ['F+C', 'Swap X and Y'],
   ['F+3', 'Undo (8 kept); while typing, drops the number'],
-  ['F+8 / F+2', 'The line above / below. A word: h u d b o r F c i q. A real: r h F'],
-  ['F+4 / F+6', 'b: the nibble to the left / right; long lines slide. Typing: F+4 rubs out'],
+  ['F+8 / F+2', 'The base: the line above / below, round and round, and it says its name. A word: HEX dEC SiGnEd bin oct rEAL FLAGS CHAr inSt FiXEd. A real: rEAL HEX FLAGS. Also F+5 › bASE'],
+  ['F+4 / F+6', 'Slide a number too long for six places (a real shows every digit); End at either end. bin: the nibble to the left / right. Typing: F+4 rubs out'],
   ['F+7', 'Help on what is in front of you (in the tree: 7)'],
   ['F+9', 'Record keys; F+9 again stops, and F+A plays them'],
   ['F+1', 'The cursor to X'],
-  ['F+B', 'Typing: drop the number. Else: leave'],
+  ['F+B', 'Clear: drops the number being typed, else clears X; twice running, clears the stack'],
 ];
 const TREE_HELP = [['8 / 2', 'Up and down the list'], ['6 / 4', 'Into a sub-menu / back out'],
   ['D or 5', 'Do it, and back to the number'], ['7', 'Help on this item'], ['B', 'Back out; from the top, back to the number'], ['F', 'Back to the number']];
@@ -844,7 +872,7 @@ function frame() {
   else if (help) text = helpText();
   else if (tree) text = treeText();
   else if (C.look !== null) text = lookText();
-  else { const l = lineText(curLine()); text = l.substr(Math.min(C.slide, Math.max(0, l.length - 7)), 7); }
+  else text = lineWindow();
   let ann = 0;
   if (shiftLatch || shiftHeld) ann |= 1 << 6;
   if (C.typing) ann |= 1 << 5;
@@ -852,7 +880,7 @@ function frame() {
   if (C.f & FZ) ann |= 1 << 3;
   if (walking()) ann |= 1 << 2;
   if (C.rec && C.rec.on) ann |= 1 << 1;
-  paint(text, ann);
+  window.__text = text; paint(text, ann);
   keyEls[15].classList.toggle('latched', shiftLatch);
 
   const rows = [...Array(Math.max(1, C.st.length)).keys()].reverse()

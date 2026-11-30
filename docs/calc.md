@@ -26,8 +26,11 @@ view at 8101, where a JR sits at 8100.
 
 ## Where it lives
 
-`CALC` is an item in the top menu. F+B leaves it, back to the view it
-was opened from. The stack is kept between visits.
+`CALC` is an item in the top menu. F+1 leaves it with the cursor at X,
+and `out > bACh` leaves without moving the cursor. The stack is kept
+between visits. It also runs on its own: see `mon/src/calc/`, where F+E,
+the firmware's soft reset, goes back to the monitor and G8000 comes back
+to the same stack.
 
 When it opens, **the cursor's address is pushed into X**, so opening it
 from the byte view at 8123 shows `h  8123` at once. F+3 takes it back
@@ -169,10 +172,13 @@ needs. The handbook's `DELAY_C` note gives about 107 ms per count.
 ## How it looks on seven digits
 
 One number, seen as a line per way of reading it, the way the code view
-shows an instruction's extra lines. **F+8 / F+2 go up and down the
-lines, and the line you are on is what you type in.** The left digit
-names the line, and the number is right-aligned in the other six. Each
-type of number remembers its line.
+shows an instruction's extra lines. **F+8 / F+2 change the base: they go
+up and down the lines, round and round, and the line you are on is what
+you type in.** A line says its name as it comes, `HEX`, `dEC`, `SiGnEd`,
+`bin`, `oct`, so the letter at the left is learned by using it. The same
+list is the first thing in the tree, `F+5 > bASE`, open on the line you
+are on. The left digit names the line, and the number is right-aligned
+in the other six. Each type of number remembers its line.
 
 A word has ten lines:
 
@@ -187,13 +193,13 @@ A word has ten lines:
 | F the flags | `F-Zh-n-` | the same | none |
 | c the low byte as a character | `c  'A'` | the same | none |
 | i the bytes as an instruction | `i Ld A,05` | `i rEt` | none, slides |
-| q 8.8 fixed point | `q62.020` | `q    --` | none |
+| q 8.8 fixed point | `q62.019` | `q    --` | none |
 
 A real has three:
 
 | line | | typing |
 |---|---|---|
-| r the value | `r3.1416`, `r-0.001`, `r1.5E-3` | 0-9, D the point, E the exponent, C the sign |
+| r the value | `r3.1415` (slides), `r-0.001`, `r1.5E-3` | 0-9, D the point, E the exponent, C the sign |
 | h its IEEE bytes | `h40490FdB` (slides) | a word: starts a new number |
 | F the flags | `F------` | none |
 
@@ -204,10 +210,11 @@ digits: `d    -1`, `d-32768`.
 three of them do the rest. D is the decimal point, E starts the
 exponent, and C changes the sign of the number, or of the exponent once
 E is typed. So `1 D 5 E C 3` is `1.5E-3`. The display has no decimal
-point, so the font's `.`, a low bar, is the point. **A real is fitted to
-six characters with the exponent always showing**: it is rounded, never
-cut off. F+4 / F+6 slide the digits between the label and the exponent,
-to see the rest of the precision.
+point, so the font's `.`, a low bar, is the point. **A real shows every
+digit it has, and F+4 / F+6 slide them**: `r3.1415`, then `r.14159`, on
+to `r415927`. The letter stays put, and so does the exponent, at the
+right: `r1.2E-5`, `r.23E-5`. Nothing is rounded to fit. At either end
+the slide says `End`.
 
 **Octal** is split octal, three digits per byte, as the opcode chooser
 thinks. `3E05` is `076 005`: x 0, y 7, z 6, which is `LD A,n`. Plain
@@ -242,7 +249,7 @@ needs are read as 00. `3E05` is `Ld A,05`, and `C9` in 8 bits is
 `rEt`. On this line, F+7 opens that instruction's page in HELP > oPS.
 
 **8.8 fixed point**: X as a signed number of 256ths, as Z80 games keep
-positions and speeds. `3E05` is 62.020.
+positions and speeds. `3E05` is 62.019.
 
 While a number is being typed, the line shows it as it grows, the typing
 lamp is lit, and F+4 rubs out the last digit, as in the `Ad` prompt.
@@ -256,9 +263,9 @@ Plain keys are digits, in the line's base. A key that isn't one says
 `Err`. F alone is the digit F. F+keys are the commands:
 
 ```
- 7 help      8 line up     9 record     A again
- 4 slide <   5 the tree    6 slide >    B drop / leave
- 1 goto X    2 line down   3 undo       C swap X,Y
+ 7 help      8 base up     9 record     A again
+ 4 slide <   5 the tree    6 slide >    B clear
+ 1 goto X    2 base down   3 undo       C swap X,Y
  0 (reset)   F             E (soft rst) D enter
 ```
 
@@ -269,12 +276,12 @@ Plain keys are digits, in the line's base. A key that isn't one says
 | F+A | **Again**: the last operation, or the recording, once more |
 | F+C | swap X and Y |
 | F+3 | undo: the stack, L, the flags and the size as they were (8 kept). While typing, it drops the number |
-| F+8 / F+2 | the line above or below |
-| F+4 / F+6 | slide a long line, or page the binary line. While typing, F+4 rubs out a digit |
+| F+8 / F+2 | the base: the line above or below, round and round; it says its name |
+| F+4 / F+6 | slide a number longer than six places, or page the binary line; `End` at either end. While typing, F+4 rubs out a digit |
 | F+7 | **help** on what is in front of you |
 | F+9 | **record** keys. F+9 again stops, and the recording becomes what F+A plays |
 | F+1 | leave, with the cursor at X |
-| F+B | while typing: drop the number. Otherwise: leave |
+| F+B | **clear**: while typing, drop the number; otherwise clear X; twice running, clear the whole stack. F+3 undoes it |
 | F+0, F+E | the card's resets, as everywhere |
 
 In the tree, LooK and help, the plain keys walk as in the menu: 8/2,
@@ -308,6 +315,7 @@ F+E are never commands.
 Each list opens on its first item, and a setting on its current value.
 
 ```
+-bASE    HEX dEC SiGnEd bin oct rEAL FLAGS CHAr inSt FiXEd
 -AritH   Add Sub Prod div rESt nEG AbS inC dEC JrEL
 -LoGiC   And or Xor CPL
 -SHiFt   SLA SrA SrL rLC rrC rL rr
@@ -320,7 +328,7 @@ Each list opens on its first item, and a setting on its current value.
 -dbL     d Prod   d div   d rESt
 -StAC    LooK droP roLL LASt CLr CLEAr
 -in      Ad bYtE PAir
--out     Goto bYtE PAir
+-out     Goto bYtE PAir bACh
 -SEt     SizE > 16 bit, 8 bit     AnGLE > dEG, rAd
 ```
 
@@ -440,7 +448,7 @@ cursor is on the offset byte, 8101:
 | `F+D` … `CALC` | `h  8101` | the cursor's address |
 | `8 1 0 0 F+D 8 0 F 0` | `h  80F0` | where the JR is, and where it goes |
 | `F+5`, AritH > JrEL | `h  00EE` | the offset: -18 on the `d` line |
-| `F+5`, `out`, `bYtE` | | EE is written at 8101. F+B goes back to the byte view |
+| `F+5`, `out`, `bYtE` | | EE is written at 8101. F+1 goes back to the byte view, at X |
 
 Flags, 8 bits: `7F F+D 1 Add` gives `h    80`, and the F line shows
 `FS-hP--`: S, H and P/V (overflow) set, because 127 + 1 does not fit in
