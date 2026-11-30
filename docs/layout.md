@@ -2,7 +2,7 @@
 
 Everything for the Z80 Membership Card goes in this repo: what others
 published, and what is made here. The top level says whose a thing is,
-and then what kind of thing it is.
+and then what type of thing it is.
 
 ```
 README.md
@@ -15,6 +15,7 @@ resources/           others' work, exactly as published
 roms/src/NAME/       firmware for the card's ROM
 cpm/src/NAME/        CP/M programs
   include/           includes the CP/M programs share
+mon/src/NAME/        programs run from the v1.5 monitor, loaded at 8000
 tools/src/NAME/      programs that run on the host
 lib/src/NAME/        Z80 routines for any program to include
 ```
@@ -37,13 +38,13 @@ the original.
   L80 and ZSM, and others' code such as Andre Adrian's CORDIC routine)
   stay out of it.
 
-## Our work: KIND/src/NAME
+## Our work: TYPE/src/NAME
 
-- `KIND` is the kind of thing: `roms`, `cpm`, `tools` or `lib`. A new
-  kind gets a new top-level folder in the same shape.
+- `TYPE` is the type of thing: `roms`, `cpm`, `mon`, `tools` or `lib`.
+  A new type gets a new top-level folder in the same shape.
 - `NAME` is one program, or one firmware line, with all its sources in
   its own folder.
-- To change something from `resources/`, copy it to `KIND/src/NAME`
+- To change something from `resources/`, copy it to `TYPE/src/NAME`
   first, under a name of its own, and list it under Origins below.
 - Built files (`.hex`, `.lst`, `.bin`, `.com`, `.rel`, `.prn`) are not
   committed. Each `NAME` is built from its folder; `.gitignore` keeps
@@ -77,6 +78,11 @@ interrupt return selects RAM under them. Press M before the dots end,
 or the SD card's loader starts. The reset button brings the EPROM back.
 
 `cpm/src/cd/Makefile` builds with M80 and L80 under a CP/M emulator.
+
+The handbook in `docs/handbook/` becomes the front panel's HELP outline
+with awk; `docs/handbook/README.md` says more:
+
+    awk -f tools/src/hlp/md2hlp.awk docs/handbook/0*.md > HELP.HLP
 
 ## Outside this repo
 
