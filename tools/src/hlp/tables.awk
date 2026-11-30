@@ -1,7 +1,6 @@
 # tables.awk: fill the generated parts of docs/handbook/06-tables.md.
 #
-# The ASCII table, the number-base tables, the byte table and the
-# seven-segment font tables are computed here, the font straight from the
+# The ASCII table and the seven-segment font tables are computed here, the font straight from the
 # firmware source (resources/roms/v15/ZMCV15.ASM), so none of them is
 # typed by hand. Each part sits between two markers in the handbook file:
 #
@@ -137,58 +136,6 @@ function ascii_part(    block, last, name, c, shown) {
   }
 }
 
-# The header and rule of a 16-column byte table.
-function byte_table_head(    s, lo) {
-  s = "| |"
-  for (lo = 0; lo < 16; lo++)
-    s = s sprintf(" x%X |", lo)
-  emit(s)
-  s = ""
-  for (lo = 0; lo < 17; lo++)
-    s = s "|---"
-  emit(s "|")
-}
-
-# One row of a byte table: high digit hi, each value less offset.
-function byte_table_row(hi, offset,    s, lo) {
-  s = sprintf("| **%Xx** |", hi)
-  for (lo = 0; lo < 16; lo++)
-    s = s " " (hi * 16 + lo - offset) " |"
-  emit(s)
-}
-
-function bytes_part(    hi, block, last, name, b) {
-  emit("Unsigned value of every byte; the row is the high digit, the column the low.")
-  emit("")
-  byte_table_head()
-  for (hi = 0; hi < 16; hi++)
-    byte_table_row(hi, 0)
-  emit("")
-  emit("Read as signed (two's complement), rows 0 to 7 are the same and rows 8 to F are")
-  emit("negative:")
-  emit("")
-  byte_table_head()
-  for (hi = 8; hi < 16; hi++)
-    byte_table_row(hi, 256)
-  emit("")
-  for (block = 0; block < 256; block += 32) {
-    last = block + 31
-    name = sprintf("%02X-%02X", block, last)
-    heading(name, "Bytes " name)
-    if (block < 128)
-      emit("Hex and decimal; as signed bytes these are the same, " block " to " last ".")
-    else
-      emit("Hex, unsigned decimal, signed decimal (" (block - 256) " to " (last - 256) ").")
-    for (b = block; b <= last; b++) {
-      if (b < 128)
-        pline(sprintf("%02X %d", b, b))
-      else
-        pline(sprintf("%02X %d %d", b, b, b - 256))
-    }
-    emit_panel()
-  }
-}
-
 # Read the firmware source into asm_line[1..nasm], without the CR of its
 # CRLF line ends.
 function read_asm(    r, line) {
@@ -287,82 +234,6 @@ function font_part(    h0, f0, i, v, b, block, last, name, rows, c, ch, shown) {
   }
 }
 
-function powers_part(    v, n) {
-  heading("NIBBLE", "Nibbles")
-  emit("A hex digit is four bits, a nibble; a byte is two of them.")
-  emit("")
-  emit("| Hex | Dec | Binary |")
-  emit("|---|---|---|")
-  for (v = 0; v < 16; v++) {
-    emit(sprintf("| %X | %d | %s |", v, v, bin(v, 4)))
-    pline(sprintf("%X %d %s", v, v, bin(v, 4)))
-  }
-  emit_panel()
-
-  heading("2^N", "Powers of two")
-  emit("2 to the power n is a 1 followed by n zero bits. The 2^n up to 2^16 cover")
-  emit("every size in a 64K address space; 2^19 and 2^20 are 512K and 1M.")
-  emit("")
-  emit("| n | 2^n | Hex |")
-  emit("|---|---|---|")
-  # 2^0 to 2^16, then 2^19 and 2^20.
-  for (n = 0; n <= 20; n++) {
-    if (n == 17 || n == 18)
-      continue
-    emit(sprintf("| %d | %d | %X |", n, 2 ^ n, 2 ^ n))
-    pline(sprintf("2^%d %d", n, 2 ^ n))
-  }
-  emit_panel()
-
-  heading("16^N", "Powers of sixteen")
-  emit("Each hex digit to the left is worth sixteen times the one to its right.")
-  emit("")
-  emit("| n | 16^n | Hex |")
-  emit("|---|---|---|")
-  for (n = 0; n < 6; n++) {
-    emit(sprintf("| %d | %d | %X |", n, 16 ^ n, 16 ^ n))
-    pline(sprintf("16^%d %d", n, 16 ^ n))
-  }
-  emit_panel()
-}
-
-function convert_part(    d, i, p, place) {
-  heading("TO 10", "Hex to decimal")
-  emit("Look up each digit in its column and add. For example 1234h is")
-  emit("1000h + 200h + 30h + 4 = 4096 + 512 + 48 + 4 = 4660. On the panel, each")
-  emit("line is a hex digit in its place, then its decimal value.")
-  emit("")
-  emit("| Digit | d000h | d00h | d0h |")
-  emit("|---|---|---|---|")
-  for (d = 1; d < 16; d++)
-    emit(sprintf("| %X | %d | %d | %d |", d, d * 4096, d * 256, d * 16))
-  # The panel goes by place, 1000h, 100h then 10h, and digit within it.
-  split("4096 256 16", place, " ")
-  for (i = 1; i <= 3; i++)
-    for (d = 1; d < 16; d++)
-      pline(sprintf("%X %d", d * place[i], d * place[i]))
-  emit_panel()
-
-  heading("TO 16", "Decimal to hex")
-  emit("The other way round: split the number into its decimal digits, look up")
-  emit("each in its column, and add in hex. For example 4660 is 4000 + 600 + 60,")
-  emit("which is FA0h + 258h + 3Ch = 1234h. The d0000 column stops at 60000, the")
-  emit("last that fits in 16 bits.")
-  emit("")
-  emit("| Digit | d0000 | d000 | d00 | d0 |")
-  emit("|---|---|---|---|---|")
-  for (d = 1; d < 10; d++)
-    emit(sprintf("| %d | %s | %X | %X | %X |", d,
-      (d * 10000 <= 65535) ? sprintf("%X", d * 10000) : "—",
-      d * 1000, d * 100, d * 10))
-  # The panel goes by place, 10 up to 10000, as far as 16 bits reach.
-  for (p = 10; p <= 10000; p *= 10)
-    for (d = 1; d < 10; d++)
-      if (p * d <= 65535)
-        pline(sprintf("%d %X", p * d, p * d))
-  emit_panel()
-}
-
 # The whole handbook file as one string. Every line gets its newline
 # back, so the file is taken to end with one.
 function read_doc(    s, r, line) {
@@ -380,9 +251,6 @@ function make(name) {
   body = ""
   panel = ""
   if (name == "ascii") ascii_part()
-  else if (name == "powers") powers_part()
-  else if (name == "convert") convert_part()
-  else if (name == "bytes") bytes_part()
   else if (name == "font") font_part()
 }
 
@@ -448,9 +316,6 @@ BEGIN {
   old = read_doc()
   new = old
   new = fill(new, "ascii")
-  new = fill(new, "powers")
-  new = fill(new, "convert")
-  new = fill(new, "bytes")
   new = fill(new, "font")
 
   if (new == old)

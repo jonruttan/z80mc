@@ -17,7 +17,7 @@ keypad on the seven-digit display.
 
 `07-opcodes.md` is made by `tools/src/hlp/opcodes.awk`; change the
 script, not the file. `tools/src/hlp/tables.awk` fills the marked
-regions of `06-tables.md` (the ASCII, number and font tables, the font
+regions of `06-tables.md` (the ASCII and font tables, the font
 decoded from the firmware source). Run them from the top of the repo:
 
 ```
