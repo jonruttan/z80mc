@@ -729,9 +729,9 @@ DEKEY		LD	A,C
 		LD	A,(CTYP)
 		OR	A
 		JP	Z,CHS
-		LD	A,(DEXP)
-		OR	A
-		JP	NZ,NOKEY
+		LD	A,(DEXP)	;once the power of ten is begun, E is the
+		OR	A		;sign again: 3 E E E 4 is -30000
+		JP	NZ,DSIGN1
 		LD	A,(EPREV)
 		OR	A
 		JR	NZ,DEKEY2

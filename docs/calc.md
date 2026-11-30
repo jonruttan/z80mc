@@ -215,6 +215,7 @@ are not digits, so they do the rest:
 | E | the sign: of the number being typed, or of one already there (as `nEG`) |
 | E E | twice running, the exponent instead: `1 F 5 E E 3` is 1.5E3. On `d` it is a power of ten, one digit: `5 E E 2` is 500 |
 | E in the exponent | the exponent's sign: `1 F 5 E E E 3` is 1.5E-3 |
+| E after E E, on `d` | the number's sign again, a power of ten having none: `3 E E E 4` is -30000 |
 
 So the sign needs no key of its own: E means "the sign of the part I am
 in", and doubling it moves on to the exponent. The `u` line has no

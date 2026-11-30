@@ -669,8 +669,8 @@ function digit(k) {
   if (l === 'd' && k === 0xE) {                        // the signed line: E the sign, twice the power of ten
     const t = C.typing;
     if (!t) return doOp(OPS.nEG);
-    if (t.exp) return say('no hEY', 500);
     t.neg = !t.neg; C.x = (-C.x) & mask();
+    if (t.exp) return;                                 // the power is begun: E is the sign again
     if (prevE) { t.exp = 1; t.mant = t.neg ? (-C.x) & mask() : C.x; } else lastE = true;
     return;
   }
