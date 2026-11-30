@@ -17,6 +17,9 @@
 #   that page explains, for the disassembler to link to; readers that do
 #   not know keys skip it as a comment.
 #
+# Address and port keys go on the same line: aXXXX is a ROM entry point
+# or a RAM cell (four hex digits), pXX a port (two).
+#
 # Opcode key: an optional prefix (cb ed dd fd ddcb fdcb), then the three
 # octal digits x y z of the opcode byte, each 0-7, '.' for any, or a set
 # such as [0246] or [4-7]. The key covering the fewest opcodes wins, the
@@ -28,7 +31,9 @@
 #   awk -v splitdir=out -f tools/src/hlp/md2hlp.awk docs/handbook/0*.md
 #   awk -v check=1 -f tools/src/hlp/md2hlp.awk docs/handbook/0*.md
 # Options, each given with -v:
-#   splitdir=DIR  write one DOMAIN.HLP per domain into DIR, instead of the
+#   splitdir=DIR  write one DOMAIN.HLP per domain into DIR, and HELP.IDX,
+#                 a line "KEY DOMAIN N" for every link key, N being the
+#                 heading's number in that file from 0; all instead of the
 #                 whole outline to standard output (not split=, which awk
 #                 keeps for its split() function)
 #   check=1       only report: the messages, then a summary, all on
@@ -47,7 +52,11 @@
 
 BEGIN {
     NAME_MAX = 6            # digits beside the tree line
-    LINE_MAX = 12           # a panel line longer than this slides a long way
+    LINE_FIT = 7            # the reader's width: a longer line must be slid
+    LINE_MAX = 14           # a longer line than this takes more than one slide
+    PAGE_MAX = 8            # text lines on a page before it is a long walk
+    MENU_MAX = 10           # entries in a menu; it has no wrap and no jump
+    FILE_MAX = 255          # headings the panel indexes in one .HLP file
     HARD = "KMVWX"          # letters the seven-segment font draws badly
 
     # Letters spelled out, so that no locale can stretch a range.
@@ -66,6 +75,7 @@ BEGIN {
 
     LEVEL_NAME[1] = "domains"; LEVEL_NAME[2] = "topics"
     LEVEL_NAME[3] = "sub-topics"; LEVEL_NAME[4] = "level-4 headings"
+    LEVEL_NAME[5] = "level-5 headings"
     # The page a dd/fd or ddcb/fdcb form falls back to.
     FALLBACK["dd"] = ""; FALLBACK["fd"] = ""
     FALLBACK["ddcb"] = "cb"; FALLBACK["fdcb"] = "cb"
@@ -124,10 +134,11 @@ BEGIN {
         nlines = 0; longest = 0
         count_tree(0)
         parts = ""
-        for (lv = 1; lv <= 4; lv++)
+        for (lv = 1; lv <= 5; lv++)
             if (lvcount[lv])
                 parts = parts (parts == "" ? "" : ", ") lvcount[lv] " " LEVEL_NAME[lv]
         print parts "; " nlines " panel lines, longest " longest > "/dev/stderr"
+        print nwide " of them over " LINE_FIT " characters, which must be slid to read" > "/dev/stderr"
         if (covered)
             print ncovered " of " nopc " documented opcodes have a page" > "/dev/stderr"
         print nerr " errors, " nwarn " warnings" > "/dev/stderr"
@@ -139,12 +150,17 @@ BEGIN {
     if (splitdir != "") {
         if (system("mkdir -p " shell_quote(splitdir)) != 0)
             exit 1
+        IDX = splitdir (splitdir ~ /\/$/ ? "" : "/") "HELP.IDX"
+        printf "" > IDX
         for (i = 1; i <= nkids[0]; i++) {
             OUT = splitdir (splitdir ~ /\/$/ ? "" : "/") file_name(kid[0, i])
+            idxdom = file_name(kid[0, i]); sub(/\.HLP$/, "", idxdom)
+            idxn = 0
             write_header()
             emit(kid[0, i], 0)
             close(OUT)
         }
+        close(IDX)
     } else {
         OUT = ""
         write_header()
@@ -240,7 +256,7 @@ function parse_line(line, where,    t, c, rest, lv, ttl, nm, node) {
             node = stack[top]
             if (node == 0)
                 err(where, "opcode keys before any heading")
-            else if (nops[node])
+            else if (hasops[node])
                 err(where, "second ops line under '" title[node] "'")
             else
                 take_ops(node, substr(rest, 1, RSTART - 1), where)
@@ -248,11 +264,11 @@ function parse_line(line, where,    t, c, rest, lv, ttl, nm, node) {
         }
     }
 
-    # A heading is 1-4 '#', whitespace, the title and {NAME} at the end.
+    # A heading is 1-5 '#', whitespace, the title and {NAME} at the end.
     # Up to six '#' and whitespace without a {NAME} is a mistake.
     if (match(line, /^#+/) && substr(line, RLENGTH + 1, 1) ~ ("^" WS "$")) {
         lv = RLENGTH
-        if (lv <= 4) {
+        if (lv <= 5) {
             rest = substr(line, lv + 1)
             sub("^" WS "+", "", rest)
             if (match(rest, NAME_AT_END)) {
@@ -315,6 +331,8 @@ function take_panel_line(node, line, where,    t, c) {
     t = strip(line)
     if (t == "")
         return
+    if (line ~ ("^" WS))
+        warn(where, "panel line " repr(t) " is indented; the reader drops the indent")
     c = substr(t, 1, 1)
     if (c == "*" || c == ";") {
         err(where, "panel line " repr(t) " starts with " repr(c))
@@ -332,10 +350,16 @@ function take_panel_line(node, line, where,    t, c) {
 # Each key keeps its text, its prefix and its three digit sets.
 function take_ops(node, text, where,    keys, nk, i, k, pre, sets, n) {
     nk = split(strip(text), keys, WS "+")
+    hasops[node] = 1
     if (nk == 0)
         err(where, "empty ops line")
     for (i = 1; i <= nk; i++) {
         k = keys[i]
+        # An address or a port: kept as written, in capitals after the letter.
+        if (k ~ /^a[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]$/ || k ~ /^p[0-9A-Fa-f][0-9A-Fa-f]$/) {
+            adrkeys[node] = adrkeys[node] " " substr(k, 1, 1) toupper(substr(k, 2))
+            continue
+        }
         pre = match(k, /^(ddcb|fdcb|cb|ed|dd|fd)/) ? substr(k, 1, RLENGTH) : ""
         if (digit_sets(substr(k, length(pre) + 1), sets) != 3) {
             err(where, "opcode key " repr(k) " is not prefix + three octal digits")
@@ -403,8 +427,22 @@ function check_tree(node,    i, c) {
         c = kid[node, i]
         if (nkids[c] == 0 && npanel[c] == 0)
             err(where_of[c], "'" title[c] "' has no panel text")
+        if (npanel[c] > PAGE_MAX)
+            warn(where_of[c], "'" title[c] "' has " npanel[c] " panel lines (a page reads well up to " PAGE_MAX ")")
+        if (nkids[c] > MENU_MAX)
+            warn(where_of[c], "'" title[c] "' has " nkids[c] " entries in its menu (a menu reads well up to " MENU_MAX ")")
+        if (level[c] == 1 && count_nodes(c) > FILE_MAX)
+            err(where_of[c], "'" title[c] "' has " count_nodes(c) " headings; the panel indexes " FILE_MAX " in a file")
         check_tree(c)
     }
+}
+
+# How many headings a domain's own file holds: itself and all below it.
+function count_nodes(node,    i, n) {
+    n = 1
+    for (i = 1; i <= nkids[node]; i++)
+        n += count_nodes(kid[node, i])
+    return n
 }
 
 # ---- Opcode coverage ----
@@ -560,15 +598,23 @@ function write_header(    i, from) {
     put("; from " from ". Edit those, not this.")
 }
 
-function emit(node, depth,    i, s) {
+function emit(node, depth,    i, s, keys, nk) {
     put(spaces(depth) "*" name[node])
-    if (nops[node]) {
+    if (nops[node] || adrkeys[node] != "") {
         s = ";@"
         for (i = 1; i <= nops[node]; i++)
             s = s " " oppre[node, i] norm_digit(opx[node, i]) \
                 norm_digit(opy[node, i]) norm_digit(opz[node, i])
-        put(s)
+        put(s adrkeys[node])
+        # The index: each key, the domain's file, and this heading's
+        # number there, counting every heading from 0 in file order.
+        if (IDX != "") {
+            nk = split(substr(s adrkeys[node], 4), keys, " ")
+            for (i = 1; i <= nk; i++)
+                printf "%s %s %d\r\n", keys[i], idxdom, idxn > IDX
+        }
     }
+    idxn++
     for (i = 1; i <= npanel[node]; i++)
         put(pl[node, i])
     for (i = 1; i <= nkids[node]; i++)
@@ -603,9 +649,12 @@ function count_tree(node,    i, j, c) {
         c = kid[node, i]
         lvcount[level[c]]++
         nlines += npanel[c]
-        for (j = 1; j <= npanel[c]; j++)
+        for (j = 1; j <= npanel[c]; j++) {
+            if (length(pl[c, j]) > LINE_FIT)
+                nwide++
             if (length(pl[c, j]) > longest)
                 longest = length(pl[c, j])
+        }
         count_tree(c)
     }
 }
