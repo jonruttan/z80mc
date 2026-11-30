@@ -7,9 +7,9 @@ firmware (`VLED_UPDATE` with A = 0) and draws every digit itself.
 It has the byte, text and code views (with a disassembler, `dis.asm`),
 address entry, undo, finding bytes and strings (`find.asm`), the menu
 tree, HELP from the SD card (`help.asm`), the machine's settings
-(`sys.asm`), filling, copying and comparing a range (`range.asm`), and a debugger (`debug.asm`): stepping, breakpoints, the
-registers, tracing. The chooser, notes and the
-extra lines come next.
+(`sys.asm`), filling, copying and comparing a range (`range.asm`), a chooser for
+writing instructions (`choose.asm`), and a debugger (`debug.asm`): stepping, breakpoints, the
+registers, tracing. Notes and the extra lines come next.
 
 ## Build
 
@@ -64,6 +64,7 @@ Every key is a command, with F or without.
 | E | mark this place; 0 goes to the mark |
 | C | the next view |
 | 1, 3, 5, 7 | go to, undo, the menu, help on this view |
+| F | write an instruction here: the chooser |
 
 The disassembler writes Zilog mnemonics with hex numbers and no suffix,
 and JR and DJNZ with where they go. O and I are drawn o and i so they
@@ -90,6 +91,30 @@ The text and line views show no address: hold F for a second, or after a
 shifted key, and it shows, `Ad 8600`, while F stays down. Letting go
 then is not an F.
 
+The chooser, `LD A,b`: writing an instruction by choosing it, opened
+with F in the code view or Edit, inSt in the menu. The entry and menu
+lamps are lit. There are two ways through it, and A goes between them,
+staying on the same instruction:
+
+- By name. 8 and 2 move through ten groups of mnemonics (it says the
+  group: `LoAd`, `brAnch`, `Arith`, `LoGic`, `bit`, `rot`, `ShiFt`,
+  `bLoc`, `in out`, `CPU`), and 4 and 6 through a group's mnemonics. D
+  or 5 goes into one: 4 and 6 go along its forms, in the order of the
+  opcode table, and 8 and 2 jump to the next first operand (`LD A,` to
+  `LD b,`). D or 5 takes the form showing; B goes back to the mnemonics.
+- By octal, `176 LD A,(HL)`: the opcode as x y z. 8 and 2 change y, 4
+  and 6 change z, 1 and 3 go round the quarters of the table and the CB
+  and ED tables (`cb106`, `Ed260`).
+
+0 swaps HL for IX and then IY where the instruction has one. F+4 and F+6
+slide a long line, 7 is help, B or F cancels.
+
+Taking an instruction asks for the values it needs (`n`, `d`, `nn`, or
+`Ad` for where a jump goes, which a JR or DJNZ turns into a distance,
+saying `too FAr` if it is), writes it over what is at the address, with
+NOPs after it if what was there was longer, and moves on to the next
+address. Undo takes it back a byte at a time.
+
 Address entry, `Ad 8600`: 0-F type it, F+4 rubs out a digit, F+D takes
 it, F+B cancels.
 
@@ -108,7 +133,8 @@ where the item is:
 
 with the lower-right segment lit when the item has a sub-menu.
 
-- Edit: bYtE, AScii, LinES and diS (the views), Goto, undo, and rAnGE:
+- Edit: bYtE, AScii, LinES and diS (the views), Goto, undo, inSt (the
+  chooser), and rAnGE:
   - From, to: set an end of the range to the address being looked at;
     both ends are in it
   - FiLL: `by 00`, a byte to fill it with

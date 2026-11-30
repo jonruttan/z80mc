@@ -69,6 +69,7 @@ V_LIST		EQU	6
 V_TEXT		EQU	7
 V_STR		EQU	8
 V_LINE		EQU	9
+V_CHOOSE	EQU	10
 
 OP_COL		EQU	5		;code view: the instruction starts here, after "8100 "
 STACK_N		EQU	16		;places kept on the ways back
@@ -113,6 +114,9 @@ START1		XOR	A
 		LD	(LOPAGE),A
 		LD	(RNGSET),A
 		LD	(FILLB),A
+		LD	(CWAY),A
+		LD	(CGRP),A
+		LD	(CMN),A
 		INC	A
 		LD	(BEEPON),A
 		XOR	A
@@ -199,7 +203,7 @@ PRESS2		LD	A,C
 		LD	HL,KEYS
 		JP	JUMPTAB
 
-KEYS		DW	BYTEKEY,MENUKEY,ENTRYKEY,CODEKEY,READKEY,DBGKEY,LISTKEY,BYTEKEY,STRKEY,LINEKEY
+KEYS		DW	BYTEKEY,MENUKEY,ENTRYKEY,CODEKEY,READKEY,DBGKEY,LISTKEY,BYTEKEY,STRKEY,LINEKEY,CHKEY
 
 ; Is it shifted?  NC when F was held.
 SHIFTED		LD	A,C
@@ -235,7 +239,7 @@ BYTECMD		LD	A,B
 		JP	JUMPTAB
 
 CMDS		DW	GOMARK,GOTO,DOWN,UNDO,LEFT,OPENMENU,RIGHT,OPENHELP
-		DW	UP,BPCODE,FIND,BACK,TOGGLE,FOLLOW,MARK,ERR
+		DW	UP,BPCODE,FIND,BACK,TOGGLE,FOLLOW,MARK,CHOPEN
 
 ; Z in the code view.
 INCODE		LD	A,(VIEW)
@@ -1123,7 +1127,7 @@ HVMATCH2	LD	A,(HL)
 
 ; The page for each view, in the views' order.
 HVTAB		DB	"BYTE  ","TREE  ","ENTRY ","CODE  ","READER"
-		DB	"DEBUG ","REGS  ","ASCII ","FIND  ","LINES "
+		DB	"DEBUG ","REGS  ","ASCII ","FIND  ","LINES ","INST  "
 S_PANEL		DB	"PANEL   "
 
 ; D or 5: run it, read it, or go into it.
@@ -1338,7 +1342,7 @@ DRAWOUT3	LD	(DE),A
 		EI
 		RET
 
-DRAWS		DW	DRAWBYTE,DRAWMENU,DRAWENTRY,DRAWCODE,DRAWREAD,DRAWDBG,DRAWLIST,DRAWTEXT,DRAWSTR,DRAWLINE
+DRAWS		DW	DRAWBYTE,DRAWMENU,DRAWENTRY,DRAWCODE,DRAWREAD,DRAWDBG,DRAWLIST,DRAWTEXT,DRAWSTR,DRAWLINE,DRAWCH
 
 ; "8100 LD A,05", slid HOFF along, but never so far that its end leaves
 ; the right-hand digit.
@@ -1682,7 +1686,7 @@ M_SYS		DB	8
 		DW	SYS
 		DB	"End   "
 
-M_EDIT		DB	7
+M_EDIT		DB	8
 		DB	K_DO
 		DW	BYTEV
 		DB	"bYtE  "
@@ -1701,6 +1705,9 @@ M_EDIT		DB	7
 		DB	K_DO
 		DW	UNDO
 		DB	"undo  "
+		DB	K_DO
+		DW	CHOPEN
+		DB	"inSt  "
 		DB	K_SUB
 		DW	M_RANGE
 		DB	"rAnGE "
@@ -1783,6 +1790,7 @@ L_AD		DB	"Ad"
 		INCLUDE	"find.asm"
 		INCLUDE	"sys.asm"
 		INCLUDE	"range.asm"
+		INCLUDE	"choose.asm"
 
 ; The firmware's font, ASCII 20-7F (ZMCV15.ASM 7070), bits 0-6 the
 ; segments D E F B A G C, bit 7 the TX line.
