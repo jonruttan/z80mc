@@ -249,6 +249,13 @@ number is typed as a real is (F the point, E the sign) and becomes 8.8
 fixed point when it ends: `1 F 5` is 0180, shown `q1.5000`. Outside
 -128 to 127.996 it is `too biG`.
 
+**Sums on the `q` line are fixed point.** Adding and taking away are
+the words' own. `Prod` keeps the middle of the 16.16 product, and `div`
+moves the top one up eight places first, both with their signs: 1.5
+times 2.5 is 3.75, and 7.5 over 2.5 is 3. `rESt` is signed there too.
+The carry says the answer did not fit. On every other line the same
+words multiply and divide as whole numbers.
+
 **Octal** takes three digits a byte and no more; a seventh says `too
 biG`, and so does a byte over 377 at Enter. The signed line takes
 -32768 (and -128): the sign has to be there before the last digit.

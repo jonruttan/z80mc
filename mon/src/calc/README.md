@@ -76,7 +76,8 @@ On `HEX` they are all digits. In the exponent E goes round the signs:
 the exponent's, the number's, both, neither.
 
 On `FiXEd`, at 16 bits, a number is typed the same way and becomes 8.8
-fixed point: `1 F 5` is 0180. On `FLAGS` C flips the carry. A digit on
+fixed point: `1 F 5` is 0180. Sums on that line are fixed point too:
+1.5 times 2.5 is 3.75. On `FLAGS` C flips the carry. A digit on
 `FLAGS` or `CHAr` starts a number on the line last typed on. `CHAr`
 shows the low byte's code and its character, `c41 'A'`.
 
