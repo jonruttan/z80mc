@@ -16,7 +16,7 @@
 ;	F+7	help on what is shown		F+9	record keys (F+A plays)
 ;	F+B	drop the number typed; else clear X; twice, clear all
 ; F+E (the firmware's soft reset) goes back to the monitor.
-; Lines: h u d b o r F c q; a real has r h F.  On b, 0 and 1 are the digits.
+; Lines: h u d b o r F c i q; a real has r h F.  On b, 0 and 1 are the digits.
 ;
 ; The serial line works too: 0-9 a-f are the keys, / then a key is F+key,
 ; Enter F+D, Esc F+B, Backspace F+4, ? help, the arrows F+8 F+2 F+6 F+4.
@@ -67,8 +67,9 @@ L_O		EQU	4
 L_R		EQU	5
 L_F		EQU	6
 L_C		EQU	7
-L_Q		EQU	8
-NLINES		EQU	9
+L_I		EQU	8
+L_Q		EQU	9
+NLINES		EQU	10
 
 ; The flags.
 F_S		EQU	80H
@@ -517,6 +518,8 @@ SETL7		LD	A,7
 		JR	SETLINE
 SETL8		LD	A,8
 		JR	SETLINE
+SETL9		LD	A,9
+		JR	SETLINE
 
 SAYEND		RET			;nothing further that way: it just stops
 
@@ -557,9 +560,13 @@ LEFTS		LD	A,(CSLIDE)
 		DEC	A
 		LD	(CSLIDE),A
 		RET
-RIGHTS		LD	A,(CST)
+RIGHTS		CALL	ELINE		;a real slides, and an instruction
+		CP	L_I
+		JR	Z,RIGHTS1
+		LD	A,(CST)
 		OR	A
 		RET	Z
+RIGHTS1
 		LD	HL,CSLIDE
 		INC	(HL)
 		RET
@@ -3145,7 +3152,7 @@ DRAWC1		CALL	ELINE
 		CALL	JUMPTAB
 		RET
 
-LINEDRAW	DW	DLH,DLU,DLD,DLB,DLO,DLR,DLF,DLC,DLQ
+LINEDRAW	DW	DLH,DLU,DLD,DLB,DLO,DLR,DLF,DLC,DLI,DLQ
 
 ; The label, then NUMBUF (up to 0) at the right of the other six.
 LABELRJ		LD	(TXT),A
@@ -3560,6 +3567,77 @@ DLC9		XOR	A
 
 CTRLTAB		DB	00H,"nuL",08H,"bS ",09H,"tAb",0AH,"LF ",0DH,"Cr "
 		DB	1BH,"ESC",20H,"SP ",7FH,"dEL",0FFH
+
+; i: X's bytes read as an instruction, the panel's disassembler doing
+; it.  It is read as if it stood at the address in Y, so a JR or a DJNZ
+; shows where it would go from there.
+DLI		CALL	GETX
+		LD	DE,0
+		LD	(IBUF+2),DE
+		LD	A,(CSIZE)
+		CP	8
+		JR	Z,DLI1
+		LD	A,H
+		LD	(IBUF),A
+		LD	A,L
+		LD	(IBUF+1),A
+		JR	DLI2
+DLI1		LD	A,L
+		LD	(IBUF),A
+		XOR	A
+		LD	(IBUF+1),A
+DLI2		LD	HL,IBUF
+		CALL	DIS0
+		LD	A,(DHAS)
+		OR	A
+		JR	Z,DLI4
+		LD	A,(IBUF)	;10 18 20 28 30 38: the relative ones
+		AND	0C7H
+		JR	NZ,DLI4
+		LD	HL,(DTARG)
+		LD	DE,IBUF
+		OR	A
+		SBC	HL,DE
+		PUSH	HL
+		LD	A,1
+		CALL	GETW
+		POP	DE
+		ADD	HL,DE
+		PUSH	HL
+		LD	HL,DTXT
+DLI3		LD	A,(HL)
+		OR	A
+		JR	Z,DLI3A
+		INC	HL
+		JR	DLI3
+DLI3A		DEC	HL
+		DEC	HL
+		DEC	HL
+		DEC	HL
+		EX	DE,HL
+		POP	HL
+		CALL	HEX4
+DLI4		LD	HL,DTXT		;O and I are drawn o and i, so that they
+		LD	DE,RTXT		;don't read as 0 and 1
+		LD	B,17
+DLI5		LD	A,(HL)
+		CP	'O'
+		JR	NZ,DLI6
+		LD	A,'o'
+DLI6		CP	'I'
+		JR	NZ,DLI7
+		LD	A,'i'
+DLI7		LD	(DE),A
+		OR	A
+		JR	Z,DLI8
+		INC	HL
+		INC	DE
+		DJNZ	DLI5
+		XOR	A
+		LD	(DE),A
+DLI8		LD	C,0
+		LD	A,'i'
+		JP	WINDOW
 
 ; 8.8 fixed point: the high byte whole, the low byte 256ths.
 DLQ		LD	DE,NUMBUF
@@ -4029,7 +4107,7 @@ HEXDIG		AND	0FH
 		INC	DE
 		RET
 
-BASES		DB	16,10,10,2,8,0,0,0,0	;each line's digits; 0: none
+BASES		DB	16,10,10,2,8,0,0,0,0,0	;each line's digits; 0: none
 
 ;----------------------------------------------------------------------
 ; The tree.  An item: type, where, help, six characters.
@@ -4230,7 +4308,7 @@ M_MEM		DB	4
 		ITM	K_OP,O_POKE,H_POKE,"Put bY"
 		ITM	K_OP,O_POKEW,H_POKEW,"Put PA"
 
-M_BASE		DB	9
+M_BASE		DB	10
 		ITM	K_FN,SETL0,HL_H,"HEX   "
 		ITM	K_FN,SETL1,HL_U,"dEC   "
 		ITM	K_FN,SETL2,HL_D,"SiGnEd"
@@ -4239,7 +4317,8 @@ M_BASE		DB	9
 		ITM	K_FN,SETL5,HL_R,"rEAL  "
 		ITM	K_FN,SETL6,HL_F,"FLAGS "
 		ITM	K_FN,SETL7,HL_C,"CHAr  "
-		ITM	K_FN,SETL8,HL_Q,"FiXEd "
+		ITM	K_FN,SETL8,HL_I,"inSt  "
+		ITM	K_FN,SETL9,HL_Q,"FiXEd "
 
 ; The lines' names, seven bytes each, in the lines' order.
 LNAMES		DB	"HEX",0,0,0,0
@@ -4250,6 +4329,7 @@ LNAMES		DB	"HEX",0,0,0,0
 		DB	"rEAL",0,0,0
 		DB	"FLAGS",0,0
 		DB	"CHAr",0,0,0
+		DB	"inSt",0,0,0
 		DB	"FiXEd",0,0
 
 M_SET		DB	2
@@ -4347,7 +4427,7 @@ O_POKEW		OPN	C2,0,PPOKEW,P_PLAIN
 ;----------------------------------------------------------------------
 ; Help: each a few lines, in the font's case, then an empty one.
 
-LINEHELP	DW	HL_H,HL_U,HL_D,HL_B,HL_O,HL_R,HL_F,HL_C,HL_Q
+LINEHELP	DW	HL_H,HL_U,HL_D,HL_B,HL_O,HL_R,HL_F,HL_C,HL_I,HL_Q
 
 HL_H		DB	"h  HEX",0,"tYPE 0-F",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_U		DB	"u  unSiGnEd",0,"tYPE 0-9",0,"E tEnS 1E4",0,"F Point: rEAL",0,"A Add b Sub",0,"C Prod d div",0,"F8 F2 bASE",0,"d MorE HELP",0,0
@@ -4357,6 +4437,7 @@ HL_R		DB	"r  rEAL",0,"0-9 F Point",0,"E SiGn",0,"EE EXPonEnt",0,"tHEn E turnS",0
 HL_O		DB	"o  oCtAL",0,"bYtE bY bYtE",0,"377 377",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_F		DB	"F  FLAGS",0,"S 2 h P n C",0,"C FLiPS CArrY",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_C		DB	"C  CHAr",0,"LoU bYtE",0,"itS CodE And",0,"CHArACtEr",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_I		DB	"i  inStruCtion",0,"X AS An oPCodE",0,"And itS bYtE",0,"Jr GoES FroM Y",0,"F4 F6 SLidE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_Q		DB	"q  8.8 FiXEd",0,"16 bit onLY",0,"tYPE 0-9",0,"F Point E SiGn",0,"1 F 5 iS 0180",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 
 H_ARITH		DB	"AritHnEtiC",0,"6 GoES in",0,0
@@ -4384,7 +4465,7 @@ HT_TYPE		DB	"HEX 0-F",0,"bin 0 1 4 6",0,"oct 0-7",0,"dEC SiGnEd rEAL:",0
 		DB	"FiXEd A diGit",0,"GoES to tHE",0,"LASt bASE",0
 		DB	0
 HT_BASE		DB	"F+8 F+2 turn",0,"HEX dEC SiGnEd",0,"bin oct rEAL",0,"FLAGS CHAr",0
-		DB	"FiXEd 8.8",0,"LEFt LEttEr",0,"nAMES it",0,"bin: 4 6 MoVE",0
+		DB	"inSt FiXEd 8.8",0,"LEFt LEttEr",0,"nAMES it",0,"bin: 4 6 MoVE",0
 		DB	"nEXt nibbLE",0,"or trEE: bASE",0
 		DB	0
 HT_STAC		DB	"16 nuMbErS",0,"X iS SHoun",0,"Y bELou it",0,"EntEr LiFtS",0
@@ -4555,6 +4636,7 @@ FONT		DB	080H,086H,08CH,0BCH,0D5H,0A8H,0A9H,084H,097H,0D9H,094H,0A6H,0C1H,0A0H,0
 		DB	0BEH,0FCH,0A2H,0F5H,0A7H,0C3H,0C3H,0C3H,0E0H,0EDH,09BH,097H,086H,0D9H,090H,0EBH
 
 		INCLUDE	"real.asm"
+		INCLUDE	"../panel/dis.asm"
 
 ;----------------------------------------------------------------------
 ; What is kept between runs: the stack and what follows it, in this
@@ -4617,6 +4699,7 @@ TREEOK		DS	1		;the tree has been opened: it opens where it was left
 CTLINE		DS	1		;the line a word was last typed on
 ELAST		DS	1		;this key was E, the sign
 EPREV		DS	1		;the last key was
+IBUF		DS	4		;X's bytes, for the disassembler
 ODIG		DS	1		;octal digits typed
 QWANT		DS	1		;this key is on the q line
 QTYP		DS	1		;the real being typed is to be 8.8 fixed point

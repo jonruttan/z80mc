@@ -191,7 +191,7 @@ A word has ten lines:
 | r as a real | `r 15877` | `r   246` | a real: starts a new number |
 | F the flags | `F-Zh-n-` | the same | none |
 | c the low byte as a character | `c  'A'` | the same | none |
-| i the bytes as an instruction | `i Ld A,05` | `i rEt` | none, slides |
+| i the bytes as an instruction | `iLD A,05` | `i   rEt` | none, slides |
 | q 8.8 fixed point | `q62.019` | `q    --` | none |
 
 A real has three:
@@ -256,6 +256,12 @@ biG`, and so does a byte over 377 at Enter. The signed line takes
 **Why not**: a key that means nothing where it is says `no hEY`, and a
 number that does not fit says `too biG`. `Err` is left for sums that
 can't be done.
+
+**The instruction line** reads X's bytes as an instruction, with the
+panel's own disassembler. Only X's two bytes are there, so the last
+bytes of a longer one read as 00. On its own, with no cursor, a `JR` or
+`DJNZ` is read as if it stood at the address in Y, as `JrEL` takes it:
+`8000` Enter `18FE` is `JR 8000`.
 
 **Octal** is split octal, three digits per byte, as the opcode chooser
 thinks. `3E05` is `076 005`: x 0, y 7, z 6, which is `LD A,n`. Plain
