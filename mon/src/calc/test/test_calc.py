@@ -1,9 +1,9 @@
 # test_calc.py - the calculator whole: keys in on the serial line, the display out.
 # It prints what the display said; read it against what the sums should be.
 from runcalc import run
-TOP = ['bASE', 'AritH', 'LoGiC', 'SHiFt', 'bit', 'SCi', 'CArrY', 'bLoc', 'dbL', 'Conv', 'ConSt', 'StAC', 'PEEh', 'SEt']
+TOP = ['bASE', 'AritH', 'StAC', 'LoGiC', 'SHiFt', 'bit', 'SCi', 'CArrY', 'bLoc', 'dbL', 'Conv', 'ConSt', 'PEEh', 'SEt', 'HELP']
 def nav(*path):
-    k = ['/5']
+    k = ['/5', '4', '4', '4'] + ['8'] * 14        # the tree opens where it was left: back to its top
     for i, p in enumerate(path):
         n = TOP.index(p) if i == 0 else p
         k += ['2'] * n + ['\r']

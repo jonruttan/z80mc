@@ -96,6 +96,7 @@ K_FN		EQU	2		;where: a routine, run as it is
 K_R1		EQU	3		;where: a routine on reals: X in FA, and out
 K_R2		EQU	4		;where: the same, Y in FA and X in FB
 K_RC		EQU	5		;where: a real, which is pushed
+K_HLP		EQU	6		;where: text to read
 ITEM_LEN	EQU	11
 TDEPTH_MAX	EQU	4
 
@@ -576,12 +577,46 @@ OPENTREE	CALL	ENDTYP
 		RET	C
 		LD	A,V_TREE
 		LD	(VIEW),A
+		LD	A,(TREEOK)
+		OR	A
+		JR	Z,OPENT3
+		CALL	LEVEL		;it opens where it was left, so the next
+		LD	E,(HL)		;sum is near the last; but a setting's list
+		INC	HL		;shuts, to open again on what is set
+		LD	D,(HL)
+		LD	HL,SETLISTS
+		LD	B,3
+OPENT1		LD	A,(HL)
+		INC	HL
+		CP	E
+		JR	NZ,OPENT2
+		LD	A,(HL)
+		CP	D
+		JR	NZ,OPENT2
+		LD	HL,TDEPTH
+		DEC	(HL)
+		RET
+OPENT2		INC	HL
+		DJNZ	OPENT1
+		RET
+OPENT3		INC	A
+		LD	(TREEOK),A
 		XOR	A
 		LD	(TDEPTH),A
 		LD	HL,M_TOP
 		LD	(LEVELS),HL
 		LD	(LEVELS+2),A
 		RET
+SETLISTS	DW	M_BASE,M_SIZE,M_ANG
+
+; The messages that say why.
+NOKEY		LD	HL,S_NOKEY	;the key means nothing here
+		JR	WHY
+TOOBIG		LD	HL,S_BIG	;the number does not fit
+WHY		XOR	A
+		LD	(PLAYING),A
+		LD	DE,700
+		JP	SAY
 
 ;----------------------------------------------------------------------
 ; Typing.  The first digit starts a number: it is pushed, or written
@@ -604,13 +639,24 @@ DIGIT00		LD	C,A
 		LD	A,B
 		CP	0EH
 		JP	Z,DEXPKEY
+		CP	0DH		;and D is the point: the number is a real
+		JP	Z,DPOINT
 		LD	A,C
-DIGIT01
+DIGIT01		LD	HL,BASES
+		CALL	ADDA
+		LD	A,(HL)
+		OR	A
+		JR	NZ,DIGIT02
+		LD	A,(CST)		;a line that takes no digits: a real is
+		OR	A		;typed on its r line, a word on the line
+		JP	NZ,RDIGIT	;last typed on
+		LD	A,(CTLINE)
+		LD	(CLINE),A
 		LD	HL,BASES
 		CALL	ADDA
-		LD	A,B
+DIGIT02		LD	A,B
 		CP	(HL)
-		JP	NC,ERR		;not a digit here
+		JP	NC,NOKEY	;not a digit here
 		LD	A,(CTYP)
 		OR	A
 		CALL	Z,STARTTYP
@@ -630,18 +676,18 @@ DIGIT01
 		CALL	DMAG
 		CALL	MUL10
 		OR	A
-		JP	NZ,ERR
+		JP	NZ,TOOBIG
 		LD	E,B
 		LD	D,0
 		ADD	HL,DE
-		JP	C,ERR
+		JP	C,TOOBIG
 DIGMAX		PUSH	HL
 		CALL	DECMAX		;HL = the most
 		POP	DE
 		OR	A
 		SBC	HL,DE		;the most less this
 		EX	DE,HL
-		JP	C,ERR
+		JP	C,TOOBIG
 DSETX		CALL	DMAG
 		JP	SETX
 
@@ -649,10 +695,10 @@ DSETX		CALL	DMAG
 ; digit is how many 0s go after it: 1 E 4 is 10000.
 DEXPKEY		LD	A,(CTYP)
 		OR	A
-		JP	Z,ERR
+		JP	Z,NOKEY
 		LD	A,(DEXP)
 		OR	A
-		JP	NZ,ERR
+		JP	NZ,NOKEY
 		CALL	GETX
 		CALL	DMAG
 		LD	(DMANT),HL
@@ -660,14 +706,14 @@ DEXPKEY		LD	A,(CTYP)
 		LD	(DEXP),A
 		RET
 DEXPDIG		DEC	A
-		JP	NZ,ERR		;one digit is all that can fit
+		JP	NZ,TOOBIG	;one digit is all that can fit
 		LD	HL,(DMANT)
 		LD	A,B
 		OR	A
 		JR	Z,DEXPD2
 DEXPD1		CALL	MUL10
 		OR	A
-		JP	NZ,ERR
+		JP	NZ,TOOBIG
 		DJNZ	DEXPD1
 DEXPD2		LD	A,2
 		LD	(DEXP),A
@@ -678,6 +724,28 @@ DEXPD2		LD	A,2
 		LD	A,1
 		LD	(DEXP),A
 		RET
+
+; D on a decimal line is the point: the digits so far become a real's,
+; and the typing goes on on the r line.
+DPOINT		LD	A,(CTYP)
+		OR	A
+		JP	Z,RDIGIT
+		LD	A,(DEXP)
+		OR	A
+		JP	NZ,NOKEY
+		CALL	GETX
+		CALL	DMAG
+		LD	DE,RBUF
+		CALL	UDEC
+		LD	A,(DNEG)
+		AND	1
+		LD	(RSGN),A
+		LD	A,L_R+1
+		LD	(CTYP),A
+		LD	A,L_R
+		LD	(RLINE),A
+		LD	B,0DH
+		JP	RDIGIT
 
 ; C on the signed line: the number being typed changes sign; a number
 ; already there is negated, as nEG does.
@@ -758,6 +826,7 @@ DECMAX8		LD	HL,0FFH
 STARTTYP	PUSH	BC
 		CALL	ELINE		;a word starts on the line shown, even
 		LD	(CLINE),A	;a real's h line
+		LD	(CTLINE),A
 		CALL	SNAP
 		LD	HL,0
 		LD	A,(CLIFT)
@@ -1531,7 +1600,7 @@ RDIGIT		LD	A,(CTYP)
 		CP	0CH
 		JP	Z,CHS
 		CP	0DH
-		JP	NZ,ERR
+		JP	NZ,NOKEY
 RDIG0		PUSH	BC
 		CALL	SNAP
 		CALL	FZERO
@@ -1557,11 +1626,11 @@ RDIG1		CALL	RSCAN
 		JR	NZ,RDIG2
 		LD	A,D		;nine digits at most
 		CP	9
-		JP	NC,ERR
+		JP	NC,TOOBIG
 		JR	RDIGA
 RDIG2		LD	A,E		;and two in the exponent
 		CP	2
-		JP	NC,ERR
+		JP	NC,TOOBIG
 RDIGA		LD	A,B
 		ADD	A,'0'
 RDIGP		LD	(HL),A
@@ -1572,20 +1641,20 @@ RDIG3		CP	0DH		;D, the point
 		JR	NZ,RDIG4
 		LD	A,C
 		AND	3
-		JP	NZ,ERR
+		JP	NZ,NOKEY
 		LD	A,'.'
 		JR	RDIGP
 RDIG4		CP	0EH		;E, the exponent
 		JR	NZ,RDIG5
 		BIT	1,C
-		JP	NZ,ERR
+		JP	NZ,NOKEY
 		LD	A,D
 		OR	A
-		JP	Z,ERR
+		JP	Z,NOKEY
 		LD	A,'E'
 		JR	RDIGP
 RDIG5		CP	0CH		;C, the sign: the exponent's once it is there
-		JP	NZ,ERR
+		JP	NZ,NOKEY
 		LD	A,1
 		BIT	1,C
 		JR	Z,RDIG6
@@ -1604,7 +1673,7 @@ RPARSE		CALL	RTEXT
 		JP	Z,SETXR
 		CALL	RDROP		;too big: the key is not taken
 		CALL	RPARSE
-		JP	ERR
+		JP	TOOBIG
 
 ; Rub out the last key.
 RRUB		CALL	RDROP
@@ -2536,6 +2605,15 @@ MDO		CALL	ITEM
 		LD	A,(HL)
 		CP	K_SUB
 		JR	Z,MIN
+		CP	K_HLP
+		JR	NZ,MDO1
+		INC	HL		;text: read it, and come back here
+		LD	A,(HL)
+		INC	HL
+		LD	H,(HL)
+		LD	L,A
+		JP	SHOWHELP
+MDO1
 		PUSH	HL
 		CALL	MCLOSE
 		POP	HL
@@ -2638,9 +2716,11 @@ HELPKEY		LD	A,B
 		CP	4
 		JR	Z,HLPL
 		CP	6
-		JR	Z,HLPR
+		JP	Z,HLPR
 		CP	5
 		JR	Z,HLPOUT
+		CP	0DH
+		JR	Z,HLPMORE
 		CP	0BH
 		JR	Z,HLPOUT
 		CP	7
@@ -2649,6 +2729,22 @@ HELPKEY		LD	A,B
 		JP	Z,MCLOSE
 		JP	ERR
 HLPOUT		LD	A,(HBACK)
+		LD	(VIEW),A
+		RET
+; D: the rest of the help, the tree's HELP list.
+HLPMORE		LD	HL,M_TOP
+		LD	(LEVELS),HL
+		LD	A,(M_TOP)
+		DEC	A
+		LD	(LEVELS+2),A
+		LD	HL,M_HELP
+		LD	(LEVELS+3),HL
+		XOR	A
+		LD	(LEVELS+5),A
+		INC	A
+		LD	(TDEPTH),A
+		LD	(TREEOK),A
+		LD	A,V_TREE
 		LD	(VIEW),A
 		RET
 HLPDN		LD	A,(HLPI)
@@ -3665,9 +3761,10 @@ ITM		MACRO	t,w,h,n
 		DB	n
 		ENDM
 
-M_TOP		DB	14
+M_TOP		DB	15
 		ITM	K_SUB,M_BASE,H_BASE,"bASE  "
 		ITM	K_SUB,M_ARITH,H_ARITH,"AritH "
+		ITM	K_SUB,M_STAC,H_STAC,"StAC  "
 		ITM	K_SUB,M_LOGIC,H_LOGIC,"LoGiC "
 		ITM	K_SUB,M_SHIFT,H_SHIFT,"SHiFt "
 		ITM	K_SUB,M_BIT,H_BIT,"bit   "
@@ -3677,9 +3774,21 @@ M_TOP		DB	14
 		ITM	K_SUB,M_DBL,H_DBL,"dbL   "
 		ITM	K_SUB,M_CONV,H_CONV,"Conv  "
 		ITM	K_SUB,M_CONST,H_CONST,"ConSt "
-		ITM	K_SUB,M_STAC,H_STAC,"StAC  "
 		ITM	K_SUB,M_MEM,H_MEM,"PEEh  "
 		ITM	K_SUB,M_SET,H_SET,"SEt   "
+		ITM	K_SUB,M_HELP,H_HELP,"HELP  "
+
+; How to use it all: each is text, read as help is.
+M_HELP		DB	9
+		ITM	K_HLP,HT_START,HT_START,"StArt "
+		ITM	K_HLP,HT_KEYS,HT_KEYS,"hEYS  "
+		ITM	K_HLP,HT_TYPE,HT_TYPE,"tYPinG"
+		ITM	K_HLP,HT_BASE,HT_BASE,"bASES "
+		ITM	K_HLP,HT_STAC,HT_STAC,"StACh "
+		ITM	K_HLP,HT_TREE,HT_TREE,"trEE  "
+		ITM	K_HLP,HT_REAL,HT_REAL,"rEALS "
+		ITM	K_HLP,HT_FLAG,HT_FLAG,"FLAGS "
+		ITM	K_HLP,HT_REC,HT_REC,"rECord"
 
 M_ARITH		DB	10
 		ITM	K_OP,O_ADD,H_ADD,"Add   "
@@ -3960,15 +4069,15 @@ O_POKEW		OPN	C2,0,PPOKEW,P_PLAIN
 
 LINEHELP	DW	HL_H,HL_U,HL_D,HL_B,HL_O,HL_R,HL_F,HL_C,HL_Q
 
-HL_H		DB	"h  HEX",0,"tYPE 0-F",0,"F8 F2 bASE",0,0
-HL_U		DB	"u  unSiGnEd",0,"tYPE 0-9",0,"E tEnS 1E4",0,"F8 F2 bASE",0,0
-HL_D		DB	"d  SiGnEd",0,"tYPE 0-9",0,"C SiGn",0,"E tEnS 1E4",0,"F8 F2 bASE",0,0
-HL_B		DB	"b  binArY",0,"tYPE 0 1",0,"F4 F6 PAGE",0,"F8 F2 bASE",0,0
-HL_R		DB	"r  rEAL",0,"0-9 d Point",0,"E EXPonEnt",0,"C SiGn",0,"F4 F6 SLidE",0,"F8 F2 bASE",0,0
-HL_O		DB	"o  oCtAL",0,"bYtE bY bYtE",0,"377 377",0,"F8 F2 bASE",0,0
-HL_F		DB	"F  FLAGS",0,"S 2 h P n C",0,"F8 F2 bASE",0,0
-HL_C		DB	"C  CHAr",0,"LoU bYtE",0,"F8 F2 bASE",0,0
-HL_Q		DB	"q  8.8 FiXEd",0,"16 bit onLY",0,"F8 F2 bASE",0,0
+HL_H		DB	"h  HEX",0,"tYPE 0-F",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_U		DB	"u  unSiGnEd",0,"tYPE 0-9",0,"E tEnS 1E4",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_D		DB	"d  SiGnEd",0,"tYPE 0-9",0,"C SiGn",0,"E tEnS 1E4",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_B		DB	"b  binArY",0,"tYPE 0 1",0,"F4 F6 PAGE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_R		DB	"r  rEAL",0,"0-9 d Point",0,"E EXPonEnt",0,"C SiGn",0,"F4 F6 SLidE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_O		DB	"o  oCtAL",0,"bYtE bY bYtE",0,"377 377",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_F		DB	"F  FLAGS",0,"S 2 h P n C",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_C		DB	"C  CHAr",0,"LoU bYtE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_Q		DB	"q  8.8 FiXEd",0,"16 bit onLY",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 
 H_ARITH		DB	"AritHnEtiC",0,"6 GoES in",0,0
 H_LOGIC		DB	"LoGiC",0,"6 GoES in",0,0
@@ -3978,6 +4087,45 @@ H_CARRY		DB	"uSE thE",0,"CArrY FLAG",0,0
 H_BLOC		DB	"A bLoCh oF",0,"nEnorY",0,0
 H_DBL		DB	"doubLE",0,"uidth",0,0
 H_CONV		DB	"ConVErSionS",0,0
+H_HELP		DB	"HoU to uSE",0,"ALL oF it",0,0
+HT_START	DB	"CALC iS rPn",0,"tYPE A nuMbEr",0,"F+d EntEr",0,"tYPE AnotHEr",0
+		DB	"F+5 trEE",0,"2 d d: Add",0,"AnSuEr in X",0,"F+7 HELP on",0
+		DB	"AnYtHinG",0
+		DB	0
+HT_KEYS		DB	"PLAin: diGitS",0,"F+d EntEr",0,"F+5 trEE oF oPS",0,"F+A AGAin",0
+		DB	"F+3 undo",0,"F+b CLEAr X",0,"tuiCE: ALL",0,"F+8 F+2 bASE",0
+		DB	"F+4 F+6 SLidE",0,"F+4 rub out",0,"F+7 HELP",0,"F+9 rECord",0
+		DB	"F+E Monitor",0
+		DB	0
+HT_TYPE		DB	"HEX 0-F",0,"dEC 0-9",0,"SiGnEd C SiGn",0,"E tEnS 1E4",0
+		DB	"d Point: rEAL",0,"bin 0 1",0,"oct 0-7",0,"rEAL 0-9",0
+		DB	"d Point",0,"E EXPonEnt",0,"C SiGn",0,"C on A nuMbEr",0
+		DB	"CHAnGES SiGn",0,"on FLAGS CHAr",0,"FiXEd A diGit",0,"GoES to tHE",0
+		DB	"LASt bASE",0
+		DB	0
+HT_BASE		DB	"F+8 F+2 turn",0,"HEX dEC SiGnEd",0,"bin oct rEAL",0,"FLAGS CHAr",0
+		DB	"FiXEd 8.8",0,"LEFt LEttEr",0,"nAMES it",0,"bin: F+4 F+6",0
+		DB	"nEXt nibbLE",0,"or trEE: bASE",0
+		DB	0
+HT_STAC		DB	"16 nuMbErS",0,"X iS SHoun",0,"Y bELou it",0,"EntEr LiFtS",0
+		DB	"oPS tAhE Y X",0,"trEE: StAC",0,"LooK SEES ALL",0,"SuAP droP roLL",0
+		DB	"LASt: X bEForE",0,"CLr CLEAr",0
+		DB	0
+HT_TREE		DB	"F+5 oPEnS it",0,"uHErE You",0,"LEFt it",0,"8 2 uP doun",0
+		DB	"6 or d in",0,"4 or b out",0,"d or 5 doES",0,"7 HELP on it",0
+		DB	"F LEAVES",0
+		DB	0
+HT_REAL		DB	"r LinE: rEAL",0,"7 diGitS",0,"F+4 F+6 SLidE",0,"uord And rEAL",0
+		DB	"MAhE A rEAL",0,"trEE: SCi",0,"ConSt Conv",0,"SEt: AnGLE",0
+		DB	"dEG or rAd",0,"Conv: int",0,"bACh to uord",0
+		DB	0
+HT_FLAG		DB	"LAMP 4 CArrY",0,"LAMP 3 ZEro",0,"F LinE ALL",0,"S Z H P n C",0
+		DB	"tHE Z80 itSELF",0,"SEtS tHEM",0,"trEE: CArrY",0,"AdC SbC CP",0
+		DB	"SCF CCF",0
+		DB	0
+HT_REC		DB	"F+9 StArtS",0,"hEYS ArE hEPt",0,"F+9 StoPS",0,"F+A PLAYS",0
+		DB	"64 hEYS",0,"F+3 undoES",0
+		DB	0
 H_SCI		DB	"SCiEnCE",0,"on rEALS",0,0
 H_SIN		DB	"SinE oF X",0,"SEt AnGLE",0,0
 H_COS		DB	"CoSinE oF X",0,"SEt AnGLE",0,0
@@ -4107,6 +4255,8 @@ S_HELLO		DB	"CALC",0
 MAGIC		DW	0
 S_ERR		DB	"Err",0
 S_NOTR		DB	"no rEAL",0
+S_NOKEY		DB	"no hEY",0
+S_BIG		DB	"too biG",0
 S_CANCEL	DB	"Cancel",0
 S_NOUNDO	DB	"no undo",0
 S_UNDO		DB	"undo "
@@ -4183,6 +4333,8 @@ ESCST		DS	1
 ESCT		DS	2
 SLASH		DS	1
 CLRARM		DS	1
+TREEOK		DS	1		;the tree has been opened: it opens where it was left
+CTLINE		DS	1		;the line a word was last typed on
 DNEG		DS	1		;the signed number being typed is negative
 DEXP		DS	1		;its power of ten: 1 E typed, 2 the digit too
 DMANT		DS	2		;the number before the E
