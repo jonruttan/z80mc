@@ -315,10 +315,10 @@ function add(a, b, c, sub) {                          // ADD/ADC/SUB/SBC A, or A
 }
 const carry = () => C.f & FC;
 const logic = (r, h) => ({ r, f: szp(r) | (h ? FH : 0) });
-function shift(x, kind) {
+function shift(x, type) {
   const n = C.size, hi = (x >> (n - 1)) & 1, lo = x & 1, m = mask();
   let r, c;
-  switch (kind) {
+  switch (type) {
     case 'SLA': r = x << 1; c = hi; break;
     case 'SRA': r = (x >> 1) | (x & top()); c = lo; break;
     case 'SRL': r = x >> 1; c = lo; break;
@@ -347,12 +347,12 @@ const plain = (r, over) => ({ r: r & mask(), f: sgn(r & mask()) | sz(r) | (over 
 const rflags = r => (r < 0 ? FS : 0) | (r === 0 ? FZ : 0);
 const rres = r => Number.isFinite(r) ? { r: real(r), f: rflags(Math.fround(r)) } : null;
 
-// kind 2: Y op X, the stack drops; 1: X only; keep: the flags only; 0: no number.
+// type 2: Y op X, the stack drops; 1: X only; keep: the flags only; 0: no number.
 // w: what a word does; r: what a real does (a word is made real first).
-const op = (name, kind, w, r) => ({ name, kind, w, r });
+const op = (name, type, w, r) => ({ name, type, w, r });
 const rad = v => C.angle === 'dEG' ? v * Math.PI / 180 : v;
 const unrad = v => C.angle === 'dEG' ? v * 180 / Math.PI : v;
-const sci = (name, f, kind = 1) => op(name, kind, null, f);
+const sci = (name, f, type = 1) => op(name, type, null, f);
 const OPS = {
   Add: op('Add', 2, (y, x) => add(y, x, 0, false), (y, x) => rres(y + x)),
   Sub: op('Sub', 2, (y, x) => add(y, x, 0, true), (y, x) => rres(y - x)),
@@ -458,7 +458,7 @@ function doOp(o) {                                    // from the tree, or Again
     if (r === 'err') { restore(); return say('Err', 800); }
     if (r === 'look') { C.undo.pop(); C.l = l; return; }
   } else {
-    const args = o.kind === 2 || o.kind === 'keep' ? [C.y, C.x] : o.kind === 1 ? [C.x] : [];
+    const args = o.type === 2 || o.type === 'keep' ? [C.y, C.x] : o.type === 1 ? [C.x] : [];
     const anyR = args.some(isR);
     let f = anyR || !o.w || o.realOnly ? o.r : o.w;
     if (o.realOnly && !isR(C.x)) return say('Err', 600);
@@ -466,8 +466,8 @@ function doOp(o) {                                    // from the tree, or Again
     const r = f(...args.map(v => (f === o.r && o.r) ? toR(v) : v));
     if (!r) return say('Err', 800);
     snap(); C.l = C.x;
-    if (o.kind === 2) drop(r.r);
-    else if (o.kind === 1) C.x = fit(r.r);
+    if (o.type === 2) drop(r.r);
+    else if (o.type === 1) C.x = fit(r.r);
     C.f = r.f;
   }
   if (o.run !== SPECIAL.CLr.run && o.run !== SPECIAL.CLEAr.run) C.lift = true;
@@ -537,11 +537,11 @@ function treeText() {
 
 // ---- the lines: one number, a line per way of reading it ----
 // A word: h u d b o r F c i q.  A real: r h F.  Typing on a line makes
-// that kind of number: on r a real, on h u d b o a word.
+// that type of number: on r a real, on h u d b o a word.
 const WLINES = ['h', 'u', 'd', 'b', 'o', 'r', 'F', 'c', 'i', 'q'];
 const RLINES = ['r', 'h', 'F'];
-const kindOf = v => isR(v) ? 'r' : 'w';
-const curLines = () => isR(C.x) && !(C.typing && C.typing.kind === 'w') ? RLINES : WLINES;
+const typeOf = v => isR(v) ? 'r' : 'w';
+const curLines = () => isR(C.x) && !(C.typing && C.typing.type === 'w') ? RLINES : WLINES;
 const curLine = () => { const ls = curLines(), k = ls === RLINES ? 'r' : 'w'; return ls.includes(C.lname[k]) ? C.lname[k] : ls[0]; };
 const BASE = { h: 16, u: 10, d: 10, o: 8 };
 const CTRL = { 0: 'nuL', 8: 'bS', 9: 'tAb', 10: 'LF', 13: 'Cr', 27: 'ESC', 32: 'SP', 127: 'dEL' };
@@ -595,11 +595,11 @@ function insText(x) {                                 // X's bytes as an instruc
 }
 
 // ---- typing ----
-function startTyping(kind, line) {
+function startTyping(type, line) {
   snap();
-  const v = kind === 'r' ? real(0) : 0;
+  const v = type === 'r' ? real(0) : 0;
   if (C.lift) push(v); else C.x = v;
-  C.typing = { kind, line, buf: '' };
+  C.typing = { type, line, buf: '' };
 }
 function endTyping() {
   if (!C.typing) return true;

@@ -172,7 +172,7 @@ One number, seen as a line per way of reading it, the way the code view
 shows an instruction's extra lines. **F+8 / F+2 go up and down the
 lines, and the line you are on is what you type in.** The left digit
 names the line, and the number is right-aligned in the other six. Each
-kind of number remembers its line.
+type of number remembers its line.
 
 A word has ten lines:
 
@@ -466,11 +466,11 @@ go back to.
 **State**, about 1 KB, most of it undo:
 
 ```
-CSTACK   DS 16*5      a kind byte (word, real) and 4 bytes each
+CSTACK   DS 16*5      a type byte (word, real) and 4 bytes each
 CDEPTH   DS 1
 CL       DS 5         LSTx
 CF CSIZE CANGLE  DS 1 each
-CLINE    DS 2         the line each kind is on
+CLINE    DS 2         the line each type is on
 CPAGE CSLIDE CTYPING CLIFT  DS 1 each
 CBUF     DS 12        the digits being typed (octal, reals)
 CLAST    DS 2         the last operation, for Again
