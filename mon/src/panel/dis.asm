@@ -1,6 +1,6 @@
 ; dis.asm -- a Z80 disassembler, for the panel.
 ;
-; DIS: HL = an address.  Out:
+; DIS0 (DIS, in sys.asm, calls it with the low memory the views see): HL = an address.  Out:
 ;	DTXT	the instruction as text, up to a 0: "LD A,(IX+05)", numbers
 ;		in hex without a suffix, JR and DJNZ with where they go
 ;	DLEN	its length
@@ -11,7 +11,7 @@
 ; It needs HEX2 and HEX4 (A, HL in hex at DE; DE moves past).  DE is the
 ; place in DTXT throughout.
 
-DIS		LD	(DSTART),HL
+DIS0		LD	(DSTART),HL
 		LD	(DPC),HL
 		XOR	A
 		LD	(DIX),A
