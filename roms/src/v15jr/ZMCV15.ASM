@@ -1,9 +1,17 @@
 ;Z80 Membership Card Firmware with SD support, Version 1.5.1, Nov 29, 2026
 ;(Version 1.5, July 23, 2017, with the changes listed under Revision)
-;File: ZMCv15.asm
+;File: ZMCv15.asm, built by v15jr.asm (the EPROM) or v15jr-bank15.asm (RAM bank 15)
+;
+;FWBANK, which the including file sets, is 0 for the EPROM.  1 to 15 builds the firmware to be
+;run from that bank of the SIO board's RAM in place of the EPROM, for testing without a burn:
+;the bank stays selected, so a write to 0000-7FFF lands in the running firmware.
 ;
 	MACRO 	VERSION_MSG
+	IF	FWBANK
+	DB	CR,LF,"Z80 MEMBERSHIP CARD MICRO-SD, v1.5.1 Nov 29, 2026, RAM BANK ",(FWBANK/10)+'0',(FWBANK % 10)+'0',CR,LF,EOS
+	ELSE
 	DB	CR,LF,"Z80 MEMBERSHIP CARD MICRO-SD, v1.5.1 Nov 29, 2026",CR,LF,EOS
+	ENDIF
 	ENDM
 
 ;	Table of Contents
@@ -57,6 +65,9 @@
 ;
 ;v1.5.1 Nov 29, 2026: INITFAT accepts partition type 0Eh (FAT16 LBA, as Windows formats a card)
 ;  as well as 04, 06 and 86h.
+;v1.5.1 Nov 29, 2026: FWBANK builds it to run from a RAM bank: cold start, SET_BANK and the
+;  front panel's bank key leave port CC alone, the high RAM interrupt dispatch keeps RAM
+;  selected, and GET_MEM selects the bank asked for around its one read.
 ;
 ;
 ;- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -742,10 +753,12 @@ LED_SPLASH_TBL	DB	"-DELAY-",EOS
 		DB	"Rst0   ",EOS
 		DB	"HARD   ",EOS
 
-SKIP_TABLE1	
-		
+SKIP_TABLE1
+
+	IF	FWBANK == 0
 		CALL	SET_BANK	;Bank 0
-		
+	ENDIF
+
 		CALL	LOAD_HIGH_RAM	;Copy subroutines to HIGH RAM
 
 		CALL	ACE_SET_BAUD	;Set Baud & Word to saved setting (might have been changed from 9600)
@@ -1138,7 +1151,9 @@ UR_RET1		CALL	DISP_RRBANK
 SET_BANK	LD	A,(READ_RAMROM)
 		RRA
 		AND	0xF
+	IF	FWBANK == 0
 		OUT	(ACE_OUT),A	;SET Bank
+	ENDIF
 		RET
 				
 DISP_RRBANK	LD	A,(READ_RAMROM)
@@ -4560,7 +4575,9 @@ IRAMROMBANK	CALL	WRITE_BLOCK
 		
 		LD	A,(READ_RAMROM)
 IDDR_DISP	RRA
+	IF	FWBANK == 0
 		OUT	(ACE_OUT),A	;SET Bank
+	ENDIF
 		JR  NC,	IDRR_ROM
 		CALL	LED_HOME_PRINTI
 		DB	'ram    ',EOS
@@ -6991,9 +7008,14 @@ LOAD_HIGH_RAM	LD	HL,ROM_CODE	;Copy ISR Dispatch & Return to Upper RAM
 ;FOLLOWING IS THE ISR DISPATCH ROUTINE  ISR_DISPATCH (IN HIGH RAM)
 ;
 ;ISR_DISPATCH:
-ROM_CODE	XOR	A		;4  
+	IF	FWBANK == 0
+ROM_CODE	XOR	A		;4
 		OUT	(RAMROM),A	;11 SELECT ROM
-		IN	A,(Port40)	;11	
+	ELSE
+ROM_CODE	OR	0xFF		;7  RAM (bit 0 set): the firmware is in bank FWBANK, 3tc later than XOR A
+		OUT	(RAMROM),A	;11 SELECT the firmware's RAM bank
+	ENDIF
+		IN	A,(Port40)	;11
 		RLCA			;4
 		JP NC,	ISR_RXD		;10	Jump ASAP if RS-232 start bit coming in (2 Stack Words)
 		RLCA			;4
@@ -7004,13 +7026,17 @@ ROM_CODE	XOR	A		;4
 
 ISR_RET_OFF	EQU	$-ROM_CODE
 		LD	A,(RRSTATE)	;Restore RAM/ROM selection
+	IF	FWBANK
+		OR	1		;The firmware's bank is RAM: never return to the EPROM
+	ENDIF
 		OUT	(RAMROM),A
 		EX	AF,AF'		;Restore swapped Registers
 		EXX
 		EI
 		RETI			;Return to Mainline code
-		
+
 GET_MEM_OFF	EQU	$-ROM_CODE
+	IF	FWBANK == 0
 		LD	A,(READ_RAMROM)	;Bit 0 is RAM/ROM
 		DI
 		OUT	(RAMROM),A	;Select RAM/ROM
@@ -7019,8 +7045,32 @@ GET_MEM_OFF	EQU	$-ROM_CODE
 		XOR	A		;Return to ROM
 		OUT	(RAMROM),A
 		EX	AF,AF'
-		EI		
+		EI
 		RET
+	ELSE
+		LD	A,(READ_RAMROM)	;Bit 0 is RAM/ROM, bits 1-4 the bank
+		DI
+		RRA
+		JR  NC,	GM_ROM		;Relative, so right in the copy in high RAM too
+		AND	0xF
+		OUT	(ACE_OUT),A	;Select the bank asked for
+		LD	A,(HL)		;Fetch from it
+		PUSH	AF
+		LD	A,FWBANK	;Back to the firmware's bank
+		OUT	(ACE_OUT),A
+		POP	AF
+		EI
+		RET
+GM_ROM		XOR	A		;The EPROM
+		OUT	(RAMROM),A
+		LD	A,(HL)
+		PUSH	AF
+		LD	A,1		;Back to RAM, the firmware's bank
+		OUT	(RAMROM),A
+		POP	AF
+		EI
+		RET
+	ENDIF
 		
 ;Alternative way to Get Mem and minimize the Interrupt mask black out
 ;HR_GET_MEM	PUSH	BC
@@ -7464,7 +7514,7 @@ VDISK_READ	JP	DISK_READ
 VSD_READ_SEC	JP	SD_READ_SEC
 VLINE_INPUT	JP	LINE_INPUT
 
-		END	0
+;END 0 is in the top file (v15jr.asm, v15jr-bank15.asm): asmx refuses it in an INCLUDE
 
 ;                       *********   *******    *********
 ;                       *********  *********   *********

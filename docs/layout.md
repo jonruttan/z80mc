@@ -55,15 +55,23 @@ What here started as someone else's file:
 
 | Here | From |
 |---|---|
-| `roms/src/v15jr/` | `resources/roms/v15/`: v1.5 with INITFAT taking partition type 0Eh (v1.5.1); `BASICZ80.ASM` is unchanged, copied for the INCLUDE |
+| `roms/src/v15jr/` | `resources/roms/v15/`: v1.5 with INITFAT taking partition type 0Eh (v1.5.1), and FWBANK for a build that runs from a RAM bank; `BASICZ80.ASM` is unchanged, copied for the INCLUDE |
 | `cpm/src/sdtest/sdtest.asm` | `resources/sdcard/Z80MC_GO.ASM`, changed |
 
 ## Building
 
 From the program's folder, with asmx:
 
-    cd roms/src/v15jr && asmx -e -C Z80 -o ZMCV15.ASM.hex ZMCV15.ASM
+    cd roms/src/v15jr && asmx -e -C Z80 -o v15jr.hex v15jr.asm
+    cd roms/src/v15jr && asmx -e -C Z80 -b 0-7FFFH -o v15jr-bank15.bin v15jr-bank15.asm
     cd cpm/src/sd && asmx -e -C Z80 -b 0x100 -o cpm-sd.bin cpm-sd.asmx
+
+`v15jr.asm` is the EPROM. `v15jr-bank15.asm` is the same firmware built
+to run from RAM bank 15 (`OUT CC,15` with port C1 bit 0 set), for
+trying a firmware without burning an EPROM: sdtools' `fw` loads the
+binary into bank 15 and starts it. Run from a bank, the firmware is in
+the RAM that writes to 0000-7FFF go to, so memory edits and HEX loads
+below 8000, and booting CP/M, overwrite it.
 
 `cpm/src/cd/Makefile` builds with M80 and L80 under a CP/M emulator.
 
