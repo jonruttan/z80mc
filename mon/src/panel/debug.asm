@@ -43,6 +43,7 @@ PORT40		EQU	40H
 
 BP_N		EQU	8		;breakpoints; one more entry is step over's
 BP_LEN		EQU	6		;set, address (2), the bytes under it (3)
+BP_SIG		EQU	0A55AH		;in BPSIG while they are written into the program
 SLED_N		EQU	64
 USTK_N		EQU	64
 
@@ -56,7 +57,12 @@ W_RET		EQU	3
 
 ; At the panel's start: no breakpoints, a stack for the program, PC at
 ; the editor's start.
-DINIT		LD	A,'S'
+DINIT		LD	HL,(BPSIG)	;breakpoints left in a program that never
+		LD	DE,BP_SIG	;came back: take them out
+		OR	A
+		SBC	HL,DE
+		CALL	Z,BPOUT
+		LD	A,'S'
 		LD	(L_STK),A
 		XOR	A
 		LD	(CALOK),A
@@ -588,7 +594,9 @@ BPTOG4		LD	(HL),1
 		JP	SAYQ
 
 ; Write a CALL BPHIT over each breakpoint, keeping what was there.
-BPIN		XOR	A
+BPIN		LD	HL,BP_SIG
+		LD	(BPSIG),HL
+		XOR	A
 BPIN1		PUSH	AF
 		CALL	BPAT
 		LD	A,(HL)
@@ -633,6 +641,8 @@ BPOUT1		PUSH	AF
 BPOUT2		POP	AF
 		SUB	1
 		JR	NC,BPOUT1
+		LD	HL,0
+		LD	(BPSIG),HL
 		RET
 
 ;----------------------------------------------------------------------
@@ -642,8 +652,22 @@ BPOUT2		POP	AF
 ; menu, B goes back to the code view, C to the byte view.  With F, 4 and
 ; 6 slide the line.
 
+; Open it.  The first time, the step is timed, which takes a moment.
 DBGV		LD	A,V_DBG
 		LD	(VIEW),A
+		CALL	DSYNC
+		LD	A,(CALOK)
+		OR	A
+		RET	NZ
+		LD	HL,S_ALIGN
+		LD	DE,100
+		CALL	SAY
+		CALL	DRAW
+		CALL	DREADY
+		RET	C
+		XOR	A
+		LD	(MSGON),A
+		JP	KEYSUP
 ; Look at PC.
 DSYNC		LD	HL,(RPC)
 		JP	GOADDR
@@ -659,7 +683,7 @@ DBGKEY1		LD	A,B
 		LD	HL,DBGCMDS
 		JP	JUMPTAB
 
-DBGCMDS		DW	ERR,DSETPC,DOVER,ERR,DOUT,OPENMENU,DINTO,ERR
+DBGCMDS		DW	ERR,DSETPC,DOVER,ERR,DOUT,OPENMENU,DINTO,OPENHELP
 		DW	DREGS,DBP,DTRACE,CODEV,BYTEV,DRUN,ERR,ERR
 
 DRAWDBG		LD	HL,ANN
@@ -684,9 +708,7 @@ DSETPC1		LD	HL,(EVAL)
 DBP		LD	DE,(RPC)
 		JP	BPTOG
 ; 9 in the code view: a breakpoint at the address being looked at.
-BPCODE		CALL	INCODE
-		JP	NZ,ERR
-		LD	DE,(ADDR)
+BPCODE		LD	DE,(ADDR)
 		JP	BPTOG
 
 DINTO		CALL	DREADY
@@ -745,6 +767,16 @@ DOVER1		LD	HL,(RPC)
 		LD	A,H
 		CP	80H
 		JR	C,DOVER2
+		CALL	RUNTO
+		JP	NZ,DWHY		;stopped somewhere else: say why
+		JP	DSYNC
+DOVER2		XOR	A
+		LD	(TFAST),A
+		LD	HL,TCNEXT
+		JP	TRACE
+
+; Run to HL, with step over's breakpoint there.  Z when it got there.
+RUNTO		LD	(TNEXT),HL
 		PUSH	HL
 		LD	A,BP_N
 		CALL	BPAT
@@ -755,26 +787,56 @@ DOVER1		LD	HL,(RPC)
 		INC	HL
 		LD	(HL),D
 		CALL	RUN
-		LD	DE,(RPC)	;stopped where it was sent: nothing to say
+		LD	DE,(RPC)
 		LD	HL,(TNEXT)
 		OR	A
 		SBC	HL,DE
-		JR	NZ,DWHY
+		RET
+
+; From the menu: run to the address being looked at.
+MHERE		LD	HL,(ADDR)
+		LD	A,H
+		CP	80H
+		JR	NC,MHERE1
+		LD	HL,S_ROM
+		JP	SAYQ
+MHERE1		PUSH	HL
+		CALL	DBGV
+		CALL	DREADY
+		POP	HL
+		JP	C,DSYNC
+		CALL	RUNTO
+		JP	NZ,DWHY
 		JP	DSYNC
-DOVER2		LD	HL,TCNEXT
-		JR	TRACE
+
+; Z when A is a call or a restart.
+ISCALL		CP	0CDH
+		RET	Z
+		PUSH	BC
+		LD	C,A
+		AND	0C7H
+		CP	0C4H
+		JR	Z,ISCALL1
+		CP	0C7H
+ISCALL1		LD	A,C
+		POP	BC
+		RET
 
 ; Out: trace until this routine returns.
 DOUT		CALL	DREADY
 		RET	C
 		XOR	A
 		LD	(TDEPTH),A
+		INC	A
+		LD	(TFAST),A	;calls in RAM are run, not traced
 		LD	HL,TCOUT
 		JR	TRACE
 
 ; Trace until a key or a breakpoint.
 DTRACE		CALL	DREADY
 		RET	C
+		XOR	A
+		LD	(TFAST),A
 		LD	HL,TCNEVER
 		JR	TRACE
 
@@ -787,6 +849,8 @@ MSPY		LD	HL,(ADDR)
 		LD	(VIEW),A
 		CALL	DREADY
 		JP	C,DSYNC
+		XOR	A
+		LD	(TFAST),A
 		LD	HL,TCSPY
 		JR	TRACE
 MTRACE		LD	A,V_DBG
@@ -807,8 +871,27 @@ TRACE1		LD	HL,(RPC)	;what is about to run, for the tests
 		LD	(TOP2),A
 		LD	HL,(RSSP)
 		LD	(TSP),HL
-		CALL	STEPI
-		CALL	DSYNC
+		LD	A,(TFAST)
+		OR	A
+		JR	Z,TRACE1A
+		LD	A,(TOP)
+		CALL	ISCALL
+		JR	NZ,TRACE1A
+		LD	HL,(RPC)	;a call: run it to where it comes back to,
+		CALL	DIS		;if a breakpoint can go there
+		LD	HL,(RPC)
+		LD	A,(DLEN)
+		LD	E,A
+		LD	D,0
+		ADD	HL,DE
+		LD	A,H
+		CP	80H
+		JR	C,TRACE1A
+		CALL	RUNTO
+		JP	NZ,DWHY
+		JR	TRACE1B
+TRACE1A		CALL	STEPI
+TRACE1B		CALL	DSYNC
 		CALL	DRAW
 		LD	HL,(TCOND)
 		CALL	JPHL
@@ -902,7 +985,7 @@ LISTV		LD	(LCOUNT),A
 LISTKEY		LD	A,B
 		LD	HL,LISTCMDS
 		JP	JUMPTAB
-LISTCMDS	DW	ERR,ERR,LDOWN,ERR,LLEAVE,LDO,ERR,ERR
+LISTCMDS	DW	ERR,ERR,LDOWN,ERR,LLEAVE,LDO,LIN,ERR
 		DW	LUP,ERR,ERR,LLEAVE,ERR,LDO,ERR,LLEAVE
 
 LDOWN		LD	A,(LINE_I)
@@ -926,6 +1009,24 @@ LLEAVE		LD	A,(LBACK)
 LDO		LD	HL,(LDOP)
 		LD	A,(LINE_I)
 		JP	(HL)
+; 6: go and look at what the line names; B comes back.
+LIN		LD	HL,(LINP)
+		LD	A,(LINE_I)
+		JP	(HL)
+
+; Look at HL in view A, to come back to the list with B.
+LOOKAT		PUSH	AF
+		PUSH	HL
+		LD	DE,(ADDR)
+		LD	HL,FOLLOWS
+		CALL	SPUSH
+		POP	HL
+		CALL	GOADDR
+		POP	AF
+		LD	(VIEW),A
+		LD	A,1
+		LD	(LOOKV),A
+		RET
 
 DRAWLIST	LD	HL,ANN
 		SET	AN_MENU,(HL)
@@ -944,7 +1045,9 @@ REG_STK		EQU	REG_N+1
 REG_LINES	EQU	REG_N+1+4
 REG_LEN		EQU	7		;name (3), entry label (2), where (2)
 
-DREGS		LD	HL,REGDRAW
+DREGS		LD	HL,REGIN
+		LD	(LINP),HL
+		LD	HL,REGDRAW
 		LD	(LDRAWP),HL
 		LD	HL,REGDO
 		LD	(LDOP),HL
@@ -1053,6 +1156,27 @@ STKAT		ADD	A,A
 		ADD	HL,DE
 		RET
 
+; 6: the bytes where a register, or a word on the stack, points.
+REGIN		CP	REG_FLAGS
+		JP	Z,ERR
+		JR	NC,REGIN1
+		CALL	REGAT
+		LD	DE,5
+		ADD	HL,DE
+		LD	A,(HL)
+		INC	HL
+		LD	H,(HL)
+		LD	L,A
+		JR	REGIN2
+REGIN1		SUB	REG_STK
+		CALL	STKAT
+REGIN2		LD	A,(HL)
+		INC	HL
+		LD	H,(HL)
+		LD	L,A
+		XOR	A		;the byte view
+		JP	LOOKAT
+
 ; Change a register, or a word on the stack.
 REGDO		CP	REG_FLAGS
 		JP	Z,ERR
@@ -1122,7 +1246,9 @@ REGTAB		DB	"PC PC"
 ;----------------------------------------------------------------------
 ; The breakpoints, from the menu: "b1 8010".  D or 5 clears one.
 
-BPLIST		LD	HL,BPDRAW
+BPLIST		LD	HL,BPIN6
+		LD	(LINP),HL
+		LD	HL,BPDRAW
 		LD	(LDRAWP),HL
 		LD	HL,BPDO
 		LD	(LDOP),HL
@@ -1178,6 +1304,16 @@ BPDRAW		CALL	BPNTH
 		LD	L,A
 		JP	HEX4
 
+; 6: the code at a breakpoint.
+BPIN6		CALL	BPNTH
+		INC	HL
+		LD	A,(HL)
+		INC	HL
+		LD	H,(HL)
+		LD	L,A
+		LD	A,V_CODE
+		JP	LOOKAT
+
 BPDO		CALL	BPNTH
 		LD	(HL),0
 		CALL	BPCOUNT
@@ -1194,6 +1330,7 @@ BPDO1		LD	HL,S_BPOFF
 S_SPERR		DB	"SP Err",0
 S_NOSTEP	DB	"no StEP",0
 S_RUN		DB	"run",0
+S_ALIGN		DB	"ALiGn",0
 S_STOP		DB	"StoP",0
 S_BP		DB	"bP "
 S_BPON		DB	"bP on",0
@@ -1222,6 +1359,7 @@ WHY		DS	1		;W_STEP, W_BP, W_KEY or W_RET
 DBEGIN		DS	2		;where PC was last set
 
 BPS		DS	BP_LEN*(BP_N+1)
+BPSIG		DS	2		;BP_SIG while they are in the program
 REGOLD		DS	REGS_LEN	;the registers before the last step
 
 TCOND		DS	2		;trace: the test that ends it
@@ -1229,6 +1367,7 @@ TOP		DS	1		;the instruction about to run,
 TOP2		DS	1
 TSP		DS	2		;and SP before it
 TDEPTH		DS	1		;calls gone into
+TFAST		DS	1		;calls are run, not traced
 TNEXT		DS	2		;where step over is going
 WADDR		DS	2		;the byte watched
 WOLD		DS	1		;and what it was
@@ -1237,6 +1376,7 @@ LCOUNT		DS	1		;a list: its lines,
 LINE_I		DS	1		;the one it is on,
 LDRAWP		DS	2		;what draws one
 LDOP		DS	2		;and does one,
+LINP		DS	2		;what 6 does with one,
 LBACK		DS	1		;and the view to go back to
 EPLACE		DS	2		;where the value being entered goes
 L_STK		DS	2		;"S0"
