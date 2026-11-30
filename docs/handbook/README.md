@@ -14,6 +14,7 @@ keypad on the seven-digit display.
 | [05-coding.md](05-coding.md) | Programming techniques | `CODING` |
 | [06-tables.md](06-tables.md) | Tables: ASCII, number bases, the seven-segment font | `TABLES` |
 | [07-opcodes.md](07-opcodes.md) | Tables, continued: every opcode, generated | `TABLES` |
+| [08-panel.md](08-panel.md) | The panel: its views and keys, a page each | `PANEL` |
 
 `07-opcodes.md` is made by `tools/src/hlp/opcodes.awk`; change the
 script, not the file. `tools/src/hlp/tables.awk` fills the marked

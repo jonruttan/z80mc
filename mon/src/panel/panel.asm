@@ -640,6 +640,8 @@ ENTRYCMD	LD	A,B
 		JR	Z,ENTRYOK
 		CP	0BH
 		JR	Z,ENTRYCAN
+		CP	07H
+		JP	Z,OPENHELP
 		CP	04H
 		JP	NZ,ERR
 		LD	HL,(EVAL)	;rub out a digit
@@ -831,7 +833,7 @@ MENUKEY1	LD	A,B
 		LD	HL,MENUCMDS
 		JP	JUMPTAB
 
-MENUCMDS	DW	ERR,ERR,MDOWN,ERR,MOUT,MDO,MIN,ERR
+MENUCMDS	DW	ERR,ERR,MDOWN,ERR,MOUT,MDO,MIN,OPENHELP
 		DW	MUP,ERR,ERR,MLEAVE,ERR,MDO,ERR,MHIDE
 
 MRIGHT		LD	HL,MNAME	;A = how far the name can slide
@@ -987,18 +989,104 @@ MHIDE		LD	A,1		;F: leave it, to open here again
 RHIDE		LD	A,2		;and from the reader
 		JR	MCLOSE1
 
-; 7: HELP, from anywhere.
-OPENHELP	XOR	A
+; 7: help on this view: its page in the PANEL domain (PANEL.HLP, from
+; docs/handbook/08-panel.md).  Without that file it is the list of
+; domains; without the page, the domain's list.
+OPENHELP	LD	A,(VIEW)
+		LD	(HVIEW),A
+		LD	A,(MBACK)
+		PUSH	AF
+		XOR	A
 		LD	(MKEEP),A
 		CALL	OPENMENU
-		LD	A,3		;HELP's place in M_TOP
+		POP	BC
+		LD	A,(HVIEW)	;from the menu itself: it goes back to
+		CP	V_MENU		;where the menu did
+		JR	Z,OPENH0
+		CP	V_READ
+		JR	NZ,OPENH1
+OPENH0		LD	A,B
+		LD	(MBACK),A
+OPENH1		LD	A,3		;HELP's place in M_TOP
 		CALL	MSETI
-		JP	MIN
+		CALL	MIN
+		LD	A,(LK)
+		CP	LV_DOMS
+		RET	NZ
+		LD	C,0		;the PANEL domain
+OPENH2		LD	A,(NDOMS)
+		CP	C
+		RET	Z
+		LD	A,C
+		PUSH	BC
+		CALL	DOMAT
+		LD	HL,S_PANEL
+		LD	B,8
+OPENH3		LD	A,(DE)
+		CP	(HL)
+		JR	NZ,OPENH4
+		INC	HL
+		INC	DE
+		DJNZ	OPENH3
+OPENH4		POP	BC
+		JR	Z,OPENH5
+		INC	C
+		JR	OPENH2
+OPENH5		LD	A,C
+		CALL	MSETI
+		CALL	MIDOMS
+		LD	A,(LK)
+		CP	LV_NODE
+		RET	NZ
+		LD	C,0		;the view's page
+OPENH6		LD	A,(MCOUNT)
+		CP	C
+		JR	Z,OPENH7
+		LD	A,C
+		PUSH	BC
+		CALL	MSETI
+		CALL	HVMATCH
+		POP	BC
+		JP	Z,MREAD
+		INC	C
+		JR	OPENH6
+OPENH7		XOR	A
+		JP	MSETI
+
+; Z when the heading the menu is on is the page for view HVIEW.
+HVMATCH		LD	A,(HVIEW)
+		LD	L,A
+		ADD	A,A
+		ADD	A,L
+		ADD	A,A		;*6
+		LD	E,A
+		LD	D,0
+		LD	HL,HVTAB
+		ADD	HL,DE
+		EX	DE,HL
+		LD	HL,MNAME
+		LD	B,6
+HVMATCH1	LD	A,(DE)
+		CP	' '
+		JR	Z,HVMATCH2
+		CP	(HL)
+		RET	NZ
+		INC	HL
+		INC	DE
+		DJNZ	HVMATCH1
+HVMATCH2	LD	A,(HL)
+		OR	A
+		RET
+
+; The page for each view, in the views' order.
+HVTAB		DB	"BYTE  ","TREE  ","ENTRY ","CODE  ","READER"
+		DB	"DEBUG ","REGS  ","ASCII ","FIND  ","LINES "
+S_PANEL		DB	"PANEL   "
 
 ; D or 5: run it, read it, or go into it.
 MDO		LD	A,(LK)
 		CP	LV_NODE
-		JR	Z,MREAD
+		JP	Z,MREAD
 		CP	LV_DOMS
 		JP	Z,MDODOM
 		CALL	MITEM
@@ -1041,7 +1129,7 @@ READKEY		LD	A,B
 		LD	HL,READCMDS
 		JP	JUMPTAB
 
-READCMDS	DW	ERR,ERR,RDOWN,ERR,RLEFT,RBACK,RRIGHT,ERR
+READCMDS	DW	ERR,ERR,RDOWN,ERR,RLEFT,RBACK,RRIGHT,OPENHELP
 		DW	RUP,ERR,ERR,RBACK,ERR,ERR,ERR,RHIDE
 
 RDOWN		LD	A,(RLINE)
@@ -1619,6 +1707,7 @@ MOFF		DS	1		;how far its name is slid,
 MNAME		DS	LBUF_LEN	;and its name
 MBACK		DS	1		;the view to go back to
 MKEEP		DS	1		;the menu was left open: 1 in a list, 2 in the reader
+HVIEW		DS	1		;the view help was asked for in
 LOOKV		DS	1		;B goes back to the list a look came from
 
 RWHO		DS	1		;reader: the heading,

@@ -39,7 +39,7 @@ Byte view, `8600 3E`: the address and the byte there.
 | F+6, F+4 | next byte, previous byte |
 | F+2, F+8 | 16 bytes on, 16 back |
 | F+A | find again |
-| F+7 | HELP |
+| F+7 | help on this view |
 | F+9 | set or clear a breakpoint here |
 | F+1 | go to an address |
 | F+3 | undo the last change (64 are kept); it says how many are left |
@@ -62,7 +62,7 @@ Every key is a command, with F or without.
 | B | come back from it; 16 are kept |
 | E | mark this place; 0 goes to the mark |
 | C | the next view |
-| 1, 3, 5, 7 | go to, undo, the menu, HELP |
+| 1, 3, 5, 7 | go to, undo, the menu, help on this view |
 
 The disassembler writes Zilog mnemonics with hex numbers and no suffix,
 and JR and DJNZ with where they go. O and I are drawn o and i so they
@@ -126,7 +126,9 @@ with the lower-right segment lit when the item has a sub-menu.
   one, 6 shows its code), SYS (back to the monitor, as F+E does)
 
 - HELP: every `NAME.HLP` in the SD card's root directory (the handbook
-  makes them, `docs/handbook/README.md`). The menu walks the headings; D
+  makes them, `docs/handbook/README.md`). `PANEL.HLP` is the panel's own
+  instructions, a page for each view: 7 in any view (F+7 where the
+  digits are data) opens the page for that view. The menu walks the headings; D
   or 5 on a heading reads its text, and 6 does too when there are no
   headings under it.
 
@@ -158,7 +160,7 @@ code lamps lit. The program's registers are the ones the monitor shows.
 | 9 | set or clear a breakpoint at PC |
 | 1 | set PC |
 | F+4, F+6 | slide the line |
-| 5, 7, B, C | the menu, HELP, the code view at PC, the byte view |
+| 5, 7, B, C | the menu, help, the code view at PC, the byte view |
 
 The registers are a list: 8 and 2 move, D or 5 changes the one shown, 6
 shows the bytes where it points (B comes back), B or 4 goes back. It opens on the first one the last step changed. After

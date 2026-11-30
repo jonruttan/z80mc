@@ -206,6 +206,8 @@ STRCMD		LD	A,B
 		JR	Z,STROK
 		CP	0BH
 		JR	Z,STRCAN
+		CP	07H
+		JP	Z,OPENHELP
 		CP	04H
 		JP	NZ,ERR
 		LD	A,(NIB)		;rub out half a byte, or a whole one
