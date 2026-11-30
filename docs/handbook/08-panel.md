@@ -105,8 +105,52 @@ A FIND NEXT
 5 MENU
 7 HELP
 C NEXT ONE
+F WRITE INST
 - BREAKPOINT
 _ PC
+```
+
+## Writing an instruction {INST}
+
+The chooser: pick an instruction and it is written at the address. F in
+the code view opens it. There are two ways through it; A goes between
+them.
+
+```panel
+F IN CODE
+VIEW OPENS IT
+A: BY NAME
+OR BY OCTAL
+0 HL IX IY
+D 5 TAKE IT
+B F CANCEL
+THEN IT ASKS
+N D NN OR AD
+```
+
+### By name {NAMES}
+
+```panel
+8 2 GROUP
+4 6 NAME IN
+THE GROUP
+D 5 ITS FORMS
+4 6 ALONG
+8 2 NEXT 1ST
+OPERAND
+D 5 TAKE IT
+B BACK
+```
+
+### By octal {OCTAL}
+
+```panel
+176 LD A,(HL)
+OPCODE = XYZ
+8 2 CHANGE Y
+4 6 CHANGE Z
+1 3 QUARTER,
+CB AND ED
 ```
 
 ## Debug view {DEBUG}
