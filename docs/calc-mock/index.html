@@ -639,6 +639,8 @@ function octValue(s) {
 const parseReal = s => Number(s.replace(/E$/, 'E0').replace(/E-$/, 'E-0').replace(/^-?\./, m => m.replace('.', '0.')) || '0');
 function digit(k) {
   const l = curLine();
+  if ('udr'.includes(l) && (k === 0xA || k === 0xB || k === 0xF))   // not digits here: add, take away, multiply
+    return doOp(k === 0xA ? OPS.Add : k === 0xB ? OPS.Sub : OPS.Prod);
   if (l === 'r') {                                     // 0-9, D the point, E the exponent, C the sign
     if (!C.typing && k === 0xC) return doOp(OPS.nEG);  // C on a finished number changes its sign
     if (!C.typing) { if (k > 9 && k !== 0xD) return say('Err', 500); startTyping('r', 'r'); C.lname.r = 'r'; }
@@ -857,7 +859,7 @@ addEventListener('keyup', e => { if (e.key === 'Shift') shiftHeld = false; });
 
 // ---- drawing ----
 const HELP = [
-  ['0–F', 'Digits in the line\'s base. r line: 0–9, D point, E exponent, C sign. u and d lines: 0–9, E then a digit for that many 0s (1 E 4 is 10000); d: C sign. b line: 0 and 1'],
+  ['0–F', 'Digits in the line\'s base. r line: 0–9, D point, E exponent, C sign. u, d and r lines: A adds, B subtracts, F multiplies. u and d lines: 0–9, E then a digit for that many 0s (1 E 4 is 10000); d: C sign. b line: 0 and 1'],
   ['F+D', 'Enter: X is copied into Y, and the number ends'],
   ['F+5', 'The tree of operations; D or 5 does one'],
   ['F+A', 'Again: the last operation (or the recording) once more'],

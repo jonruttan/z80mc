@@ -58,6 +58,12 @@ FLAGS rECord`. D in any help goes to it.
 A key that means nothing where it is says `no hEY`; a number that does
 not fit says `too biG`.
 
+## Sums
+
+On the `dEC`, `SiGnEd` and `rEAL` lines A adds, B takes away and F
+multiplies, with no trip to the tree: `1 2 F+D 3 A` is 15. On `HEX`
+they are digits.
+
 ## Signs
 
 On the `d` line (`SiGnEd`) C is the sign: `1 2 3 C` is -123. C on a

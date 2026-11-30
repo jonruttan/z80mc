@@ -609,6 +609,21 @@ OPENT3		INC	A
 		RET
 SETLISTS	DW	M_BASE,M_SIZE,M_ANG
 
+; On the decimal lines, where they are not digits: A adds, B takes
+; away and F multiplies, with no trip to the tree.  B = the key.
+QUICK		LD	A,B
+		LD	HL,I_ADD
+		CP	0AH
+		JR	Z,QUICK1
+		LD	HL,I_SUB
+		CP	0BH
+		JR	Z,QUICK1
+		LD	HL,I_PROD
+		CP	0FH
+		RET	NZ
+QUICK1		POP	DE		;not back to the digits
+		JP	DOITEM
+
 ; The messages that say why.
 NOKEY		LD	HL,S_NOKEY	;the key means nothing here
 		JR	WHY
@@ -636,6 +651,7 @@ DIGIT0		CP	L_U		;on the decimal lines E is a power of ten
 		CP	L_D
 		JR	NZ,DIGIT01
 DIGIT00		LD	C,A
+		CALL	QUICK
 		LD	A,B
 		CP	0EH
 		JP	Z,DEXPKEY
@@ -1591,7 +1607,8 @@ SETANG		LD	(CANG),A
 ; an E and the exponent's digits; RSGN holds the two signs.  Each key
 ; reads the text again and puts its value in X.  B = the key.
 
-RDIGIT		LD	A,(CTYP)
+RDIGIT		CALL	QUICK
+		LD	A,(CTYP)
 		OR	A
 		JR	NZ,RDIG1
 		LD	A,B		;a number starts with a digit or the point;
@@ -3791,9 +3808,9 @@ M_HELP		DB	9
 		ITM	K_HLP,HT_REC,HT_REC,"rECord"
 
 M_ARITH		DB	10
-		ITM	K_OP,O_ADD,H_ADD,"Add   "
-		ITM	K_OP,O_SUB,H_SUB,"Sub   "
-		ITM	K_OP,O_PROD,H_PROD,"Prod  "
+I_ADD		ITM	K_OP,O_ADD,H_ADD,"Add   "
+I_SUB		ITM	K_OP,O_SUB,H_SUB,"Sub   "
+I_PROD		ITM	K_OP,O_PROD,H_PROD,"Prod  "
 		ITM	K_OP,O_DIV,H_DIV,"div   "
 		ITM	K_OP,O_REST,H_REST,"rESt  "
 I_NEG		ITM	K_OP,O_NEG,H_NEG,"nEG   "
@@ -4070,10 +4087,10 @@ O_POKEW		OPN	C2,0,PPOKEW,P_PLAIN
 LINEHELP	DW	HL_H,HL_U,HL_D,HL_B,HL_O,HL_R,HL_F,HL_C,HL_Q
 
 HL_H		DB	"h  HEX",0,"tYPE 0-F",0,"F8 F2 bASE",0,"d MorE HELP",0,0
-HL_U		DB	"u  unSiGnEd",0,"tYPE 0-9",0,"E tEnS 1E4",0,"F8 F2 bASE",0,"d MorE HELP",0,0
-HL_D		DB	"d  SiGnEd",0,"tYPE 0-9",0,"C SiGn",0,"E tEnS 1E4",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_U		DB	"u  unSiGnEd",0,"tYPE 0-9",0,"E tEnS 1E4",0,"A Add b Sub",0,"F Prod",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_D		DB	"d  SiGnEd",0,"tYPE 0-9",0,"C SiGn",0,"E tEnS 1E4",0,"A Add b Sub",0,"F Prod",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_B		DB	"b  binArY",0,"tYPE 0 1",0,"F4 F6 PAGE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
-HL_R		DB	"r  rEAL",0,"0-9 d Point",0,"E EXPonEnt",0,"C SiGn",0,"F4 F6 SLidE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_R		DB	"r  rEAL",0,"0-9 d Point",0,"E EXPonEnt",0,"C SiGn",0,"A Add b Sub",0,"F Prod",0,"F4 F6 SLidE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_O		DB	"o  oCtAL",0,"bYtE bY bYtE",0,"377 377",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_F		DB	"F  FLAGS",0,"S 2 h P n C",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_C		DB	"C  CHAr",0,"LoU bYtE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
@@ -4101,7 +4118,7 @@ HT_TYPE		DB	"HEX 0-F",0,"dEC 0-9",0,"SiGnEd C SiGn",0,"E tEnS 1E4",0
 		DB	"d Point: rEAL",0,"bin 0 1",0,"oct 0-7",0,"rEAL 0-9",0
 		DB	"d Point",0,"E EXPonEnt",0,"C SiGn",0,"C on A nuMbEr",0
 		DB	"CHAnGES SiGn",0,"on FLAGS CHAr",0,"FiXEd A diGit",0,"GoES to tHE",0
-		DB	"LASt bASE",0
+		DB	"LASt bASE",0,"dEC SiGnEd rEAL",0,"A Add b Sub",0,"F Prod",0
 		DB	0
 HT_BASE		DB	"F+8 F+2 turn",0,"HEX dEC SiGnEd",0,"bin oct rEAL",0,"FLAGS CHAr",0
 		DB	"FiXEd 8.8",0,"LEFt LEttEr",0,"nAMES it",0,"bin: F+4 F+6",0

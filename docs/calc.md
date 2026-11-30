@@ -215,6 +215,10 @@ The line shows `u    1E` until the digit comes. One that doesn't fit the
 word says `Err`, so `1 E 5` does in 16 bits; on the `r` line it is a
 real, and fits.
 
+**Sums without the tree**: on the `u`, `d` and `r` lines A, B and F are
+not digits, so A adds, B takes away and F multiplies: `1 2 F+D 3 A` is
+15. On `HEX` they are digits still, and the tree has the sums.
+
 **The point on a decimal line**: D on the `u` or `d` line is the point
 too. The digits typed so far become a real's and the typing goes on on
 the `r` line: `1 2 D 5` on `dEC` is 12.5.
