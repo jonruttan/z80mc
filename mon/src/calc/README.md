@@ -12,7 +12,7 @@ the instruction line come next.
 
 ## Build
 
-    asmx -e -w -C Z80 -o calc.hex calc.asm
+    x -l asm -- -C Z80 -o calc.hex calc.asm
 
 ## Run
 
