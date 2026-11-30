@@ -37,7 +37,8 @@ HW_LIST		EQU	0FF95H		;the boards fitted: bit 1, the SIO board
 RRSTATE		EQU	0FFD9H		;what the interrupt routine maps back at 0000
 RAMROM		EQU	0C1H		;the SIO board's latch: bit 0, RAM at 0000
 KEYSCAN		EQU	0FFEBH		;the keys down now: 9x while F is held
-KEY_PRES_EV	EQU	0FFEDH		;90 while F is held
+KEY_PRES_EV	EQU	0FFEDH		;the last key down
+KEYDOWN		EQU	0FFEEH		;the key the ROM takes as down; no other counts until all are up
 TICS		EQU	0FFF0H		;counts milliseconds
 SOFT_RST_FLAG	EQU	0FFDFH		;FE: the next reset is a soft one
 
@@ -159,6 +160,7 @@ CLR2		LD	(HL),0
 MAIN		CALL	DRAW
 		CALL	SERIN
 		CALL	ESCTIME
+		CALL	FWATCH
 		CALL	VIC_KEY
 		JR	Z,MAIN
 		CALL	KEYROM
@@ -168,32 +170,64 @@ MAIN		CALL	DRAW
 ; A key, A as the ROM gives it.  F+9 starts and stops recording; while
 ; recording, every other key is kept too.
 
-; A key from the keypad.  The ROM gives F alone (8F) when F is let go,
-; but also when a key held with F is let go while F stays down, and when
-; F is held long enough to repeat.  Only the first is F: one while F is
-; still down is dropped (and the ROM told F is still a shift), and so is
-; the one that ends a hold in which F shifted a key.  So F can stay down
-; across several keys.  This is the panel's filter (mon/src/panel, PRESS)
-; and is to become one routine the two share.
-KEYROM		CP	8FH
+; Note F newly going down: a new hold, with nothing shifted in it yet.
+FWATCH		LD	A,(KEYSCAN)
+		AND	0F0H
+		CP	90H
+		LD	A,0
+		JR	NZ,FWATCH1
+		INC	A
+FWATCH1		LD	HL,FWAS
+		CP	(HL)
+		LD	(HL),A
+		RET	Z		;as it was
+		OR	A
+		RET	Z		;gone up
+		XOR	A
+		LD	(FUSED),A
+		RET
+
+; A key from the keypad.  This is the panel's filter (mon/src/panel,
+; FWATCH and PRESS) and is to become one routine the two share.
+; The ROM gives F alone (8F) when F is let go, but also when F is held
+; long enough to repeat, and, after a shifted key, both when that key is
+; let go with F still down and when F next goes down (ZMCV15.ASM 4160:
+; it looks at bit 4 of the last key).  Only the first is F.
+;	A shifted key has its bit 4 cleared in the ROM's last key, so
+;	the ROM makes no F of its own after it, and sets FUSED: the F
+;	that comes when this hold of F ends is dropped.
+;	An F that comes while F is still down (a repeat) is dropped, and
+;	FUSED set.
+;	FWATCH clears FUSED when F newly goes down.
+; The ROM also takes no second key until every key is up (4188: the key
+; it holds as down), which F staying down prevents; so after a shifted
+; key that is cleared too.
+KEYROM		LD	C,A
+		CP	8FH
 		JR	NZ,KEYROM1
+		XOR	A		;the ROM holds this F as down, and would
+		LD	(KEYDOWN),A	;lose the next key
 		LD	A,(KEYSCAN)
 		OR	A
 		JR	Z,KEYROM0
 		LD	A,90H
 		LD	(KEY_PRES_EV),A
+		LD	(FUSED),A
 		RET
 KEYROM0		LD	HL,FUSED
 		LD	A,(HL)
 		LD	(HL),0
 		OR	A
 		RET	NZ
-		LD	A,8FH
-		JR	KEY
-KEYROM1		LD	C,A
-		AND	10H
+		JR	KEYROM2
+KEYROM1		AND	10H
 		LD	(FUSED),A
-		LD	A,C
+		JR	Z,KEYROM2
+		LD	HL,KEY_PRES_EV
+		RES	4,(HL)
+		INC	HL		;KEYDOWN: let another key count while F
+		LD	(HL),0		;stays down
+KEYROM2		LD	A,C
 
 KEY		LD	C,A
 		CP	99H
@@ -3138,7 +3172,8 @@ ESCST		DS	1
 ESCT		DS	2
 SLASH		DS	1
 CLRARM		DS	1
-FUSED		DS	1		;F has shifted a key since it went down
+FUSED		DS	1		;this hold of F has shifted a key, or repeated
+FWAS		DS	1		;F was down when last looked at
 CLRPREV		DS	1
 VARS_END
 RECBUF		DS	REC_MAX
