@@ -761,7 +761,7 @@ function helpFor() {
   if (C.look !== null) return OPHELP.LooK;
   const l = curLine();
   if (l === 'i') return [insText(C.x).split(' ')[0], 'its page in', 'help > ops'];
-  return [l + ' line', ...(LINEHELP[l] || []), 'F+8 F+2 other bases', 'F+4 F+6 slide'];
+  return [l + ' line', ...(LINEHELP[l] || []), 'F8 F2 other bases', 'F4 F6 slide'];
 }
 let help = null;
 function openHelp() { help = { lines: helpFor().map(seg7), i: 0, x: 0 }; }
