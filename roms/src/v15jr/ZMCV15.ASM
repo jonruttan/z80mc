@@ -451,8 +451,10 @@ RESETLDRT:
 		PUSH	BC
 		PUSH	AF
 
+	IF	FWBANK == 0	;A reset clears the ACE's outputs, which select the bank
 		LD	A,1
 		OUT	(ACE_RESET),A	;RESET ACE
+	ENDIF
 
 		EX	AF,AF'		;Save Alternate register set
 		EXX			;Save Alternate register set

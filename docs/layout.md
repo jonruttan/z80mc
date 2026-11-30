@@ -69,9 +69,12 @@ From the program's folder, with asmx:
 `v15jr.asm` is the EPROM. `v15jr-bank15.asm` is the same firmware built
 to run from RAM bank 15 (`OUT CC,15` with port C1 bit 0 set), for
 trying a firmware without burning an EPROM: sdtools' `fw` loads the
-binary into bank 15 and starts it. Run from a bank, the firmware is in
-the RAM that writes to 0000-7FFF go to, so memory edits and HEX loads
-below 8000, and booting CP/M, overwrite it.
+binary into bank 15 and starts it, from a cold start. Run from a bank,
+the firmware is in the RAM that writes to 0000-7FFF go to, so memory
+edits and HEX loads below 8000 overwrite it. CP/M does not boot from it:
+the loader's BIOS calls the EPROM's routines, and the bank firmware's
+interrupt return selects RAM under them. Press M before the dots end,
+or the SD card's loader starts. The reset button brings the EPROM back.
 
 `cpm/src/cd/Makefile` builds with M80 and L80 under a CP/M emulator.
 
