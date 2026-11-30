@@ -409,18 +409,81 @@ function listing(page, lo, hi, pre,    op, mn) {
     }
 }
 
-# The same opcodes as the panel shows them, under an optional head line.
-function panel(page, lo, hi, head,    op) {
+# A panel block of the given lines, split at "|". With no lines there is
+# no block: a heading with sub-headings need not have one.
+function hint(lines,    n, i, f) {
+    if (lines == "")
+        return
+    n = split(lines, f, "|")
     w("```panel")
-    if (head != "")
-        w(head)
-    for (op = lo; op <= hi; op++) {
-        if (TYPE[page, op] == "prefix")
-            w(sprintf("%02X PREFIX", op))
-        else if (TYPE[page, op] == "ins")
-            w(sprintf("%02X %s", op, toupper(MNEM[page, op])))
-    }
+    for (i = 1; i <= n; i++)
+        w(f[i])
     w("```")
+    w("")
+}
+
+# One opcode as the panel shows it: the opcode, then the instruction, in
+# 14 characters at most. The DD CB and FD CB pages leave off the operand,
+# always (IX+d) or (IY+d), and a line that would still be too long loses
+# the "A," of ADD, ADC and SBC.
+function panel_line(page, op,    mn) {
+    if (TYPE[page, op] == "prefix")
+        return sprintf("%02X PREFIX", op)
+    mn = toupper(MNEM[page, op])
+    if (page == "ddcb" || page == "fdcb") {
+        sub(/\(I[XY]\+D\)/, "", mn)         # drop the operand,
+        sub(/[, ]+$/, "", mn)               # and the comma or space before it
+    }
+    if (length(mn) > 11)
+        sub(/ A,/, " ", mn)
+    return sprintf("%02X %s", op, mn)
+}
+
+# How many opcodes of the row of eight starting at op the lists show.
+function row_count(page, op,    i, n) {
+    n = 0
+    for (i = op; i < op + 8; i++)
+        if (TYPE[page, i] != "")
+            n++
+    return n
+}
+
+# One panel page: a heading named for its span of opcodes, and the
+# opcodes one to a line.
+function leaf(page, lo, hi, hashes, lead,    op, span) {
+    span = sprintf("%02X-%02X", lo, hi)
+    w(hashes " " lead " " span " {" span "}")
+    w("")
+    w("```panel")
+    for (op = lo; op <= hi; op++)
+        if (TYPE[page, op] != "")
+            w(panel_line(page, op))
+    w("```")
+    w("")
+}
+
+# The panel pages for the opcodes from lo to hi, a multiple of eight
+# opcodes. The display reads a page of up to eight lines well, so a page
+# is one row of eight opcodes, or several rows that follow one another
+# where they are sparse and still fit. A row with nothing documented gets
+# no page, and a page is named from its first row to its last.
+function leaves(page, lo, hi, hashes, lead,    r, c, n, first, last) {
+    n = 0
+    for (r = lo; r <= hi; r += 8) {
+        c = row_count(page, r)
+        if (c == 0)
+            continue
+        if (n > 0 && n + c > 8) {
+            leaf(page, first, last, hashes, lead)
+            n = 0
+        }
+        if (n == 0)
+            first = r
+        last = r + 7
+        n += c
+    }
+    if (n > 0)
+        leaf(page, first, last, hashes, lead)
 }
 
 # All 256 unprefixed opcodes, by high and low hex digit.
@@ -438,8 +501,8 @@ function full_grid(    hi, lo, row) {
     }
 }
 
-# One quarter of the unprefixed page.
-function base_topic(x, name, text) {
+# One quarter of the unprefixed page. lines is its panel text.
+function base_topic(x, name, text, lines) {
     w("### Opcodes " name " {" name "}")
     w("")
     wrap(text, 74)
@@ -448,13 +511,13 @@ function base_topic(x, name, text) {
     w("")
     listing("-", x * 64, x * 64 + 63, "")
     w("")
-    panel("-", x * 64, x * 64 + 63, "")
-    w("")
+    hint(lines)
+    leaves("-", x * 64, x * 64 + 63, "####", "Opcodes")
 }
 
 # One quarter of the CB page.
-function cb_topic(x, name, span, what, text) {
-    w("### " span ", " what " {" name "}")
+function cb_topic(x, name, what, text, lines) {
+    w("### CB " name ", " what " {" name "}")
     w("")
     wrap("Two bytes, `CB` then the opcode. " text, 74)
     w("")
@@ -462,14 +525,14 @@ function cb_topic(x, name, span, what, text) {
     w("")
     listing("cb", x * 64, x * 64 + 63, "CB ")
     w("")
-    panel("cb", x * 64, x * 64 + 63, "AFTER CB")
-    w("")
+    hint(lines)
+    leaves("cb", x * 64, x * 64 + 63, "####", "CB")
 }
 
 # The DD or FD page.
-function index_topic(pre, reg,    page) {
+function index_topic(pre, reg,    page, x) {
     page = tolower(pre)
-    w("### " pre ", the " reg " forms {" pre "}")
+    w("## " pre ", the " reg " forms {" pre "}")
     w("")
     w("`" pre "` before an instruction that uses HL makes it use " reg " instead, and")
     w("turns `(HL)` into `(" reg "+d)`, with the offset byte straight after the")
@@ -481,14 +544,20 @@ function index_topic(pre, reg,    page) {
     w("")
     listing(page, 0, 255, pre " ")
     w("")
-    panel(page, 0, 255, "AFTER " pre)
+    w("The panel lists only these opcodes, the ones the prefix changes, a few")
+    w("rows of eight to a page. To fit the display's 14 characters it writes")
+    w("`ADD A,(" reg "+d)`, `ADC A,(" reg "+d)` and `SBC A,(" reg "+d)` without the `A,`:")
+    w("`86 ADD (" reg "+D)`.")
     w("")
+    hint(pre " THEN OP|HL IS " reg "|(HL) IS (" reg "+D)|D AFTER OP")
+    for (x = 0; x < 4; x++)
+        leaves(page, x * 64, x * 64 + 63, "###", pre)
 }
 
 # The DD CB or FD CB page. On the panel the operand is left off.
-function index_cb_topic(pre, reg,    page, op, mn) {
+function index_cb_topic(pre, reg,    page, x) {
     page = tolower(pre) "cb"
-    w("### " pre " CB, " reg " bit operations {" pre " CB}")
+    w("## " pre " CB, " reg " bit operations {" pre " CB}")
     w("")
     w("Four bytes, and the offset comes before the opcode: `" pre " CB d op`. So")
     w("`BIT 0,(" reg "+5)` is `" pre " CB 05 46`. Only the forms with z = 6 are")
@@ -499,25 +568,15 @@ function index_cb_topic(pre, reg,    page, op, mn) {
     w("")
     w("On the panel the operand, always `(" reg "+d)`, is left off each line.")
     w("")
-    w("```panel")
-    w(pre " CB D OP")
-    w("ALL (" reg "+D)")
-    for (op = 0; op < 256; op++) {
-        if (TYPE[page, op] != "ins")
-            continue
-        mn = MNEM[page, op]
-        sub(/\(I[XY]\+d\)/, "", mn)         # drop the operand,
-        sub(/[, ]+$/, "", mn)               # and the comma or space before it
-        w(sprintf("%02X %s", op, toupper(mn)))
-    }
-    w("```")
-    w("")
+    hint(pre " CB D OP|ALL (" reg "+D)")
+    for (x = 0; x < 4; x++)
+        leaves(page, x * 64, x * 64 + 63, "###", pre " CB")
 }
 
 function build() {
     w("<!-- Made by tools/src/hlp/opcodes.awk. Edit opcodes.awk, not this file. -->")
     w("")
-    w("## Opcodes {OPCODE}")
+    w("# Opcodes {OPS}")
     w("")
     w("Every documented Z80 instruction, by opcode, decoded by a script from the")
     w("octal structure of the opcode byte rather than copied from a table. Each")
@@ -530,12 +589,16 @@ function build() {
     w("grids. Most of them do something repeatable, but they are not part of the")
     w("instruction set this handbook documents.")
     w("")
-    w("```panel")
-    w("HEX THEN OP")
-    w("SEE LEGEND")
-    w("```")
+    w("This is a domain of its own, with a topic for each page of opcodes: the")
+    w("unprefixed page, then the pages the CB, ED, DD and FD prefixes open. On")
+    w("the panel a page is walked by the hex digits of the opcode: first the")
+    w("quarter of the page it is in (`00-3F`, `40-7F`, `80-BF` or `C0-FF`), then")
+    w("its row of eight (`00-07`, `08-0F` and so on), which lists its opcodes one")
+    w("to a line. Where a page has few documented opcodes, rows that follow one")
+    w("another share a list and the quarters may be left out.")
     w("")
-    w("### Legend {LEGEND}")
+    hint("Z80 OPCODES|BY HEX DIGIT")
+    w("## Legend {LEGEND}")
     w("")
     w("- `n`: an 8-bit value, the byte after the opcode.")
     w("- `nn`: a 16-bit value, two bytes after the opcode, low byte first. So")
@@ -551,34 +614,19 @@ function build() {
     w("  PUSH and POP) as 0 to 3; conditions NZ Z NC C PO PE P M as 0 to 7.")
     w("")
     w("On the panel each line is the opcode in hex, then the instruction, with")
-    w("the operand letters in capitals: `NN`, `N`, `E`, `D`.")
+    w("the operand letters in capitals: `NN`, `N`, `E`, `D`. The bytes, the")
+    w("octal and the T-states are only in the lists here.")
     w("")
-    w("```panel")
-    w("N 8 BIT")
-    w("NN 16 BIT")
-    w("NN LO BYTE 1")
-    w("E JR OFFSET")
-    w("D IX/IY OFFS")
-    w("T: GO/NO GO")
-    w("```")
-    w("")
+    hint("N 8 BIT|NN 16 BIT|NN LO FIRST|E JR OFFSET|D IX/IY OFFSET")
 
-    w("### The unprefixed page {BASE}")
+    w("## The unprefixed page {BASE}")
     w("")
     w("All 256 single-byte opcodes at a glance; row is the high hex digit, column")
     w("the low. Instructions with operands take more bytes after the opcode.")
     w("")
     full_grid()
     w("")
-    w("```panel")
-    w("00-3F LOADS")
-    w("40-7F LD R,R")
-    w("80-BF ALU")
-    w("C0-FF JUMPS")
-    w("CB ED DD FD")
-    w(" ARE PREFIX")
-    w("```")
-    w("")
+    hint("CB PREFIX|DD PREFIX|ED PREFIX|FD PREFIX")
 
     # The paragraphs of the topics below are filled by wrap(), so where
     # their pieces are split here does not matter.
@@ -586,32 +634,53 @@ function build() {
         "x = 0: relative jumps, 16-bit loads and adds, indirect loads, " \
         "INC and DEC, 8-bit immediate loads, and the accumulator rotates and " \
         "flag operations. z picks the type of operation and y (or p and q) its " \
-        "operands.")
+        "operands.",
+        "LD INC DEC JR")
     base_topic(1, "40-7F",
         "x = 1: `LD r[y],r[z]`, every register to every register. The one " \
         "slot that would be `LD (HL),(HL)`, 76, is `HALT`. Octal makes this " \
         "page easy: 1yz copies register z into register y, with " \
-        "B C D E H L (HL) A numbered 0 to 7.")
+        "B C D E H L (HL) A numbered 0 to 7.",
+        "LD R,R|76 HALT")
     base_topic(2, "80-BF",
         "x = 2: the eight arithmetic and logic operations on A, with y the " \
         "operation (ADD ADC SUB SBC AND XOR OR CP) and z the register (B C D " \
-        "E H L (HL) A).")
+        "E H L (HL) A).",
+        "ADD ADC SUB|SBC AND XOR|OR CP")
     base_topic(3, "C0-FF",
         "x = 3: conditional and plain returns, jumps and calls, PUSH and POP, " \
         "the immediate forms of the eight ALU operations, the RST restarts, " \
-        "and the four prefix bytes.")
+        "and the four prefix bytes.",
+        "RET JP CALL|PUSH POP RST")
 
-    cb_topic(0, "CB ROT", "CB 00-3F", "rotates and shifts",
+    w("## The CB page {CB}")
+    w("")
+    w("Two bytes, `CB` then the opcode: the rotates and shifts of any register,")
+    w("and the test, reset and set of any bit of any register. z is the")
+    w("register, B C D E H L (HL) A as 0 to 7, in every quarter of the page.")
+    w("")
+    hint("CB THEN OP|2 BYTES")
+    cb_topic(0, "00-3F", "rotates and shifts",
         "x = 0: rotate or shift r[z]; y is the operation " \
-        "(RLC RRC RL RR SLA SRA, -, SRL). y = 6 is the undocumented SLL.")
-    cb_topic(1, "CB BIT", "CB 40-7F", "bit tests",
-        "x = 1: `BIT y,r[z]` sets Z when bit y of the register is 0.")
-    cb_topic(2, "CB RES", "CB 80-BF", "bit resets",
-        "x = 2: `RES y,r[z]` clears bit y.")
-    cb_topic(3, "CB SET", "CB C0-FF", "bit sets",
-        "x = 3: `SET y,r[z]` sets bit y.")
+        "(RLC RRC RL RR SLA SRA, -, SRL). y = 6 is the undocumented SLL.",
+        "ROTATE SHIFT")
+    cb_topic(1, "40-7F", "bit tests",
+        "x = 1: `BIT y,r[z]` sets Z when bit y of the register is 0.",
+        "BIT 0-7,R")
+    cb_topic(2, "80-BF", "bit resets",
+        "x = 2: `RES y,r[z]` clears bit y.",
+        "RES 0-7,R")
+    cb_topic(3, "C0-FF", "bit sets",
+        "x = 3: `SET y,r[z]` sets bit y.",
+        "SET 0-7,R")
 
-    w("### ED 40-7F {ED 40}")
+    w("## The ED page {ED}")
+    w("")
+    w("Two bytes or more, `ED` then the opcode. Only two parts of the page are")
+    w("documented: most of 40-7F, and the sixteen block instructions in A0-BB.")
+    w("")
+    hint("ED THEN OP")
+    w("### ED 40-7F {40-7F}")
     w("")
     w("Two bytes or more, `ED` then the opcode: port I/O through C, 16-bit")
     w("arithmetic with carry, 16-bit loads to and from memory for every pair,")
@@ -623,10 +692,10 @@ function build() {
     w("")
     listing("ed", 64, 127, "ED ")                  # 40-7F
     w("")
-    panel("ed", 64, 127, "AFTER ED")
-    w("")
+    hint("IN OUT ADC SBC|LD NEG IM RETI")
+    leaves("ed", 64, 127, "####", "ED")
 
-    w("### ED A0-BB, block {ED A0}")
+    w("### ED A0-BB, block {A0-BB}")
     w("")
     w("The block instructions: x = 2, y from 4 to 7, z from 0 to 3. y = 4")
     w("steps up once, 5 steps down once, 6 repeats up, 7 repeats down; z = 0")
@@ -638,8 +707,8 @@ function build() {
     w("")
     listing("ed", 160, 191, "ED ")                 # A0-BF
     w("")
-    panel("ed", 160, 191, "AFTER ED")
-    w("")
+    hint("A0-AF ONCE|B0-BF REPEAT")
+    leaves("ed", 160, 191, "####", "ED")
 
     index_topic("DD", "IX")
     index_topic("FD", "IY")

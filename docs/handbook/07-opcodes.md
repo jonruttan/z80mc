@@ -1,6 +1,6 @@
 <!-- Made by tools/src/hlp/opcodes.awk. Edit opcodes.awk, not this file. -->
 
-## Opcodes {OPCODE}
+# Opcodes {OPS}
 
 Every documented Z80 instruction, by opcode, decoded by a script from the
 octal structure of the opcode byte rather than copied from a table. Each
@@ -13,12 +13,20 @@ Undocumented opcodes are left out of the lists and shown as a dash in the
 grids. Most of them do something repeatable, but they are not part of the
 instruction set this handbook documents.
 
+This is a domain of its own, with a topic for each page of opcodes: the
+unprefixed page, then the pages the CB, ED, DD and FD prefixes open. On
+the panel a page is walked by the hex digits of the opcode: first the
+quarter of the page it is in (`00-3F`, `40-7F`, `80-BF` or `C0-FF`), then
+its row of eight (`00-07`, `08-0F` and so on), which lists its opcodes one
+to a line. Where a page has few documented opcodes, rows that follow one
+another share a list and the quarters may be left out.
+
 ```panel
-HEX THEN OP
-SEE LEGEND
+Z80 OPCODES
+BY HEX DIGIT
 ```
 
-### Legend {LEGEND}
+## Legend {LEGEND}
 
 - `n`: an 8-bit value, the byte after the opcode.
 - `nn`: a 16-bit value, two bytes after the opcode, low byte first. So
@@ -34,18 +42,18 @@ SEE LEGEND
   PUSH and POP) as 0 to 3; conditions NZ Z NC C PO PE P M as 0 to 7.
 
 On the panel each line is the opcode in hex, then the instruction, with
-the operand letters in capitals: `NN`, `N`, `E`, `D`.
+the operand letters in capitals: `NN`, `N`, `E`, `D`. The bytes, the
+octal and the T-states are only in the lists here.
 
 ```panel
 N 8 BIT
 NN 16 BIT
-NN LO BYTE 1
+NN LO FIRST
 E JR OFFSET
-D IX/IY OFFS
-T: GO/NO GO
+D IX/IY OFFSET
 ```
 
-### The unprefixed page {BASE}
+## The unprefixed page {BASE}
 
 All 256 single-byte opcodes at a glance; row is the high hex digit, column
 the low. Instructions with operands take more bytes after the opcode.
@@ -70,12 +78,10 @@ the low. Instructions with operands take more bytes after the opcode.
 | **Fx** | `RET P` | `POP AF` | `JP P,nn` | `DI` | `CALL P,nn` | `PUSH AF` | `OR n` | `RST 30H` | `RET M` | `LD SP,HL` | `JP M,nn` | `EI` | `CALL M,nn` | *FD prefix* | `CP n` | `RST 38H` |
 
 ```panel
-00-3F LOADS
-40-7F LD R,R
-80-BF ALU
-C0-FF JUMPS
-CB ED DD FD
- ARE PREFIX
+CB PREFIX
+DD PREFIX
+ED PREFIX
+FD PREFIX
 ```
 
 ### Opcodes 00-3F {00-3F}
@@ -163,6 +169,12 @@ picks the type of operation and y (or p and q) its operands.
 | 3F | 077 | `CCF` | 1 | 4 |
 
 ```panel
+LD INC DEC JR
+```
+
+#### Opcodes 00-07 {00-07}
+
+```panel
 00 NOP
 01 LD BC,NN
 02 LD (BC),A
@@ -171,6 +183,11 @@ picks the type of operation and y (or p and q) its operands.
 05 DEC B
 06 LD B,N
 07 RLCA
+```
+
+#### Opcodes 08-0F {08-0F}
+
+```panel
 08 EX AF,AF'
 09 ADD HL,BC
 0A LD A,(BC)
@@ -179,6 +196,11 @@ picks the type of operation and y (or p and q) its operands.
 0D DEC C
 0E LD C,N
 0F RRCA
+```
+
+#### Opcodes 10-17 {10-17}
+
+```panel
 10 DJNZ E
 11 LD DE,NN
 12 LD (DE),A
@@ -187,6 +209,11 @@ picks the type of operation and y (or p and q) its operands.
 15 DEC D
 16 LD D,N
 17 RLA
+```
+
+#### Opcodes 18-1F {18-1F}
+
+```panel
 18 JR E
 19 ADD HL,DE
 1A LD A,(DE)
@@ -195,6 +222,11 @@ picks the type of operation and y (or p and q) its operands.
 1D DEC E
 1E LD E,N
 1F RRA
+```
+
+#### Opcodes 20-27 {20-27}
+
+```panel
 20 JR NZ,E
 21 LD HL,NN
 22 LD (NN),HL
@@ -203,6 +235,11 @@ picks the type of operation and y (or p and q) its operands.
 25 DEC H
 26 LD H,N
 27 DAA
+```
+
+#### Opcodes 28-2F {28-2F}
+
+```panel
 28 JR Z,E
 29 ADD HL,HL
 2A LD HL,(NN)
@@ -211,6 +248,11 @@ picks the type of operation and y (or p and q) its operands.
 2D DEC L
 2E LD L,N
 2F CPL
+```
+
+#### Opcodes 30-37 {30-37}
+
+```panel
 30 JR NC,E
 31 LD SP,NN
 32 LD (NN),A
@@ -219,6 +261,11 @@ picks the type of operation and y (or p and q) its operands.
 35 DEC (HL)
 36 LD (HL),N
 37 SCF
+```
+
+#### Opcodes 38-3F {38-3F}
+
+```panel
 38 JR C,E
 39 ADD HL,SP
 3A LD A,(NN)
@@ -315,6 +362,13 @@ copies register z into register y, with B C D E H L (HL) A numbered 0 to
 | 7F | 177 | `LD A,A` | 1 | 4 |
 
 ```panel
+LD R,R
+76 HALT
+```
+
+#### Opcodes 40-47 {40-47}
+
+```panel
 40 LD B,B
 41 LD B,C
 42 LD B,D
@@ -323,6 +377,11 @@ copies register z into register y, with B C D E H L (HL) A numbered 0 to
 45 LD B,L
 46 LD B,(HL)
 47 LD B,A
+```
+
+#### Opcodes 48-4F {48-4F}
+
+```panel
 48 LD C,B
 49 LD C,C
 4A LD C,D
@@ -331,6 +390,11 @@ copies register z into register y, with B C D E H L (HL) A numbered 0 to
 4D LD C,L
 4E LD C,(HL)
 4F LD C,A
+```
+
+#### Opcodes 50-57 {50-57}
+
+```panel
 50 LD D,B
 51 LD D,C
 52 LD D,D
@@ -339,6 +403,11 @@ copies register z into register y, with B C D E H L (HL) A numbered 0 to
 55 LD D,L
 56 LD D,(HL)
 57 LD D,A
+```
+
+#### Opcodes 58-5F {58-5F}
+
+```panel
 58 LD E,B
 59 LD E,C
 5A LD E,D
@@ -347,6 +416,11 @@ copies register z into register y, with B C D E H L (HL) A numbered 0 to
 5D LD E,L
 5E LD E,(HL)
 5F LD E,A
+```
+
+#### Opcodes 60-67 {60-67}
+
+```panel
 60 LD H,B
 61 LD H,C
 62 LD H,D
@@ -355,6 +429,11 @@ copies register z into register y, with B C D E H L (HL) A numbered 0 to
 65 LD H,L
 66 LD H,(HL)
 67 LD H,A
+```
+
+#### Opcodes 68-6F {68-6F}
+
+```panel
 68 LD L,B
 69 LD L,C
 6A LD L,D
@@ -363,6 +442,11 @@ copies register z into register y, with B C D E H L (HL) A numbered 0 to
 6D LD L,L
 6E LD L,(HL)
 6F LD L,A
+```
+
+#### Opcodes 70-77 {70-77}
+
+```panel
 70 LD (HL),B
 71 LD (HL),C
 72 LD (HL),D
@@ -371,6 +455,11 @@ copies register z into register y, with B C D E H L (HL) A numbered 0 to
 75 LD (HL),L
 76 HALT
 77 LD (HL),A
+```
+
+#### Opcodes 78-7F {78-7F}
+
+```panel
 78 LD A,B
 79 LD A,C
 7A LD A,D
@@ -466,6 +555,14 @@ operation (ADD ADC SUB SBC AND XOR OR CP) and z the register (B C D E H L
 | BF | 277 | `CP A` | 1 | 4 |
 
 ```panel
+ADD ADC SUB
+SBC AND XOR
+OR CP
+```
+
+#### Opcodes 80-87 {80-87}
+
+```panel
 80 ADD A,B
 81 ADD A,C
 82 ADD A,D
@@ -474,6 +571,11 @@ operation (ADD ADC SUB SBC AND XOR OR CP) and z the register (B C D E H L
 85 ADD A,L
 86 ADD A,(HL)
 87 ADD A,A
+```
+
+#### Opcodes 88-8F {88-8F}
+
+```panel
 88 ADC A,B
 89 ADC A,C
 8A ADC A,D
@@ -482,6 +584,11 @@ operation (ADD ADC SUB SBC AND XOR OR CP) and z the register (B C D E H L
 8D ADC A,L
 8E ADC A,(HL)
 8F ADC A,A
+```
+
+#### Opcodes 90-97 {90-97}
+
+```panel
 90 SUB B
 91 SUB C
 92 SUB D
@@ -490,6 +597,11 @@ operation (ADD ADC SUB SBC AND XOR OR CP) and z the register (B C D E H L
 95 SUB L
 96 SUB (HL)
 97 SUB A
+```
+
+#### Opcodes 98-9F {98-9F}
+
+```panel
 98 SBC A,B
 99 SBC A,C
 9A SBC A,D
@@ -498,6 +610,11 @@ operation (ADD ADC SUB SBC AND XOR OR CP) and z the register (B C D E H L
 9D SBC A,L
 9E SBC A,(HL)
 9F SBC A,A
+```
+
+#### Opcodes A0-A7 {A0-A7}
+
+```panel
 A0 AND B
 A1 AND C
 A2 AND D
@@ -506,6 +623,11 @@ A4 AND H
 A5 AND L
 A6 AND (HL)
 A7 AND A
+```
+
+#### Opcodes A8-AF {A8-AF}
+
+```panel
 A8 XOR B
 A9 XOR C
 AA XOR D
@@ -514,6 +636,11 @@ AC XOR H
 AD XOR L
 AE XOR (HL)
 AF XOR A
+```
+
+#### Opcodes B0-B7 {B0-B7}
+
+```panel
 B0 OR B
 B1 OR C
 B2 OR D
@@ -522,6 +649,11 @@ B4 OR H
 B5 OR L
 B6 OR (HL)
 B7 OR A
+```
+
+#### Opcodes B8-BF {B8-BF}
+
+```panel
 B8 CP B
 B9 CP C
 BA CP D
@@ -617,6 +749,13 @@ four prefix bytes.
 | FF | 377 | `RST 38H` | 1 | 11 |
 
 ```panel
+RET JP CALL
+PUSH POP RST
+```
+
+#### Opcodes C0-C7 {C0-C7}
+
+```panel
 C0 RET NZ
 C1 POP BC
 C2 JP NZ,NN
@@ -625,6 +764,11 @@ C4 CALL NZ,NN
 C5 PUSH BC
 C6 ADD A,N
 C7 RST 00H
+```
+
+#### Opcodes C8-CF {C8-CF}
+
+```panel
 C8 RET Z
 C9 RET
 CA JP Z,NN
@@ -633,6 +777,11 @@ CC CALL Z,NN
 CD CALL NN
 CE ADC A,N
 CF RST 08H
+```
+
+#### Opcodes D0-D7 {D0-D7}
+
+```panel
 D0 RET NC
 D1 POP DE
 D2 JP NC,NN
@@ -641,6 +790,11 @@ D4 CALL NC,NN
 D5 PUSH DE
 D6 SUB N
 D7 RST 10H
+```
+
+#### Opcodes D8-DF {D8-DF}
+
+```panel
 D8 RET C
 D9 EXX
 DA JP C,NN
@@ -649,6 +803,11 @@ DC CALL C,NN
 DD PREFIX
 DE SBC A,N
 DF RST 18H
+```
+
+#### Opcodes E0-E7 {E0-E7}
+
+```panel
 E0 RET PO
 E1 POP HL
 E2 JP PO,NN
@@ -657,6 +816,11 @@ E4 CALL PO,NN
 E5 PUSH HL
 E6 AND N
 E7 RST 20H
+```
+
+#### Opcodes E8-EF {E8-EF}
+
+```panel
 E8 RET PE
 E9 JP (HL)
 EA JP PE,NN
@@ -665,6 +829,11 @@ EC CALL PE,NN
 ED PREFIX
 EE XOR N
 EF RST 28H
+```
+
+#### Opcodes F0-F7 {F0-F7}
+
+```panel
 F0 RET P
 F1 POP AF
 F2 JP P,NN
@@ -673,6 +842,11 @@ F4 CALL P,NN
 F5 PUSH AF
 F6 OR N
 F7 RST 30H
+```
+
+#### Opcodes F8-FF {F8-FF}
+
+```panel
 F8 RET M
 F9 LD SP,HL
 FA JP M,NN
@@ -683,7 +857,18 @@ FE CP N
 FF RST 38H
 ```
 
-### CB 00-3F, rotates and shifts {CB ROT}
+## The CB page {CB}
+
+Two bytes, `CB` then the opcode: the rotates and shifts of any register,
+and the test, reset and set of any bit of any register. z is the
+register, B C D E H L (HL) A as 0 to 7, in every quarter of the page.
+
+```panel
+CB THEN OP
+2 BYTES
+```
+
+### CB 00-3F, rotates and shifts {00-3F}
 
 Two bytes, `CB` then the opcode. x = 0: rotate or shift r[z]; y is the
 operation (RLC RRC RL RR SLA SRA, -, SRL). y = 6 is the undocumented SLL.
@@ -759,7 +944,12 @@ operation (RLC RRC RL RR SLA SRA, -, SRL). y = 6 is the undocumented SLL.
 | CB 3F | 077 | `SRL A` | 2 | 8 |
 
 ```panel
-AFTER CB
+ROTATE SHIFT
+```
+
+#### CB 00-07 {00-07}
+
+```panel
 00 RLC B
 01 RLC C
 02 RLC D
@@ -768,6 +958,11 @@ AFTER CB
 05 RLC L
 06 RLC (HL)
 07 RLC A
+```
+
+#### CB 08-0F {08-0F}
+
+```panel
 08 RRC B
 09 RRC C
 0A RRC D
@@ -776,6 +971,11 @@ AFTER CB
 0D RRC L
 0E RRC (HL)
 0F RRC A
+```
+
+#### CB 10-17 {10-17}
+
+```panel
 10 RL B
 11 RL C
 12 RL D
@@ -784,6 +984,11 @@ AFTER CB
 15 RL L
 16 RL (HL)
 17 RL A
+```
+
+#### CB 18-1F {18-1F}
+
+```panel
 18 RR B
 19 RR C
 1A RR D
@@ -792,6 +997,11 @@ AFTER CB
 1D RR L
 1E RR (HL)
 1F RR A
+```
+
+#### CB 20-27 {20-27}
+
+```panel
 20 SLA B
 21 SLA C
 22 SLA D
@@ -800,6 +1010,11 @@ AFTER CB
 25 SLA L
 26 SLA (HL)
 27 SLA A
+```
+
+#### CB 28-2F {28-2F}
+
+```panel
 28 SRA B
 29 SRA C
 2A SRA D
@@ -808,6 +1023,11 @@ AFTER CB
 2D SRA L
 2E SRA (HL)
 2F SRA A
+```
+
+#### CB 38-3F {38-3F}
+
+```panel
 38 SRL B
 39 SRL C
 3A SRL D
@@ -818,7 +1038,7 @@ AFTER CB
 3F SRL A
 ```
 
-### CB 40-7F, bit tests {CB BIT}
+### CB 40-7F, bit tests {40-7F}
 
 Two bytes, `CB` then the opcode. x = 1: `BIT y,r[z]` sets Z when bit y of
 the register is 0.
@@ -902,7 +1122,12 @@ the register is 0.
 | CB 7F | 177 | `BIT 7,A` | 2 | 8 |
 
 ```panel
-AFTER CB
+BIT 0-7,R
+```
+
+#### CB 40-47 {40-47}
+
+```panel
 40 BIT 0,B
 41 BIT 0,C
 42 BIT 0,D
@@ -911,6 +1136,11 @@ AFTER CB
 45 BIT 0,L
 46 BIT 0,(HL)
 47 BIT 0,A
+```
+
+#### CB 48-4F {48-4F}
+
+```panel
 48 BIT 1,B
 49 BIT 1,C
 4A BIT 1,D
@@ -919,6 +1149,11 @@ AFTER CB
 4D BIT 1,L
 4E BIT 1,(HL)
 4F BIT 1,A
+```
+
+#### CB 50-57 {50-57}
+
+```panel
 50 BIT 2,B
 51 BIT 2,C
 52 BIT 2,D
@@ -927,6 +1162,11 @@ AFTER CB
 55 BIT 2,L
 56 BIT 2,(HL)
 57 BIT 2,A
+```
+
+#### CB 58-5F {58-5F}
+
+```panel
 58 BIT 3,B
 59 BIT 3,C
 5A BIT 3,D
@@ -935,6 +1175,11 @@ AFTER CB
 5D BIT 3,L
 5E BIT 3,(HL)
 5F BIT 3,A
+```
+
+#### CB 60-67 {60-67}
+
+```panel
 60 BIT 4,B
 61 BIT 4,C
 62 BIT 4,D
@@ -943,6 +1188,11 @@ AFTER CB
 65 BIT 4,L
 66 BIT 4,(HL)
 67 BIT 4,A
+```
+
+#### CB 68-6F {68-6F}
+
+```panel
 68 BIT 5,B
 69 BIT 5,C
 6A BIT 5,D
@@ -951,6 +1201,11 @@ AFTER CB
 6D BIT 5,L
 6E BIT 5,(HL)
 6F BIT 5,A
+```
+
+#### CB 70-77 {70-77}
+
+```panel
 70 BIT 6,B
 71 BIT 6,C
 72 BIT 6,D
@@ -959,6 +1214,11 @@ AFTER CB
 75 BIT 6,L
 76 BIT 6,(HL)
 77 BIT 6,A
+```
+
+#### CB 78-7F {78-7F}
+
+```panel
 78 BIT 7,B
 79 BIT 7,C
 7A BIT 7,D
@@ -969,7 +1229,7 @@ AFTER CB
 7F BIT 7,A
 ```
 
-### CB 80-BF, bit resets {CB RES}
+### CB 80-BF, bit resets {80-BF}
 
 Two bytes, `CB` then the opcode. x = 2: `RES y,r[z]` clears bit y.
 
@@ -1052,7 +1312,12 @@ Two bytes, `CB` then the opcode. x = 2: `RES y,r[z]` clears bit y.
 | CB BF | 277 | `RES 7,A` | 2 | 8 |
 
 ```panel
-AFTER CB
+RES 0-7,R
+```
+
+#### CB 80-87 {80-87}
+
+```panel
 80 RES 0,B
 81 RES 0,C
 82 RES 0,D
@@ -1061,6 +1326,11 @@ AFTER CB
 85 RES 0,L
 86 RES 0,(HL)
 87 RES 0,A
+```
+
+#### CB 88-8F {88-8F}
+
+```panel
 88 RES 1,B
 89 RES 1,C
 8A RES 1,D
@@ -1069,6 +1339,11 @@ AFTER CB
 8D RES 1,L
 8E RES 1,(HL)
 8F RES 1,A
+```
+
+#### CB 90-97 {90-97}
+
+```panel
 90 RES 2,B
 91 RES 2,C
 92 RES 2,D
@@ -1077,6 +1352,11 @@ AFTER CB
 95 RES 2,L
 96 RES 2,(HL)
 97 RES 2,A
+```
+
+#### CB 98-9F {98-9F}
+
+```panel
 98 RES 3,B
 99 RES 3,C
 9A RES 3,D
@@ -1085,6 +1365,11 @@ AFTER CB
 9D RES 3,L
 9E RES 3,(HL)
 9F RES 3,A
+```
+
+#### CB A0-A7 {A0-A7}
+
+```panel
 A0 RES 4,B
 A1 RES 4,C
 A2 RES 4,D
@@ -1093,6 +1378,11 @@ A4 RES 4,H
 A5 RES 4,L
 A6 RES 4,(HL)
 A7 RES 4,A
+```
+
+#### CB A8-AF {A8-AF}
+
+```panel
 A8 RES 5,B
 A9 RES 5,C
 AA RES 5,D
@@ -1101,6 +1391,11 @@ AC RES 5,H
 AD RES 5,L
 AE RES 5,(HL)
 AF RES 5,A
+```
+
+#### CB B0-B7 {B0-B7}
+
+```panel
 B0 RES 6,B
 B1 RES 6,C
 B2 RES 6,D
@@ -1109,6 +1404,11 @@ B4 RES 6,H
 B5 RES 6,L
 B6 RES 6,(HL)
 B7 RES 6,A
+```
+
+#### CB B8-BF {B8-BF}
+
+```panel
 B8 RES 7,B
 B9 RES 7,C
 BA RES 7,D
@@ -1119,7 +1419,7 @@ BE RES 7,(HL)
 BF RES 7,A
 ```
 
-### CB C0-FF, bit sets {CB SET}
+### CB C0-FF, bit sets {C0-FF}
 
 Two bytes, `CB` then the opcode. x = 3: `SET y,r[z]` sets bit y.
 
@@ -1202,7 +1502,12 @@ Two bytes, `CB` then the opcode. x = 3: `SET y,r[z]` sets bit y.
 | CB FF | 377 | `SET 7,A` | 2 | 8 |
 
 ```panel
-AFTER CB
+SET 0-7,R
+```
+
+#### CB C0-C7 {C0-C7}
+
+```panel
 C0 SET 0,B
 C1 SET 0,C
 C2 SET 0,D
@@ -1211,6 +1516,11 @@ C4 SET 0,H
 C5 SET 0,L
 C6 SET 0,(HL)
 C7 SET 0,A
+```
+
+#### CB C8-CF {C8-CF}
+
+```panel
 C8 SET 1,B
 C9 SET 1,C
 CA SET 1,D
@@ -1219,6 +1529,11 @@ CC SET 1,H
 CD SET 1,L
 CE SET 1,(HL)
 CF SET 1,A
+```
+
+#### CB D0-D7 {D0-D7}
+
+```panel
 D0 SET 2,B
 D1 SET 2,C
 D2 SET 2,D
@@ -1227,6 +1542,11 @@ D4 SET 2,H
 D5 SET 2,L
 D6 SET 2,(HL)
 D7 SET 2,A
+```
+
+#### CB D8-DF {D8-DF}
+
+```panel
 D8 SET 3,B
 D9 SET 3,C
 DA SET 3,D
@@ -1235,6 +1555,11 @@ DC SET 3,H
 DD SET 3,L
 DE SET 3,(HL)
 DF SET 3,A
+```
+
+#### CB E0-E7 {E0-E7}
+
+```panel
 E0 SET 4,B
 E1 SET 4,C
 E2 SET 4,D
@@ -1243,6 +1568,11 @@ E4 SET 4,H
 E5 SET 4,L
 E6 SET 4,(HL)
 E7 SET 4,A
+```
+
+#### CB E8-EF {E8-EF}
+
+```panel
 E8 SET 5,B
 E9 SET 5,C
 EA SET 5,D
@@ -1251,6 +1581,11 @@ EC SET 5,H
 ED SET 5,L
 EE SET 5,(HL)
 EF SET 5,A
+```
+
+#### CB F0-F7 {F0-F7}
+
+```panel
 F0 SET 6,B
 F1 SET 6,C
 F2 SET 6,D
@@ -1259,6 +1594,11 @@ F4 SET 6,H
 F5 SET 6,L
 F6 SET 6,(HL)
 F7 SET 6,A
+```
+
+#### CB F8-FF {F8-FF}
+
+```panel
 F8 SET 7,B
 F9 SET 7,C
 FA SET 7,D
@@ -1269,7 +1609,16 @@ FE SET 7,(HL)
 FF SET 7,A
 ```
 
-### ED 40-7F {ED 40}
+## The ED page {ED}
+
+Two bytes or more, `ED` then the opcode. Only two parts of the page are
+documented: most of 40-7F, and the sixteen block instructions in A0-BB.
+
+```panel
+ED THEN OP
+```
+
+### ED 40-7F {40-7F}
 
 Two bytes or more, `ED` then the opcode: port I/O through C, 16-bit
 arithmetic with carry, 16-bit loads to and from memory for every pair,
@@ -1334,7 +1683,13 @@ them, mostly repeat these and are undocumented.
 | ED 7B | 173 | `LD SP,(nn)` | 4 | 20 |
 
 ```panel
-AFTER ED
+IN OUT ADC SBC
+LD NEG IM RETI
+```
+
+#### ED 40-47 {40-47}
+
+```panel
 40 IN B,(C)
 41 OUT (C),B
 42 SBC HL,BC
@@ -1343,29 +1698,54 @@ AFTER ED
 45 RETN
 46 IM 0
 47 LD I,A
+```
+
+#### ED 48-4F {48-4F}
+
+```panel
 48 IN C,(C)
 49 OUT (C),C
 4A ADC HL,BC
 4B LD BC,(NN)
 4D RETI
 4F LD R,A
+```
+
+#### ED 50-57 {50-57}
+
+```panel
 50 IN D,(C)
 51 OUT (C),D
 52 SBC HL,DE
 53 LD (NN),DE
 56 IM 1
 57 LD A,I
+```
+
+#### ED 58-5F {58-5F}
+
+```panel
 58 IN E,(C)
 59 OUT (C),E
 5A ADC HL,DE
 5B LD DE,(NN)
 5E IM 2
 5F LD A,R
+```
+
+#### ED 60-67 {60-67}
+
+```panel
 60 IN H,(C)
 61 OUT (C),H
 62 SBC HL,HL
 63 LD (NN),HL
 67 RRD
+```
+
+#### ED 68-77 {68-77}
+
+```panel
 68 IN L,(C)
 69 OUT (C),L
 6A ADC HL,HL
@@ -1373,13 +1753,18 @@ AFTER ED
 6F RLD
 72 SBC HL,SP
 73 LD (NN),SP
+```
+
+#### ED 78-7F {78-7F}
+
+```panel
 78 IN A,(C)
 79 OUT (C),A
 7A ADC HL,SP
 7B LD SP,(NN)
 ```
 
-### ED A0-BB, block {ED A0}
+### ED A0-BB, block {A0-BB}
 
 The block instructions: x = 2, y from 4 to 7, z from 0 to 3. y = 4
 steps up once, 5 steps down once, 6 repeats up, 7 repeats down; z = 0
@@ -1414,7 +1799,13 @@ to memory, 3 outputs from memory to port C. Every other ED opcode outside
 | ED BB | 273 | `OTDR` | 2 | 21/16 |
 
 ```panel
-AFTER ED
+A0-AF ONCE
+B0-BF REPEAT
+```
+
+#### ED A0-AF {A0-AF}
+
+```panel
 A0 LDI
 A1 CPI
 A2 INI
@@ -1423,6 +1814,11 @@ A8 LDD
 A9 CPD
 AA IND
 AB OUTD
+```
+
+#### ED B0-BF {B0-BF}
+
+```panel
 B0 LDIR
 B1 CPIR
 B2 INIR
@@ -1433,7 +1829,7 @@ BA INDR
 BB OTDR
 ```
 
-### DD, the IX forms {DD}
+## DD, the IX forms {DD}
 
 `DD` before an instruction that uses HL makes it use IX instead, and
 turns `(HL)` into `(IX+d)`, with the offset byte straight after the
@@ -1485,8 +1881,21 @@ the block instructions ignore the prefix.
 | DD E9 | 351 | `JP (IX)` | 2 | 8 |
 | DD F9 | 371 | `LD SP,IX` | 2 | 10 |
 
+The panel lists only these opcodes, the ones the prefix changes, a few
+rows of eight to a page. To fit the display's 14 characters it writes
+`ADD A,(IX+d)`, `ADC A,(IX+d)` and `SBC A,(IX+d)` without the `A,`:
+`86 ADD (IX+D)`.
+
 ```panel
-AFTER DD
+DD THEN OP
+HL IS IX
+(HL) IS (IX+D)
+D AFTER OP
+```
+
+### DD 08-2F {08-2F}
+
+```panel
 09 ADD IX,BC
 19 ADD IX,DE
 21 LD IX,NN
@@ -1495,16 +1904,31 @@ AFTER DD
 29 ADD IX,IX
 2A LD IX,(NN)
 2B DEC IX
+```
+
+### DD 30-3F {30-3F}
+
+```panel
 34 INC (IX+D)
 35 DEC (IX+D)
 36 LD (IX+D),N
 39 ADD IX,SP
+```
+
+### DD 40-6F {40-6F}
+
+```panel
 46 LD B,(IX+D)
 4E LD C,(IX+D)
 56 LD D,(IX+D)
 5E LD E,(IX+D)
 66 LD H,(IX+D)
 6E LD L,(IX+D)
+```
+
+### DD 70-7F {70-7F}
+
+```panel
 70 LD (IX+D),B
 71 LD (IX+D),C
 72 LD (IX+D),D
@@ -1513,14 +1937,24 @@ AFTER DD
 75 LD (IX+D),L
 77 LD (IX+D),A
 7E LD A,(IX+D)
-86 ADD A,(IX+D)
-8E ADC A,(IX+D)
+```
+
+### DD 80-BF {80-BF}
+
+```panel
+86 ADD (IX+D)
+8E ADC (IX+D)
 96 SUB (IX+D)
-9E SBC A,(IX+D)
+9E SBC (IX+D)
 A6 AND (IX+D)
 AE XOR (IX+D)
 B6 OR (IX+D)
 BE CP (IX+D)
+```
+
+### DD E0-FF {E0-FF}
+
+```panel
 E1 POP IX
 E3 EX (SP),IX
 E5 PUSH IX
@@ -1528,7 +1962,7 @@ E9 JP (IX)
 F9 LD SP,IX
 ```
 
-### FD, the IY forms {FD}
+## FD, the IY forms {FD}
 
 `FD` before an instruction that uses HL makes it use IY instead, and
 turns `(HL)` into `(IY+d)`, with the offset byte straight after the
@@ -1580,8 +2014,21 @@ the block instructions ignore the prefix.
 | FD E9 | 351 | `JP (IY)` | 2 | 8 |
 | FD F9 | 371 | `LD SP,IY` | 2 | 10 |
 
+The panel lists only these opcodes, the ones the prefix changes, a few
+rows of eight to a page. To fit the display's 14 characters it writes
+`ADD A,(IY+d)`, `ADC A,(IY+d)` and `SBC A,(IY+d)` without the `A,`:
+`86 ADD (IY+D)`.
+
 ```panel
-AFTER FD
+FD THEN OP
+HL IS IY
+(HL) IS (IY+D)
+D AFTER OP
+```
+
+### FD 08-2F {08-2F}
+
+```panel
 09 ADD IY,BC
 19 ADD IY,DE
 21 LD IY,NN
@@ -1590,16 +2037,31 @@ AFTER FD
 29 ADD IY,IY
 2A LD IY,(NN)
 2B DEC IY
+```
+
+### FD 30-3F {30-3F}
+
+```panel
 34 INC (IY+D)
 35 DEC (IY+D)
 36 LD (IY+D),N
 39 ADD IY,SP
+```
+
+### FD 40-6F {40-6F}
+
+```panel
 46 LD B,(IY+D)
 4E LD C,(IY+D)
 56 LD D,(IY+D)
 5E LD E,(IY+D)
 66 LD H,(IY+D)
 6E LD L,(IY+D)
+```
+
+### FD 70-7F {70-7F}
+
+```panel
 70 LD (IY+D),B
 71 LD (IY+D),C
 72 LD (IY+D),D
@@ -1608,14 +2070,24 @@ AFTER FD
 75 LD (IY+D),L
 77 LD (IY+D),A
 7E LD A,(IY+D)
-86 ADD A,(IY+D)
-8E ADC A,(IY+D)
+```
+
+### FD 80-BF {80-BF}
+
+```panel
+86 ADD (IY+D)
+8E ADC (IY+D)
 96 SUB (IY+D)
-9E SBC A,(IY+D)
+9E SBC (IY+D)
 A6 AND (IY+D)
 AE XOR (IY+D)
 B6 OR (IY+D)
 BE CP (IY+D)
+```
+
+### FD E0-FF {E0-FF}
+
+```panel
 E1 POP IY
 E3 EX (SP),IY
 E5 PUSH IY
@@ -1623,7 +2095,7 @@ E9 JP (IY)
 F9 LD SP,IY
 ```
 
-### DD CB, IX bit operations {DD CB}
+## DD CB, IX bit operations {DD CB}
 
 Four bytes, and the offset comes before the opcode: `DD CB d op`. So
 `BIT 0,(IX+5)` is `DD CB 05 46`. Only the forms with z = 6 are
@@ -1669,6 +2141,11 @@ On the panel the operand, always `(IX+d)`, is left off each line.
 ```panel
 DD CB D OP
 ALL (IX+D)
+```
+
+### DD CB 00-3F {00-3F}
+
+```panel
 06 RLC
 0E RRC
 16 RL
@@ -1676,6 +2153,11 @@ ALL (IX+D)
 26 SLA
 2E SRA
 3E SRL
+```
+
+### DD CB 40-7F {40-7F}
+
+```panel
 46 BIT 0
 4E BIT 1
 56 BIT 2
@@ -1684,6 +2166,11 @@ ALL (IX+D)
 6E BIT 5
 76 BIT 6
 7E BIT 7
+```
+
+### DD CB 80-BF {80-BF}
+
+```panel
 86 RES 0
 8E RES 1
 96 RES 2
@@ -1692,6 +2179,11 @@ A6 RES 4
 AE RES 5
 B6 RES 6
 BE RES 7
+```
+
+### DD CB C0-FF {C0-FF}
+
+```panel
 C6 SET 0
 CE SET 1
 D6 SET 2
@@ -1702,7 +2194,7 @@ F6 SET 6
 FE SET 7
 ```
 
-### FD CB, IY bit operations {FD CB}
+## FD CB, IY bit operations {FD CB}
 
 Four bytes, and the offset comes before the opcode: `FD CB d op`. So
 `BIT 0,(IY+5)` is `FD CB 05 46`. Only the forms with z = 6 are
@@ -1748,6 +2240,11 @@ On the panel the operand, always `(IY+d)`, is left off each line.
 ```panel
 FD CB D OP
 ALL (IY+D)
+```
+
+### FD CB 00-3F {00-3F}
+
+```panel
 06 RLC
 0E RRC
 16 RL
@@ -1755,6 +2252,11 @@ ALL (IY+D)
 26 SLA
 2E SRA
 3E SRL
+```
+
+### FD CB 40-7F {40-7F}
+
+```panel
 46 BIT 0
 4E BIT 1
 56 BIT 2
@@ -1763,6 +2265,11 @@ ALL (IY+D)
 6E BIT 5
 76 BIT 6
 7E BIT 7
+```
+
+### FD CB 80-BF {80-BF}
+
+```panel
 86 RES 0
 8E RES 1
 96 RES 2
@@ -1771,6 +2278,11 @@ A6 RES 4
 AE RES 5
 B6 RES 6
 BE RES 7
+```
+
+### FD CB C0-FF {C0-FF}
+
+```panel
 C6 SET 0
 CE SET 1
 D6 SET 2

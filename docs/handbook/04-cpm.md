@@ -11,11 +11,9 @@ CP/M 2.2 a programmer uses: the BDOS calls, page zero, the FCB, and the
 disk tables. What is said about CP/M in general is not cited.
 
 ```panel
-61K CP/M
+61K
 4 DISKS
- ON SD CARD
-BIOS EE00
-BDOS 0005
+NEEDS SIO
 ```
 
 ## Booting {BOOT}
@@ -27,12 +25,12 @@ MAN p.20).
 
 ```panel
 Z80MC_GO
- AT F400
-CPMDISKS
-C = BOOT
+RUNS AT F400
 ```
 
 ### Loader {LOADER}
+
+<!-- ops: aF400 -->
 
 The loader prints "Z80MC CP/M LOADER." with its date and then
 (GO 21-192):
@@ -52,12 +50,13 @@ boots print through its `PRINTI`, and CONST calls its `RX_COUNT`
 (GO 267-279, 478, 497, 557; GOL 278, 288, 318).
 
 ```panel
-READ DISKS
-OPEN A-D
-MATCH SIZE
- SET DPB
-10 DOTS
- THEN BOOT
+AT F400
+READS CPMDISKS
+OPENS A-D
+SETS DPB
+10 DOTS: BOOT
+KEY: NO BOOT
+STAYS IN RAM
 ```
 
 ### Loader keys {OPTION}
@@ -74,8 +73,8 @@ to change the default, edit the first four lines of `CPMDISKS.TXT`.
 ```panel
 C BOOT
 L LIST
-1-4 DISK
- FILE NAME
+1-4 NEW FILE
+TILL RESET
 ```
 
 ### Disk list {CONFIG}
@@ -94,15 +93,17 @@ numbers are low byte first, as the file itself says (DISKS 19). See
 Disk tables › Formats.
 
 ```panel
-LINE 1-4
- >NAME EXT
-THEN SIZE
- + DPB HEX
-LOW BYTE
- FIRST
+LINES 1-4 A-D
+NAME 8+3
+THEN SIZES
+SIZE 8 HEX
+DPB 15B HEX
+LOW BYTE 1ST
 ```
 
 ### Cold boot {CBOOT}
+
+<!-- ops: aEEAF -->
 
 `CBOOT`, at EEAF and reached through the first entry of the BIOS, sets
 the stack to F940, prints "Z80MC 61K CP/M 2.2", sets the IOBYTE and the
@@ -110,13 +111,17 @@ current drive to 0, and falls into the warm boot (GO 373, 477-486;
 CONST 13; MAN p.21).
 
 ```panel
-EE00 CBOOT
-61K CP/M
-IOBYTE = 0
-DRIVE A
+AT EEAF
+FROM EE00
+SP=F940
+IOBYTE=0
+DRIVE=A
+THEN WARM BOOT
 ```
 
 ### Warm boot {RELOAD}
+
+<!-- ops: aEE03 -->
 
 `WBOOT` prints "WBOOT", switches the low 32K to RAM, and reads the CCP
 and BDOS again from drive A: 44 records of 128 bytes, records 1 to 44 of
@@ -127,11 +132,14 @@ the IOBYTE, and enters the CCP with the drive in C (GO 523-540). Record
 from the disk, so a damaged BIOS needs a reset (MAN p.20).
 
 ```panel
-EE03 WBOOT
-READ 44 REC
- TO D800
+FROM EE03
+CCP+BDOS READ
+44 RECORDS
+D800-EDFF
+DMA=0080
 0000 JP EE03
 0005 JP E006
+BIOS KEPT
 ```
 
 ### Leaving {RESET}
@@ -147,10 +155,10 @@ pressed (ASM 850-875). Ctrl-C is not taken, because the SD boot turns
 its check off (ASM 5061).
 
 ```panel
-F+E MONITOR
-F+0 MONITOR
-RESET LINE
- PRESS M
+F+E SOFT
+F+0 RESET
+RESET, THEN M
+NO CTRL-C
 ```
 
 ## Memory {ADDR}
@@ -162,7 +170,6 @@ MAN p.18).
 ```panel
 ALL RAM
 BANK 0
-TPA 0100
 ```
 
 ### Map {LAYOUT}
@@ -188,14 +195,17 @@ bytes (5.5K) above it (GO 341-351).
 ```panel
 0100 TPA
 D800 CCP
-E006 BDOS
+E000 BDOS
 EE00 BIOS
+F400 LOADER
 F900 STACKS
-FA00 ALV
+FA00 ALLOC
 FB00 SYS RAM
 ```
 
 ### TPA {TPA}
+
+<!-- ops: a0100 a0006 -->
 
 A program loads at 0100 and may use memory up to D7FF with the CCP left
 in place, or up to E005 if it does not mind the CCP being reloaded. The
@@ -208,14 +218,15 @@ CCP and BDOS.
 
 ```panel
 0100-D7FF
- 54K
-TO E005 IF
- CCP GOES
-(0006) TOP
-JP 0 = END
+E005 IF NO CCP
+(0006)=LIMIT
+END RET
+OR JP 0000
 ```
 
 ### Page zero {PAGE 0}
+
+<!-- ops: a0003 a0004 -->
 
 | Address | Contents |
 |---|---|
@@ -241,9 +252,9 @@ breakpoints, which here is that interrupt entry (MAN p.21).
 0004 DRIVE
 0005 BDOS
 0038 INT
- KEEP IT
 005C FCB
-0080 BUFFER
+006C FCB 2
+0080 DMA
 ```
 
 ### Keep out {NO GO}
@@ -260,21 +271,22 @@ breakpoints, which here is that interrupt entry (MAN p.21).
 ```panel
 0038-003D
 EE00-FFFF
-PORT C1 CC
-PORT 40
- BIT7 = 1
+PORT C1
+PORT CC
+OUT 40 BIT 7=1
 ```
 
 ## BIOS {BIOS}
+
+<!-- ops: aEE00 -->
 
 The BIOS is at EE00 (GO 351, 364). Programs normally go through the
 BDOS; the BIOS can be called directly through its jump table, whose
 address is the word at 0001 less 3.
 
 ```panel
-EE00 TABLE
-(0001)-3
-17 ENTRIES
+AT EE00
+TABLE=(0001)-3
 ```
 
 ### Jump table {TABLE}
@@ -304,18 +316,145 @@ EE00 TABLE
 ```panel
 EE00 BOOT
 EE03 WBOOT
-EE06 CONST
-EE09 CONIN
-EE0C CONOUT
+3 APART
+17 ENTRIES
+```
+
+#### CONST {CONST}
+
+<!-- ops: aEE06 -->
+
+CONST, at EE06, returns A = FF if a character is waiting, else 00
+(GO 555-614).
+
+```panel
+AT EE06
+A=FF CHAR
+A=00 NONE
+```
+
+#### CONIN {CONIN}
+
+<!-- ops: aEE09 -->
+
+CONIN, at EE09, returns the next character in A, with bit 7 cleared
+(GO 555-614).
+
+```panel
+AT EE09
+A=CHAR
+BIT 7=0
+```
+
+#### CONOUT {CONOUT}
+
+<!-- ops: aEE0C -->
+
+CONOUT, at EE0C, writes the character in C. A rubout written is not
+printed (GO 579-611).
+
+```panel
+AT EE0C
+C=CHAR
+7F NOT SENT
+```
+
+#### LIST, PUNCH, READER, LISTST {UNUSED}
+
+<!-- ops: aEE0F aEE12 aEE15 aEE2D -->
+
+LIST at EE0F, PUNCH at EE12, READER at EE15 and LISTST at EE2D do
+nothing: each is a bare `RET`, and READER and LISTST do not set A
+(GO 623-639).
+
+```panel
 EE0F LIST
-EE18 HOME
-EE1B SELDSK
+EE12 PUNCH
+EE15 READER
+EE2D LISTST
+ALL BARE RET
+A NOT SET
+```
+
+#### HOME {HOME}
+
+<!-- ops: aEE18 -->
+
+HOME, at EE18, selects track 0; it clears C only, so B must be 0
+(GO 681-689).
+
+```panel
+AT EE18
+TRACK 0
+B=0 NEEDED
+```
+
+#### SELDSK {SELDSK}
+
+<!-- ops: aEE1B -->
+
+SELDSK, at EE1B, takes the drive, 0-3, in C and returns its DPH in HL,
+or 0 for no such drive or no open file (GO 652-665, 881-885).
+
+```panel
+AT EE1B
+C=DRIVE
+C=0-3
+HL=DPH
+HL=0 NONE
+```
+
+#### SETTRK, SETSEC, SETDMA {SET}
+
+<!-- ops: aEE1E aEE21 aEE24 -->
+
+SETTRK at EE1E, SETSEC at EE21 and SETDMA at EE24 take the track, the
+sector and the DMA address in BC (GO 373-389, 543-728).
+
+```panel
 EE1E SETTRK
+BC=TRACK
 EE21 SETSEC
+BC=SECTOR
 EE24 SETDMA
-EE27 READ
-EE2A WRITE
-EE30 SECTRN
+BC=ADDRESS
+```
+
+#### READ {READ}
+
+<!-- ops: aEE27 -->
+
+READ, at EE27, returns A = 0, or 1 on error (GO 771-772).
+
+```panel
+AT EE27
+A=0 OK
+A=1 BAD
+```
+
+#### WRITE {WRITE}
+
+<!-- ops: aEE2A -->
+
+WRITE, at EE2A, returns A = 0, or 1 on error (GO 771-772).
+
+```panel
+AT EE2A
+A=0 OK
+A=1 BAD
+```
+
+#### SECTRAN {SECTRN}
+
+<!-- ops: aEE30 -->
+
+SECTRAN, at EE30, returns HL = BC: there is no translation
+(GO 722-728).
+
+```panel
+AT EE30
+HL=BC
+NO TRANSLATION
 ```
 
 ### Console {CONSOL}
@@ -333,13 +472,13 @@ The list, punch and reader devices do nothing: LIST, PUNCH, READER and
 LISTST are each a bare `RET` (GO 623-639). The IOBYTE is ignored.
 
 ```panel
-CONSOLE
- = FIRMWARE
-BIT + ACE
-LIST
-PUNCH
-READER
- NOTHING
+BIT AND ACE
+CONIN BIT 7=0
+7F RUBS OUT
+NO IOBYTE
+NO LIST
+NO PUNCH
+NO READER
 ```
 
 ### Disks {FILES}
@@ -363,17 +502,17 @@ grow, so a drive's file must be the full size of its format before CP/M
 uses it (MAN p.19).
 
 ```panel
-FILE = DISK
-REC = TRK X
- SPT + SEC
-4 REC
- = 1 SECTOR
-WRITE-BACK
- ON NEXT
- READ
+DISK=SD FILE
+FLAT IMAGE
+SECTOR FROM 0
+4 REC=512B
+DIR BEFORE OFF
+FULL SIZE FILE
 ```
 
 ### BIOS RAM {DATA}
+
+<!-- ops: aF980 aFAEB aFAEC aFAEE aFAF0 aFAF2 aFAF4 aFAF6 aFAF8 aFAFA -->
 
 | Address | Name | Holds |
 |---|---|---|
@@ -396,15 +535,19 @@ The firmware's line buffer is also at FA00, so the firmware's
 `LINE_INPUT` must never be called while CP/M runs (GO 1037-1039).
 
 ```panel
-F940 STACK
 F980 DIRBUF
 FAEC TRACK
 FAEE SECTOR
 FAF2 DMA
+FAF4 DRIVE
 FAF6 RECORD
+FAF8 DPH
+NO LINE_INPUT
 ```
 
 ### Calling the ROM {F119}
+
+<!-- ops: aF119 -->
 
 A CP/M program runs in the RAM that replaces the EPROM, so it cannot
 call the firmware's entry points directly. The BIOS has a routine for
@@ -437,9 +580,10 @@ if the BIOS is rebuilt.
 
 ```panel
 CALL F119
-DW 00NN
-SP 8000+
-DATA 8000+
+DW ROM ENTRY
+REGS PASSED
+SP 8000-FFFF
+DATA 8000-FFFF
 FFD9 STATE
 ```
 
@@ -449,12 +593,13 @@ The BDOS gives a program the console, the disks and files, in a way that
 is the same on every CP/M 2.2 machine.
 
 ```panel
-LD C,FN
-LD DE,ARG
 CALL 0005
+ENTRY E006
 ```
 
 ### Calling {CALL}
+
+<!-- ops: a0005 -->
 
 Put the function number in C and its argument in E or DE, then
 `CALL 0005`. A byte result comes back in A, a word in HL; the BDOS also
@@ -464,15 +609,16 @@ program's stack still needs room for the call itself and about eight
 levels more.
 
 ```panel
-C = FUNCTION
-E/DE = ARG
-A/HL BACK
-A = L
-B = H
-SAVE REGS
+C=FUNCTION
+E/DE=ARGUMENT
+CALL 0005
+A/HL=RESULT
+A=L
+B=H
+REGS LOST
 ```
 
-### 0-12 Console {0-12}
+### 0-6 Console and devices {0-6}
 
 | C | Function | Argument | Result |
 |---|---|---|---|
@@ -483,6 +629,95 @@ SAVE REGS
 | 4 | punch out | E = character | |
 | 5 | list out | E = character | |
 | 6 | direct console | E = FF to read, else E is written | A = character, or 0 if none |
+
+Functions 1, 2, 9 and 10 handle Ctrl-S, Ctrl-P and Ctrl-C; function 6
+handles none of them. On this card 3, 4 and 5 do nothing, because the
+BIOS's devices do nothing (GO 623-637).
+
+#### 0 Reset {0 BOOT}
+
+Function 0 is a reset: a warm boot. It does not return.
+
+```panel
+C=0
+WBOOT
+NO RETURN
+```
+
+#### 1 Console in {1 IN}
+
+Function 1 returns a character from the console in A, echoed. It handles
+Ctrl-S, Ctrl-P and Ctrl-C.
+
+```panel
+C=1
+A=CHAR
+ECHOED
+```
+
+#### 2 Console out {2 OUT}
+
+Function 2 writes the character in E to the console. It handles Ctrl-S,
+Ctrl-P and Ctrl-C.
+
+```panel
+C=2
+E=CHAR
+TAKES CTRL-S
+```
+
+#### 3 Reader in {3 RDR}
+
+Function 3 returns a character from the reader in A. On this card it
+does nothing, because the BIOS's devices do nothing (GO 623-637).
+
+```panel
+C=3
+A=CHAR
+UNUSED
+```
+
+#### 4 Punch out {4 PUN}
+
+Function 4 sends the character in E to the punch. On this card it does
+nothing, because the BIOS's devices do nothing (GO 623-637).
+
+```panel
+C=4
+E=CHAR
+UNUSED
+```
+
+#### 5 List out {5 LST}
+
+Function 5 sends the character in E to the list device. On this card it
+does nothing, because the BIOS's devices do nothing (GO 623-637).
+
+```panel
+C=5
+E=CHAR
+UNUSED
+```
+
+#### 6 Direct console {6 IO}
+
+Function 6 is direct console I/O. With E = FF it reads: A is the
+character, or 0 if there is none. With any other E, E is written. It
+handles none of Ctrl-S, Ctrl-P and Ctrl-C.
+
+```panel
+C=6
+E=FF IN
+A=CHAR
+A=0 NONE
+ELSE E SENT
+NO CTRL-C
+```
+
+### 7-12 Console {7-12}
+
+| C | Function | Argument | Result |
+|---|---|---|---|
 | 7 | get IOBYTE | | A = IOBYTE |
 | 8 | set IOBYTE | E = IOBYTE | |
 | 9 | print string | DE = text ending in `$` | |
@@ -490,22 +725,75 @@ SAVE REGS
 | 11 | console status | | A = 00 if no key is waiting, else non-zero (01 in DR's BDOS) |
 | 12 | version | | HL = 0022 |
 
-Functions 1, 2, 9 and 10 handle Ctrl-S, Ctrl-P and Ctrl-C; function 6
-handles none of them. On this card 3, 4 and 5 do nothing, because the
-BIOS's devices do nothing (GO 623-637).
+#### 7 Get IOBYTE {7 GET}
+
+Function 7 returns the IOBYTE in A. The BIOS here ignores the IOBYTE
+(see BIOS › Console).
 
 ```panel
-0 BOOT
-1 CON IN
-2 CON OUT
-6 DIRECT
-9 PRINT $
-10 LINE IN
-11 STATUS
-12 VERSION
+C=7
+A=IOBYTE
+IGNORED
 ```
 
-### 13-24 Files {13-24}
+#### 8 Set IOBYTE {8 SET}
+
+Function 8 sets the IOBYTE from E. The BIOS here ignores the IOBYTE (see
+BIOS › Console).
+
+```panel
+C=8
+E=IOBYTE
+IGNORED
+```
+
+#### 9 Print string {9 STR}
+
+Function 9 prints the text DE points to, which ends in `$`. It handles
+Ctrl-S, Ctrl-P and Ctrl-C.
+
+```panel
+C=9
+DE=TEXT
+ENDS IN $
+```
+
+#### 10 Read line {10 BUF}
+
+Function 10 reads a line into the buffer DE points to: byte 0 is its
+size, byte 1 gets the count, and the text starts at byte 2. It handles
+Ctrl-S, Ctrl-P and Ctrl-C.
+
+```panel
+C=0AH
+DE=BUFFER
++0 SIZE
++1 COUNT
++2 TEXT
+```
+
+#### 11 Console status {11 RDY}
+
+Function 11 returns A = 00 if no key is waiting, else non-zero (01 in
+DR's BDOS).
+
+```panel
+C=0BH
+A=00 NONE
+ELSE A KEY
+```
+
+#### 12 Version {12 ID}
+
+Function 12 returns the version, HL = 0022; A = L, so A is 22.
+
+```panel
+C=0CH
+HL=0022
+A=22
+```
+
+### 13-19 Files {13-19}
 
 | C | Function | Argument | Result |
 |---|---|---|---|
@@ -516,28 +804,156 @@ BIOS's devices do nothing (GO 623-637).
 | 17 | search first | DE = FCB, `?` matches anything | A = 0-3, the entry at DMA + 32 × A; FF if none |
 | 18 | search next | | as 17 |
 | 19 | delete | DE = FCB | A = FF if none |
+
+#### 13 Reset disks {13 RES}
+
+Function 13 resets the disks: all drives are read/write, A is selected,
+and the DMA address is 0080.
+
+```panel
+C=0DH
+ALL READ/WRITE
+DRIVE A
+DMA=0080
+```
+
+#### 14 Select drive {14 SEL}
+
+Function 14 selects the drive in E, 0-15; 0 is A.
+
+```panel
+C=0EH
+E=DRIVE
+E=0-15
+0 IS A
+```
+
+#### 15 Open {15 OPN}
+
+Function 15 opens the file of the FCB at DE. A = 0-3, or FF if it is not
+found.
+
+```panel
+C=0FH
+DE=FCB
+A=0-3 OK
+A=FF NO FILE
+```
+
+#### 16 Close {16 CLS}
+
+Function 16 closes the file of the FCB at DE. A = FF on error.
+
+```panel
+C=10H
+DE=FCB
+A=FF ERROR
+```
+
+#### 17 Search first {17 1ST}
+
+Function 17 searches for the first entry that matches the FCB at DE,
+where `?` matches anything. A = 0-3, and the entry is at DMA + 32 × A;
+FF if there is none.
+
+```panel
+C=11H
+DE=FCB
+A=0-3 ENTRY
+AT DMA+32*A
+A=FF NONE
+```
+
+#### 18 Search next {18 2ND}
+
+Function 18 searches for the next entry. It takes no argument, and its
+result is as function 17's.
+
+```panel
+C=12H
+NO ARGUMENT
+A AS 17
+```
+
+#### 19 Delete {19 DEL}
+
+Function 19 deletes the file of the FCB at DE. A = FF if there is none.
+
+```panel
+C=13H
+DE=FCB
+A=FF NONE
+```
+
+### 20-24 Files {20-24}
+
+| C | Function | Argument | Result |
+|---|---|---|---|
 | 20 | read next | DE = FCB | A = 0, or non-zero at end of file |
 | 21 | write next | DE = FCB | A = 0, or non-zero if the disk is full |
 | 22 | make | DE = FCB | A = FF if the directory is full |
 | 23 | rename | DE = FCB, new name at FCB + 16 | A = FF if not found |
 | 24 | logged drives | | HL = bit per drive, bit 0 = A |
 
+#### 20 Read next {20 GET}
+
+Function 20 reads the next record of the file of the FCB at DE. A = 0,
+or non-zero at the end of the file.
+
 ```panel
-13 RESET
-14 DRIVE
-15 OPEN
-16 CLOSE
-17 FIRST
-18 NEXT
-19 DELETE
-20 READ
-21 WRITE
-22 MAKE
-23 RENAME
-24 LOGIN
+C=14H
+DE=FCB
+A=0 OK
+ELSE END
 ```
 
-### 25-40 More {25-40}
+#### 21 Write next {21 PUT}
+
+Function 21 writes the next record of the file of the FCB at DE. A = 0,
+or non-zero if the disk is full.
+
+```panel
+C=15H
+DE=FCB
+A=0 OK
+ELSE FULL
+```
+
+#### 22 Make {22 CRE}
+
+Function 22 makes the file of the FCB at DE. A = FF if the directory is
+full.
+
+```panel
+C=16H
+DE=FCB
+A=FF DIR FULL
+```
+
+#### 23 Rename {23 REN}
+
+Function 23 renames the file of the FCB at DE to the new name at FCB +
+16. A = FF if it is not found.
+
+```panel
+C=17H
+DE=FCB
+NEW AT FCB+16
+A=FF NO FILE
+```
+
+#### 24 Logged drives {24 LOG}
+
+Function 24 returns the logged drives in HL, a bit per drive, bit 0 = A.
+
+```panel
+C=18H
+HL=DRIVES
+1 BIT EACH
+BIT 0 A
+```
+
+### 25-32 Drives {25-32}
 
 | C | Function | Argument | Result |
 |---|---|---|---|
@@ -549,6 +965,98 @@ BIOS's devices do nothing (GO 623-637).
 | 30 | set attributes | DE = FCB with bit 7 of the type bytes set as wanted | A = FF if not found |
 | 31 | DPB address | | HL = the current drive's DPB |
 | 32 | user number | E = FF to get, else 0-15 to set | A = user number |
+
+#### 25 Current drive {25 CUR}
+
+Function 25 returns the current drive in A, 0-15; 0 is A.
+
+```panel
+C=19H
+A=DRIVE
+A=0-15
+0 IS A
+```
+
+#### 26 Set DMA {26 DMA}
+
+Function 26 sets the DMA address to DE, the address of a 128-byte
+buffer.
+
+```panel
+C=1AH
+DE=BUFFER
+128B
+```
+
+#### 27 Allocation vector {27 ALC}
+
+Function 27 returns the address of the allocation vector in HL. Drive
+A's is at FA00 (see Disk tables › DPH).
+
+```panel
+C=1BH
+HL=ADDRESS
+A IS AT FA00
+```
+
+#### 28 Write-protect drive {28 PRO}
+
+Function 28 write-protects: the current drive becomes read-only.
+
+```panel
+C=1CH
+CURRENT DRIVE
+READ-ONLY
+```
+
+#### 29 Read-only drives {29 RO}
+
+Function 29 returns the read-only drives in HL, a bit per drive.
+
+```panel
+C=1DH
+HL=READ-ONLY
+1 BIT EACH
+```
+
+#### 30 Set attributes {30 ATT}
+
+Function 30 sets the attributes of the file of the FCB at DE, which has
+bit 7 of the type bytes set as wanted. A = FF if it is not found.
+
+```panel
+C=1EH
+DE=FCB
+TYPE BIT 7
+A=FF NO FILE
+```
+
+#### 31 DPB address {31 DPB}
+
+Function 31 returns the address of the current drive's DPB in HL.
+
+```panel
+C=1FH
+HL=DPB
+CURRENT DRIVE
+```
+
+#### 32 User number {32 USR}
+
+Function 32 gets the user number with E = FF, or sets it with E = 0-15.
+A = user number.
+
+```panel
+C=20H
+E=FF GET
+E=0-15 SET
+A=USER
+```
+
+### 33-40 Random access {33-40}
+
+| C | Function | Argument | Result |
+|---|---|---|---|
 | 33 | read random | DE = FCB with r0-r2 set | A = 0, or an error code |
 | 34 | write random | DE = FCB with r0-r2 set | A = 0, or an error code |
 | 35 | file size | DE = FCB | r0-r2 = size in records |
@@ -556,22 +1064,91 @@ BIOS's devices do nothing (GO 623-637).
 | 37 | reset drives | DE = bit per drive | A = 0 |
 | 40 | write random, zero fill | as 34 | as 34 |
 
+#### 33 Read random {33 GET}
+
+Function 33 reads the record whose number is in r0-r2 of the FCB at DE.
+A = 0, or an error code (see Random errors).
+
+```panel
+C=21H
+DE=FCB
+R0-R2 SET
+A=0 OK
+ELSE ERROR
+```
+
+#### 34 Write random {34 PUT}
+
+Function 34 writes the record whose number is in r0-r2 of the FCB at DE.
+A = 0, or an error code (see Random errors).
+
+```panel
+C=22H
+DE=FCB
+R0-R2 SET
+A=0 OK
+ELSE ERROR
+```
+
+#### 35 File size {35 LEN}
+
+Function 35 puts the size in records of the file of the FCB at DE into
+r0-r2.
+
+```panel
+C=23H
+DE=FCB
+R0-R2=SIZE
+IN RECORDS
+```
+
+#### 36 Set random record {36 POS}
+
+Function 36 sets r0-r2 of the FCB at DE to the sequential position.
+
+```panel
+C=24H
+DE=FCB
+R0-R2=PLACE
+```
+
+#### 37 Reset drives {37 RES}
+
+Function 37 resets the drives whose bits are set in DE, a bit per drive.
+A = 0.
+
+```panel
+C=25H
+DE=DRIVES
+1 BIT EACH
+A=0
+```
+
+#### 40 Write random, zero fill {40 FIL}
+
+Function 40 writes a random record with zero fill; its argument and
+result are as function 34's.
+
+```panel
+C=28H
+AS 34
+ZERO FILL
+```
+
+#### Random errors {ERRORS}
+
 Random errors: 1 reading data never written, 2 disk full (write),
 3 cannot close the extent,
 4 seek to an extent never written, 5 directory full, 6 past the end of
 the disk.
 
 ```panel
-25 GET DRV
-26 SET DMA
-31 DPB
-32 USER
-33 RND READ
-34 RND WRITE
-35 SIZE
-36 SET RND
-37 RESET DRV
-40 RND ZERO
+1 NO DATA
+2 DISK FULL
+3 NO CLOSE
+4 NO EXTENT
+5 DIR FULL
+6 PAST END
 ```
 
 ## FCB {FCB}
@@ -582,9 +1159,10 @@ random access. Do not confuse it with the firmware's own 32-byte file
 blocks for SD files (ASM 7168-7177).
 
 ```panel
-33 BYTES
-36 RANDOM
-DE = FCB
+33B
+36B RANDOM
+EX=0 TO OPEN
+S2=0 TO OPEN
 ```
 
 ### Layout {LAYOUT}
@@ -607,12 +1185,15 @@ DE = FCB
 1-8 NAME
 9-11 TYPE
 12 EX
+14 S2
 15 RC
 32 CR
-33-35 R0-R2
+33 R0
 ```
 
 ### Defaults {5C 80}
+
+<!-- ops: a005C a006C -->
 
 The CCP fills the FCB at 005C from the first argument of the command and
 the one at 006C from the second, drive and name and type, with `?` for
@@ -622,11 +1203,12 @@ text in capitals, starting with a space. 0080 is also the DMA address
 until the program changes it.
 
 ```panel
-005C ARG 1
-006C ARG 2
- COPY FIRST
-0080 TAIL
- = DMA
+005C FCB 1
+006C FCB 2
+COPY 2 FIRST
+0080 COUNT
+0081 TEXT
+0080 IS DMA
 ```
 
 ### Records {RECS}
@@ -639,11 +1221,10 @@ sequential position into a random one. The file's length is in records;
 text files end at the first Ctrl-Z (1A).
 
 ```panel
-128 BYTES
+128B
 EXTENT 16K
-R0 R1
- RECORD
-EOF = 1A
+R0-R1=RECORD
+TEXT END 1A
 ```
 
 ### Directory {DIR}
@@ -655,11 +1236,12 @@ less, else two. Function 17 and 18 return the entry in
 the DMA buffer.
 
 ```panel
-32 BYTES
-4 PER REC
-0 = USER
-E5 = FREE
-16 BLOCKS
+32B
+4 A RECORD
+BYTE 0 USER
+E5 FREE
+1-15 AS FCB
+16-31 BLOCKS
 ```
 
 ## Disk tables {DPB}
@@ -668,12 +1250,13 @@ For each drive the BIOS keeps a disk parameter header (DPH), and the
 DPH points to a disk parameter block (DPB) that describes the format.
 
 ```panel
-SELDSK
- HL = DPH
-DPH -> DPB
+SELDSK HL=DPH
+DPH+10 DPB
 ```
 
 ### DPH {DPH}
+
+<!-- ops: aEE33 aEE43 aEE53 aEE63 -->
 
 | Offset | Holds | Here |
 |---|---|---|
@@ -690,15 +1273,19 @@ memory, left from debugging, but each DPH points at its own (GO 424;
 CONST 47-48).
 
 ```panel
-EE33 A
-EE43 B
-EE53 C
-EE63 D
+A EE33
+B EE43
+C EE53
+D EE63
++8 DIRBUF
 +10 DPB
-+14 ALV
++12 CHECK
++14 ALLOC
 ```
 
 ### DPB {DPB}
+
+<!-- ops: aEE73 aEE82 aEEA0 aEE91 -->
 
 | Offset | Name | Meaning | Default here |
 |---|---|---|---|
@@ -719,14 +1306,59 @@ loader replaces it with the line of `CPMDISKS.TXT` that matches each
 file's size (GO 98-145).
 
 ```panel
+A EE73
+B EE82
+C EEA0
+D EE91
+```
+
+#### Size fields {SIZE}
+
+SPT, at offset 0, is the 128-byte records per track. BSH at 2 is the
+block shift, 3 for 1K blocks, and BLM at 3 the block mask. EXM at 4 is
+the extent mask, and DSM at 5 the blocks on the disk, less 1 (GO 402-445).
+
+```panel
+0 SPT
+SPT=REC/TRACK
+2 BSH
+BSH 3=1K
+3 BLM
+4 EXM
+5 DSM
+DSM=BLOCKS-1
+```
+
+#### Directory fields {DIR}
+
+DRM, at offset 7, is the directory entries, less 1. AL0 and AL1 at 9
+have one bit for each block the directory takes. CKS at 11 is the
+directory check bytes, and OFF at 13 the reserved tracks before the
+directory (GO 402-445).
+
+```panel
+7 DRM
+DRM=ENTRIES-1
+9 AL0 AL1
+11 CKS
+13 OFF
+OFF=RESERVED
+```
+
+#### The default {PRESET}
+
+The default DPB is the 8-inch single-sided single-density format, 77
+tracks of 26 records, 256,256 bytes (GO 402-445, 902).
+
+```panel
 SPT 26
-BSH 3 1K
+BSH 3
+EXM 0
 DSM 242
 DRM 63
+AL0 C0
 CKS 16
 OFF 2
-256256
- BYTES
 ```
 
 ### Formats {SIZES}
@@ -754,11 +1386,40 @@ and parameters differ (DISKS 7-8). The disk files on the card as
 shipped are all the 250K size (MAN p.21).
 
 ```panel
-250K 8 INCH
- 256256
-1.44M 3.5
-1.2M 5 INCH
-8M BIG
+13 SIZES
+8M 8519680
+CARD HAS 250K
+```
+
+#### 3.5 and 5 inch {5 INCH}
+
+The 3.5-inch and 5-inch sizes, by file size: 1,474,560 for 1.44M;
+1,228,800 for 1.2M, and 512,512 under the same description; 327,680 for
+320K; 368,640 for 360K; 409,600 for 400K; and 184,320 for 180K
+(DISKS 5-17).
+
+```panel
+1440K 1474560
+1200K 1228800
+1200K 512512
+320K 327680
+360K 368640
+400K 409600
+180K 184320
+```
+
+#### 8 inch {8 INCH}
+
+The 8-inch sizes, by file size: 1,261,568 for 1232K; 630,784 for 616K;
+1,182,720 for 1155K; 1,025,024 for 1001K; and 256,256 for 250K
+(DISKS 5-17).
+
+```panel
+1232K 1261568
+616K 630784
+1155K 1182720
+1001K 1025024
+250K 256256
 ```
 
 ### Room for tables {SPACE}
@@ -776,11 +1437,10 @@ So keep to 250K images, or make the vectors in the BIOS large enough
 for the largest format in use before using a bigger one.
 
 ```panel
-ALV 31
-CSV 16
-250K FITS
-BIGGER
- OVERRUNS
+ALLOC 31B
+CHECK 16B
+FITS 250K ONLY
+USE 250K
 ```
 
 ## A first program {HELLO}
@@ -807,5 +1467,5 @@ LD DE,TEXT
 LD C,9
 CALL 0005
 RET
-TEXT .. $
+TEXT ENDS IN $
 ```

@@ -12,11 +12,9 @@ This repository also builds v1.5.1, which is v1.5 with two changes; see
 Versions.
 
 ```panel
-V1.5 2017
+JULY 2017
 2 MONITORS
- KEYPAD
- TERMINAL
-ENTRY 0042
+BASIC
 ```
 
 ## Start-up {START}
@@ -27,13 +25,14 @@ reset, and then shows the reason with a count of how many times it has
 happened (ASM 420-817; MAN p.12).
 
 ```panel
-SAVE REGS
-FIND BOARDS
-WHY RESET
-SHOW CAUSE
+AT 0000
+ALL RESETS
+SHOWS WHY
 ```
 
 ### What it does {STEPS}
+
+<!-- ops: a0000 -->
 
 1. `DI`, `JP 0100` (ASM 359-362). The code at 0100 sets interrupt mode 1,
    puts the ACE in reset, and saves every register, including the
@@ -54,16 +53,19 @@ SHOW CAUSE
    otherwise it goes to the terminal's main menu (ASM 842-875).
 
 ```panel
-0000 DI
-0100 IN 1
+DI
+JP 0100
+IM 1
+ACE RESET
 SAVE REGS
- FF96-FFAF
-TEST BOARDS
-CLEAR FFD4
+FIND BOARDS
+ZERO FFD4 UP
 EI
 ```
 
 ### Cold or warm {COLD}
+
+<!-- ops: aFF78 -->
 
 Eight bytes at FF78-FF7F hold a signature: F0, E1, D2, C3, B4, A5, 96,
 87, each 0F less than the one before (ASM 7264, 579-587, 774-780). When
@@ -76,16 +78,28 @@ pointed at a `RET`, and the saved PC and SP are set to 8000 and FAFC
 A program that overwrites FF78-FF7F makes the next reset a cold one.
 
 ```panel
-FF78-FF7F
- SIGNATURE
-F0 E1 D2 ..
-BAD = COLD
-COLD: PC
- = 8000
- SP = FAFC
+FF78-7F
+F0 E1 D2 C3
+B4 A5 96 87
+BAD=COLD
+```
+
+#### Cold start {SETS}
+
+A cold start clears the reset counters, points the user interrupt hook
+at a `RET`, and sets the saved PC and SP to 8000 and FAFC (ASM 589-624,
+7120, 7143).
+
+```panel
+PC=8000
+SP=FAFC
+HOOK=RET
+CNT=0
 ```
 
 ### Reset causes {CAUSES}
+
+<!-- ops: aFF80 -->
 
 The start-up code keeps the cause in `RC_TYPE` (FF80) and counts each
 type in FF81-FF87 (ASM 559-576, 7266-7273). It tests them in this order
@@ -112,15 +126,59 @@ For causes 5 and 7 the saved PC is only the word that happened to be on
 top of the stack (MAN p.12).
 
 ```panel
+AT FF80
+CNT AT FF81
+5,7: PC LOST
+```
+
+#### Codes {CODES}
+
+`RC_TYPE` at FF80 holds a number from 0 to 7 for the cause of the last
+reset, and the display shows the cause with its count (ASM 559-576,
+626-668; MAN p.12).
+
+```panel
 0 COLD
-1 SOFT F+E
+1 SOFT
 2 STEP
 3 CTRL-C
 4 HALT
-5 F+0
+5 F-0
 6 RST 0
 7 HARD
-FF80 CAUSE
+```
+
+#### Flag {FLAG}
+
+<!-- ops: aFFDF -->
+
+`SOFT_RST_FLAG` at FFDF tells the start-up code why the interrupt
+handler jumped to 0000: FE for F and E, D1 for a single step, CC for
+Ctrl-C, 76 for a HALT. The handler sets it and start-up clears it each
+time (ASM 4273-4283, 664-665, 677-679, 7352).
+
+```panel
+FE SOFT
+D1 STEP
+CC CTRL-C
+76 HALT
+ISR SETS
+START: 0
+```
+
+#### Counts {COUNTS}
+
+<!-- ops: aFF81 aFF82 aFF83 aFF84 aFF85 aFF86 aFF87 -->
+
+FF81-FF87 count the resets of each type (ASM 559-576, 7266-7273). The
+step count is at FF82 (ASM 7268). A cold start clears them (ASM
+589-624).
+
+```panel
+FF81-87
+1 EACH
+FF82 STEP
+COLD: 0
 ```
 
 ### Auto boot {AUTO}
@@ -133,12 +191,12 @@ card, which is the CP/M loader; with the front panel alone it goes
 straight to the monitor without waiting (ASM 842-875; MAN p.20).
 
 ```panel
-COLD/HARD
-M = MONITOR
-NO BOARDS
- BASIC
-SIO BOARD
- Z80MC_GO
+CAUSE 0,7
+30 DOTS
+M STOPS
+NO BOARD:BASIC
+SIO: Z80MC_GO
+PANEL: MONITOR
 ```
 
 ### Breaking in {STOPS}
@@ -174,15 +232,19 @@ then carries on after it, though it writes 0000 over the word on top of
 the stack (see Go).
 
 ```panel
-F+E SOFT
-CTRL-C BIT
+F-E
+CTRL-C
 HALT
-RST 0 = C7
-F+0 HARD
-NEED TIMER
+THOSE NEED EI
+LOSE AF' HL'
+RST 0
+F-0 NO PC
+JP 0 NO PC
 ```
 
 ## Terminal monitor {SERIAL}
+
+<!-- ops: a0042 -->
 
 The terminal monitor talks to a terminal at 9600 baud, 8 data bits, no
 parity, one stop bit, on whichever ports the console uses (MAN p.13).
@@ -191,9 +253,8 @@ case (ASM 940-1004). Enter or any unknown key prints the help.
 
 ```panel
 9600 8N1
-MAIN MENU >
+MAIN MENU
 1 LETTER
-ENTER HELP
 ```
 
 ### Commands {LIST}
@@ -225,22 +286,57 @@ ENTER HELP
 (ASM 957-1027; MAN p.13.)
 
 ```panel
+ANY CASE
+ENTER: HELP
+```
+
+#### Memory and running {RUN}
+
+The commands that show and change memory and registers, and run a
+program (ASM 957-1027; MAN p.13).
+
+```panel
 D DUMP
 C DUMP ALL
 E EDIT
-M ENTER
+M BYTES
 G GO
 W STEP
-I IN  O OUT
 R REGS
-H HEX LOAD
-X XMODEM
-U ROM/BANK
-S SD CARD
-B BASIC
+T TEST
 ```
 
-### Numbers {DIGITS}
+#### Ports and loading {IO}
+
+The commands for ports, for loading a program, and for the rest of the
+firmware (ASM 957-1027; MAN p.13).
+
+```panel
+I IN
+O OUT
+H HEX
+X XMODEM
+S SD
+B BASIC
+L ECHO
+V BOARDS
+```
+
+#### Console {CONSOL}
+
+The commands that choose and report the console's port, the ACE speed,
+and what is read at 0000-7FFF (ASM 957-962, 1062-1149; MAN p.17-18).
+
+```panel
+1 BIT
+2 ACE
+3 BOTH
+Y WHICH
+P SPEED
+U BANK
+```
+
+#### Numbers {DIGITS}
 
 Every number is hex. An address may be typed with any number of digits;
 only the last four count, so a mistake is fixed by typing on (MAN p.14).
@@ -248,9 +344,8 @@ Esc leaves most commands.
 
 ```panel
 ALL HEX
-LAST 4
- DIGITS
-ESC QUITS
+LAST 4 COUNT
+ESC=END
 ```
 
 ### Dump and enter {D C E}
@@ -269,10 +364,11 @@ the RAM bank (MAN p.18).
 
 ```panel
 D AAAA BBBB
+D PAUSES
 C NO PAUSE
-M AAAA BB..
+M AAAA BB BB
 E AAAA
-ESC = END
+ESC=END
 ```
 
 ### Go {GO}
@@ -314,12 +410,12 @@ else selected RAM.
 
 ```panel
 G AAAA
-G = SAVED PC
-SP IN RAM
-PUSH 0000
- OVER (SP)
-RET = HARD
- SP +4
+G: SAVED PC
+SP ERR: NO RAM
+(SP)=0
+EI
+BY FB53
+RET: SP+4
 END: RST 0
 ```
 
@@ -336,12 +432,12 @@ interrupt that ends it leaves HL' holding 1A98 (ASM 390-393, 4662-4663;
 LST 4817); Debugging hooks says what that does.
 
 ```panel
-W = 1 STEP
+1 INSTRUCTION
 SHOWS REGS
-TIMER STEP
 NEEDS PANEL
-(SP) = 0000
-HL' LOST
+ROM TOO
+(SP)=0
+HL'=1A98
 ```
 
 ### Registers {REGS}
@@ -356,9 +452,10 @@ these are the copies in FF96-FFAF that G loads; in run mode they are
 the program's live registers (MAN p.9-10).
 
 ```panel
-R ALL
+R: ALL
 R HL
-R HL=1234
+R HL=NN
+NO SPACE
 ANY CASE
 ```
 
@@ -374,7 +471,16 @@ O PP DD
 NOT 40-5F
 ```
 
-### HEX load {H LOAD}
+### Loading {LOAD}
+
+A program can be sent from the terminal as an Intel HEX file in text,
+or by XMODEM (MAN p.16-17).
+
+```panel
+FROM TERMINAL
+```
+
+#### HEX load {H LOAD}
 
 H waits for an Intel HEX file sent as text from the terminal. It checks
 the digits and every line's checksum, stops at the end record, at Esc,
@@ -384,13 +490,16 @@ lines (ASM 2194-2198; MAN p.16-17). The manual says ten seconds. Records for 000
 selected (MAN p.18-19).
 
 ```panel
-H THEN SEND
-:00000001FF
- ENDS
-ESC/10 SEC
+H, SEND
+SUM CHECKED
+TYPE 01 ENDS
+ESC=END
+ACE: 20 S IDLE
+BIT: 25 S IDLE
+0-7FFF: RAM
 ```
 
-### XMODEM {TRANSF}
+#### XMODEM {TRANSF}
 
 `X U xxxx` receives a file by XMODEM into memory from xxxx; `X D xxxx
 cccc` sends cccc blocks of 128 bytes from xxxx. It works out checksum or
@@ -400,11 +509,12 @@ FA00-FFFF, which the firmware is using (MAN p.16; ASM 7123-7382).
 
 ```panel
 X U AAAA
- RECEIVE
-X D AAAA NN
- SEND
-128 BYTES
-CTRL-X STOP
+X D AAAA CCCC
+CCCC X 128B
+NO 1K
+CTRL-X: STOP
+120 S LIMIT
+NOT FA00 UP
 ```
 
 ### Tests {TESTS}
@@ -415,9 +525,11 @@ tests; pages FA-FF cannot be tested because the firmware is using them
 display until Esc (MAN p.15).
 
 ```panel
-T 80 F9
- RAM TEST
-L ECHO
+T AA BB
+T: RAM PAGES
+NOT FA-FF
+L: ECHO
+ESC=END
 ```
 
 ### Ports and banks {SETUP}
@@ -434,7 +546,7 @@ Serial and The machine › Memory map.
 3 BOTH
 Y WHICH
 P SPEED
-U 0-F OR R
+U 0-F R
 ```
 
 ### SD menu {SDCARD}
@@ -458,11 +570,14 @@ turns off the HALT test and the Ctrl-C check, and turns on run mode,
 ready for CP/M (ASM 5045-5069).
 
 ```panel
-S SD CARD
-L LIST+LOAD
+S START
+L LIST
 W WITNESS
-RUNS AT 1ST
- RECORD
+GO: 1ST RECORD
+0-7FFF: RAM
+AGAIN: ESC, S
+HALT OFF
+CTRL-C OFF
 ```
 
 ## Keypad monitor {PAD}
@@ -474,10 +589,9 @@ the last within about three seconds or the command lapses. A key held
 two seconds repeats (MAN p.7).
 
 ```panel
-IN THE ISR
-RUNS ALWAYS
-3 SEC LAPSE
-2 SEC REPEAT
+IN ISR
+3 S LAPSE
+2 S REPEAT
 ```
 
 ### Keys {LIST}
@@ -500,18 +614,25 @@ RUNS ALWAYS
 (ASM 4333-4364; MAN p.8-11.)
 
 ```panel
-0 REGISTER
-4 GO
-5 IN PORT
-6 OUT PORT
-7 STEP
-9 ROM/BANK
 A NEXT
 B BACK
+F-E BREAK
+F-0 RESET
+```
+
+#### Command keys {0-E}
+
+The keys that start a command (ASM 4333-4364; MAN p.8-11).
+
+```panel
+0 REGS
+4 GO
+5 IN
+6 OUT
+7 STEP
+9 BANK
+E BYTES
 D ALTER
-E ADDRESS
-F+E BREAK
-F+0 RESET
 ```
 
 ### Memory {ADDR}
@@ -523,10 +644,11 @@ one go; let it lapse to stop (MAN p.9).
 
 ```panel
 E AAAA
-A NEXT
-B BACK
-D DD DD ..
-WAIT = END
+A: NEXT
+B: BACK
+D DD
+D DD DD DD
+WAIT=END
 ```
 
 ### Registers {REGS}
@@ -548,14 +670,39 @@ copy that 4 loads. In run mode it changes the live register, except SP;
 changing PC makes the program carry on from the new address (MAN p.9-10).
 
 ```panel
-0 THEN
-1 SP 2 AF
-3 BC 4 DE
-5 HL 6 PC
-7 IX 8 IY
+0, 1-D
+D AAAA
+RUN: LIVE
+RUN: NOT SP
+```
+
+#### SP to IY {1-8}
+
+0, then 1 to 8, shows SP, AF, BC, DE, HL, PC, IX or IY (MAN p.9; ASM
+1680-1692, 4729-4736).
+
+```panel
+1 SP
+2 AF
+3 BC
+4 DE
+5 HL
+6 PC
+7 IX
+8 IY
+```
+
+#### IR and the alternates {9-D}
+
+0, then 9 to D, shows IR or one of the alternate pairs (MAN p.9; ASM
+1680-1692, 4729-4736).
+
+```panel
 9 IR
-A-D ALT
-D = CHANGE
+A AF'
+B BC'
+C DE'
+D HL'
 ```
 
 ### Ports {PORTS}
@@ -566,9 +713,9 @@ two digits for the port and two for the data, writes it and shows
 
 ```panel
 5 PP
- READ
+INPP DD
 6 PP DD
- WRITE
+OUPP DD
 ```
 
 ### Run {RUN}
@@ -579,9 +726,9 @@ the terminal's G does (MAN p.11; ASM 4337). F and E bring it back.
 
 ```panel
 0 6 D AAAA
- SET PC
-4 GO
-F+E STOP
+4: GO
+RUN LED
+F-E: STOP
 ```
 
 ### Bank key {SELECT}
@@ -592,10 +739,11 @@ port CC each time (ASM 4550-4588; MAN p.18). F with A does the same
 (ASM 4359). It changes what the monitor reads at 0000-7FFF.
 
 ```panel
-9 ROM
-9 RAM 0
- ..RAM F
-9 ROM
+9: SHOW
+9 9: NEXT
+ROM, RAM 0-F
+F-A TOO
+PORT CC
 ```
 
 ### Display {SCREEN}
@@ -614,11 +762,12 @@ The machine › Front panel › Annunciators.
 
 ```panel
 COLD 00
-FFF1 XX
-HL XXXX
-INPP XX
-OUPP XX
+AAAA DD
+HL DDDD
+INPP DD
+OUPP DD
 ROM
+RAM N
 ```
 
 ## Entry points {ENTRY}
@@ -629,10 +778,10 @@ three bytes each, so that programs can call them at fixed addresses
 Z80's NMI enters.
 
 ```panel
-0042-00F4
-3 BYTES
- EACH
+0042-F4
+3B EACH
 CALL 00NN
+0066 NMI
 ```
 
 ### Rules {RULES}
@@ -651,14 +800,17 @@ CALL 00NN
   The set-up routines are not in the table.
 
 ```panel
-CALL 00NN
-FROM 8000+
+FROM 8000 UP
+SP 8000 UP
 ROM IN
-ROUTINES
- CHANGE AF
+REGS CHANGE
+C OR Z: STATUS
+SD: S FIRST
 ```
 
 ### Console {CONSOL}
+
+<!-- ops: a0048 -->
 
 | Addr | Name | In | Out |
 |---|---|---|---|
@@ -674,16 +826,117 @@ ROUTINES
 (Addresses LST 9683-9749.)
 
 ```panel
-0045 PUT A
-004B GET A
-0051 IN
- C=1 NONE
-0054 WAIT
- A X ~0.2 S
-00B6 SET_IO
+0048 GET_POS
+PORT: SET_IO
+```
+
+#### PUT_CHAR {PUT}
+
+<!-- ops: a0045 -->
+
+`PUT_CHAR` at 0045 sends the character in A to the console. All
+registers are kept (ASM 3259-3272).
+
+```panel
+A=CHAR
+REGS KEPT
+PORT: SET_IO
+```
+
+#### GET_CHAR {GET}
+
+<!-- ops: a004B -->
+
+`GET_CHAR` at 004B waits for a character and returns it in A. It echoes
+the character if echo is on and it is 20-9F (ASM 3247-3254).
+
+```panel
+WAITS
+A=CHAR
+ECHO 20-9F
+ECHO: SET_ECHO
+```
+
+#### RX_COUNT {RXCNT}
+
+<!-- ops: a004E -->
+
+`RX_COUNT` at 004E returns in A the bytes waiting in the BIT port's
+buffer; from the ACE, only 1 if a byte is ready. HL is kept (ASM
+3286-3300, 3458-3463, 3506-3512).
+
+```panel
+A=CNT
+ACE 0-1
+HL KEPT
+```
+
+#### IN_CHAR {IN}
+
+<!-- ops: a0051 -->
+
+`IN_CHAR` at 0051 does not wait: carry clear, A is the character; carry
+set, none was waiting (ASM 3307-3311).
+
+```panel
+NO WAIT
+C=0 A=CHAR
+C=1 NONE
+```
+
+#### TIMED_GETCHAR {TIMED}
+
+<!-- ops: a0054 -->
+
+`TIMED_GETCHAR` at 0054 waits for a character for A counts, each about
+0.16 s on the ACE, 0.2 s on the BIT port and 0.28 s on both. Carry
+clear, A is the character; carry set, it timed out (ASM 3352-3367).
+
+```panel
+A=CNT
+C=0 A=CHAR
+C=1 NONE
+ACE 160 MS
+BIT 200 MS
+BOTH 280 MS
+```
+
+#### SET_ECHO {ECHO}
+
+<!-- ops: a005D aFFF2 -->
+
+`SET_ECHO` at 005D turns `GET_CHAR`'s echo off with A = 0 and on with
+any other value (ASM 6921-6922). The state is kept in `ECHO_STATE` at
+FFF2 (ASM 7206-7381).
+
+```panel
+A=0 OFF
+ELSE ON
+FOR GET_CHAR
+AT FFF2
+```
+
+#### SET_IO {SET_IO}
+
+<!-- ops: a00B6 aFF94 -->
+
+`SET_IO` at 00B6 chooses the console from register C: 1 the BIT port,
+2 the ACE, 3 both. It returns carry set if that board is missing; 3
+with one board takes that one. C = 4 always fails (ASM 3174-3223). The
+choice is kept in `HW_SETIO` at FF94.
+
+```panel
+C=1 BIT
+C=2 ACE
+C=3 BOTH
+CARRY: NONE
+C=4 BAD
+AT FF94
 ```
 
 ### Printing {PRINT}
+
+<!-- ops: a006B a006E a0074 a0077 a007A a007D a0080 -->
 
 | Addr | Name | In | Out |
 |---|---|---|---|
@@ -698,12 +951,40 @@ ROUTINES
 | 0080 | PUT_NEW_LINE | | CR, LF (ASM 2105-2107) |
 
 ```panel
-0057 PRINT
- HL=TEXT,0
-0071 BYTE
-007A HL
-007D SPACE
-0080 CR LF
+006B PUT_VERSI
+006E PUT_HEX
+0074 PUT_BC
+0077 PUT_DE
+007A PUT_HL
+007D PUT_SPACE
+0080 PUT_NEW_L
+```
+
+#### PRINT {STRING}
+
+<!-- ops: a0057 -->
+
+`PRINT` at 0057 prints the string at HL, which ends in 00. AF is kept
+and HL is left just past the 00 (ASM 1990-1998).
+
+```panel
+HL=TEXT
+00 ENDS
+AF KEPT
+HL PAST 00
+```
+
+#### PUT_BYTE {BYTE}
+
+<!-- ops: a0071 -->
+
+`PUT_BYTE` at 0071 prints A as two hex digits and keeps AF (ASM
+2058-2070).
+
+```panel
+A=BYTE
+2 DIGITS
+AF KEPT
 ```
 
 ### Input {INPUT}
@@ -718,34 +999,58 @@ GET_WORD's carry means the opposite of GET_BYTE's: carry set means a
 word was typed (ASM 1938-1942, 1521-1522).
 
 ```panel
-0083 BYTE
- C=0 GOOD
-0086 WORD
- C=1 GOOD
- DE=WORD
-0089 DIGIT
+BYTE: C=0 GOOD
+WORD: C=1 GOOD
+HEX: C=0 GOOD
 ```
 
-### Conversion {ASCII}
+#### GET_BYTE {BYTE}
 
-| Addr | Name | In | Out |
-|---|---|---|---|
-| 00AA | ASC2BIN | HL = two hex characters, DE = where to put the byte | C = 0: (DE) = the byte, HL + 2; C = 1: not hex (ASM 6888-6916) |
-| 00AD | ASC2HEX | A = a character | C = 0: A = its value 0-F; C = 1: not hex (ASM 1968-1984) |
-| 00B0 | HEX2ASC | A, low four bits | A = '0'-'9' or 'A'-'F' (ASM 2081-2086) |
-| 00B3 | TO_UPPER | A | a-z become A-Z, other values kept (ASM 6873-6878) |
+<!-- ops: a0083 -->
+
+`GET_BYTE` at 0083 skips spaces, then returns as soon as two hex digits
+are typed: carry clear, A is the byte. Carry set: A is the other key
+that ended it, and a lone digit before it is lost (ASM 1884-1921).
 
 ```panel
-00AA 2 CHARS
- TO BYTE
-00AD CHAR
- TO 0-F
-00B0 0-F
- TO CHAR
-00B3 UPPER
+C=0 A=BYTE
+C=1 A=CHAR
+SKIPS SPACES
+2 DIGITS
+C=1 DIGIT LOST
+```
+
+#### GET_WORD {WORD}
+
+<!-- ops: a0086 -->
+
+`GET_WORD` at 0086 returns carry set when a word was typed: DE is the
+word and A the key that ended it. Carry clear: no digits, A is the key
+(ASM 1929-1953). Its carry is the opposite of `GET_BYTE`'s.
+
+```panel
+C=1 DE=WORD
+C=1 A=CHAR
+C=0 NONE
+C=0 A=CHAR
+```
+
+#### GET_HEX {HEX}
+
+<!-- ops: a0089 -->
+
+`GET_HEX` at 0089 takes one key: carry clear, A is the value of the
+hex key; carry set, A is the key (ASM 1957-1966).
+
+```panel
+1 DIGIT
+C=0 A=0-F
+C=1 A=CHAR
 ```
 
 ### Time {DELAY}
+
+<!-- ops: aFFF0 -->
 
 | Addr | Name | In | Out |
 |---|---|---|---|
@@ -761,14 +1066,108 @@ The 16-bit tic counter at FFF0 counts milliseconds and can be read
 directly (ASM 3971-3974, 7375).
 
 ```panel
-0060 C X
- 110 MS
-0063 A MS
-005A BEEP A
 FFF0 TICS
+16 BIT
+1 MS
 ```
 
-### Memory {ADDR}
+#### DELAY_C {DELAYC}
+
+<!-- ops: a0060 -->
+
+`DELAY_C` at 0060 waits about C × 110 ms by instruction count, more
+with interrupts on. C = 0 is 256. BC is kept (ASM 2117-2127).
+
+```panel
+C=CNT
+110 MS
+0=256
+BC KEPT
+EI: LONGER
+```
+
+#### DELAY_A {DELAYA}
+
+<!-- ops: a0063 -->
+
+`DELAY_A` at 0063 waits A milliseconds, 0-255, by the tic counter, so
+it needs the front panel's timer (ASM 2134-2140).
+
+```panel
+A=MS
+BY TICS
+NEEDS PANEL
+```
+
+#### BEEP {BEEP}
+
+<!-- ops: a005A aFFB2 -->
+
+`BEEP` at 005A sounds the beeper for A keypad sweeps, about 29 ms each
+(ASM 6918-6919, 4253-4262). The count is kept in `BEEP_TO` at FFB2.
+
+```panel
+A=CNT
+29 MS
+AT FFB2
+```
+
+### Data {DATA}
+
+Routines that convert characters, work on memory, and do 32-bit
+arithmetic (ASM 6744-6916).
+
+#### Conversion {ASCII}
+
+<!-- ops: a00B0 a00B3 -->
+
+| Addr | Name | In | Out |
+|---|---|---|---|
+| 00AA | ASC2BIN | HL = two hex characters, DE = where to put the byte | C = 0: (DE) = the byte, HL + 2; C = 1: not hex (ASM 6888-6916) |
+| 00AD | ASC2HEX | A = a character | C = 0: A = its value 0-F; C = 1: not hex (ASM 1968-1984) |
+| 00B0 | HEX2ASC | A, low four bits | A = '0'-'9' or 'A'-'F' (ASM 2081-2086) |
+| 00B3 | TO_UPPER | A | a-z become A-Z, other values kept (ASM 6873-6878) |
+
+```panel
+00AA ASC2BIN
+00AD ASC2HEX
+00B0 HEX2ASC
+00B3 TO_UPPER
+```
+
+#### ASC2BIN {2BIN}
+
+<!-- ops: a00AA -->
+
+`ASC2BIN` at 00AA turns the two hex characters at HL into a byte
+stored at DE. Carry clear: done, HL + 2; carry set: not hex (ASM
+6888-6916).
+
+```panel
+HL=2 CHARS
+DE=DEST
+C=0 GOOD
+(DE)=BYTE
+HL+2
+C=1 NOT HEX
+```
+
+#### ASC2HEX {2HEX}
+
+<!-- ops: a00AD -->
+
+`ASC2HEX` at 00AD turns the character in A into its value: carry
+clear, A is 0-F; carry set, not hex (ASM 1968-1984).
+
+```panel
+A=CHAR
+C=0 A=0-F
+C=1 NOT HEX
+```
+
+#### Memory {ADDR}
+
+<!-- ops: a0092 -->
 
 | Addr | Name | In | Out |
 |---|---|---|---|
@@ -777,13 +1176,40 @@ FFF0 TICS
 | 0092 | ADD_HL_A | HL, A | HL = HL + A, unsigned (ASM 2144-2148) |
 
 ```panel
-008C ZERO
- HL B
-008F HL=(HL)
-0092 HL+A
+008C CLEAR_BLO
+008F LD_HL_HL
+0092 ADD_HL_A
 ```
 
-### 32-bit {32 BIT}
+#### CLEAR_BLOCK {CLEAR}
+
+<!-- ops: a008C -->
+
+`CLEAR_BLOCK` at 008C sets B bytes from HL to 00; B = 0 is 256. HL is
+left past them (ASM 1637-1640).
+
+```panel
+HL=PTR
+B=CNT
+0=256
+SETS 00
+HL PAST END
+```
+
+#### LD_HL_HL {LD HL}
+
+<!-- ops: a008F -->
+
+`LD_HL_HL` at 008F loads HL with the word stored at the address in HL.
+A is changed (ASM 2151-2155).
+
+```panel
+HL=PTR
+HL=(HL)
+A LOST
+```
+
+#### 32-bit {32 BIT}
 
 These work on a 32-bit number in BCDE, B the high byte and E the low,
 against four bytes in memory at HL, low byte first (ASM 6744-6835):
@@ -801,19 +1227,65 @@ against four bytes in memory at HL, low byte first (ASM 6744-6835):
 All but the two moves change A (ASM 6745-6768).
 
 ```panel
-BCDE
+IN BCDE
 B HIGH
 E LOW
-0095 LOAD
-0098 STORE
-009B ADD
-009E COMPARE
-00A1 INC
-00A4 DEC
-00A7 TEST 0
+(HL): LOW 1ST
+MOV KEEPS A
+REST LOSE A
+```
+
+#### 32-bit routines {32 OPS}
+
+<!-- ops: a0095 a0098 a00A1 a00A4 a00A7 -->
+
+The moves, `INC_32`, `DEC_32` and `TSTZ_32` (ASM 6744-6835).
+`MOV_32_HL` loads BCDE from (HL) and `MOV_HL_32` stores it there, both
+keeping HL; `TSTZ_32` sets Z when BCDE is 0.
+
+```panel
+0095 MOV_32_HL
+0095 BCDE=(HL)
+0098 MOV_HL_32
+0098 (HL)=BCDE
+00A1 INC_32
+00A4 DEC_32
+00A7 TSTZ_32
+00A7 Z=1 IF 0
+```
+
+#### ADD_32_HL {ADD 32}
+
+<!-- ops: a009B -->
+
+`ADD_32_HL` at 009B adds the four bytes at HL to BCDE, leaves HL past
+the four bytes, and returns the carry out. A is changed (ASM
+6744-6835).
+
+```panel
+BCDE+(HL)
+HL+4
+C=CARRY
+A LOST
+```
+
+#### CMP_HL_32 {CP 32}
+
+<!-- ops: a009E -->
+
+`CMP_HL_32` at 009E compares BCDE with the four bytes at HL, high byte
+first; Z is set when they are equal. A is changed (ASM 6744-6835).
+
+```panel
+BCDE-(HL)
+Z=1 SAME
+HIGH 1ST
+A LOST
 ```
 
 ### Display and keys {LED}
+
+<!-- ops: aFFE0 -->
 
 | Addr | Name | In | Out |
 |---|---|---|---|
@@ -847,18 +1319,145 @@ annunciators and the keypad's state (ASM 6955-6965). Both v1.5 and
 v1.5.1 have this (JR 6986-6990).
 
 ```panel
-00BC TAKE
- A=0 KEEP
-00B9 KEY
- Z=1 NONE
-00C8 CHAR C
-00CB TEXT HL
-00D4 CLEAR
- NEEDS C=0C
-00DA BROKEN
+POS 0-7
+FFE0-E7
+8TH: LEDS
+```
+
+#### LED_UPDATE {UPDATE}
+
+<!-- ops: a00BC -->
+
+`LED_UPDATE` at 00BC takes the display and keys from the keypad
+monitor. A is the time-out: with 0 the program keeps the panel, and
+otherwise the keypad monitor takes it back when the count runs out.
+Keys then go to `IC_KEY`, and F and E come as 9E and do not break in
+(ASM 6924-6929, 4223-4240, 4363).
+
+```panel
+A=LIMIT
+A=0 NONE
+PANEL IS YOURS
+USE IC_KEY
+F-E=9E
+F-E NO BREAK
+```
+
+#### IC_KEY {IC_KEY}
+
+<!-- ops: a00B9 aFFEF -->
+
+`IC_KEY` at 00B9 returns Z set when no key is waiting; with Z clear, A
+is the key code, 80-9E (ASM 3439-3451). The key is held in
+`KEY_PRESSED` at FFEF.
+
+```panel
+Z=1 NONE
+Z=0 A=KEY
+A=80-9E
+AT FFEF
+```
+
+#### LED_PUT_CHAR {CHAR}
+
+<!-- ops: a00C8 -->
+
+`LED_PUT_CHAR` at 00C8 shows the character in C at the cursor and moves
+on; 0C clears and 0D returns to d1. It changes A, B and HL (ASM
+3408-3437).
+
+```panel
+C=CHAR
+AT POS
+POS+1
+0C CLEARS
+0D HOME
+A B HL LOST
+```
+
+#### LED_PRINT {STRING}
+
+<!-- ops: a00CB -->
+
+`LED_PRINT` at 00CB shows the string at HL, which ends in 00. AF and BC
+are kept (ASM 4964-4980).
+
+```panel
+HL=TEXT
+00 ENDS
+AF BC KEPT
+```
+
+#### LED_PUT_BYTE and LED_PUT_HEX {DIGITS}
+
+<!-- ops: a00CE a00D1 -->
+
+`LED_PUT_BYTE` at 00CE shows A as two hex digits at the cursor, and
+`LED_PUT_HEX` at 00D1 shows the low four bits of A as one (ASM
+4949-4961).
+
+```panel
+00CE LED_PUT_B
+00CE 2 DIGITS
+00D1 LED_PUT_H
+00D1 1 DIGIT
+A=VALUE
+AT POS
+```
+
+#### LED_CLEAR {CLEAR}
+
+<!-- ops: a00D4 -->
+
+`LED_CLEAR` at 00D4 is meant to blank all eight bytes, the
+annunciators too, and put the cursor at d1; but it puts 0C in A, and
+`LED_PUT_CHAR` reads C, so it acts on whatever C holds. Load C with 0C
+first (ASM 3399-3405, 3409-3410, 3422-3430).
+
+```panel
+LD C,0C
+BUG: USES C
+BLANKS 8
+TO D1
+```
+
+#### Cursor {CURSOR}
+
+<!-- ops: a00C5 a00BF a00C2 a00D7 -->
+
+`LED_HOME` at 00C5 puts the cursor at d1; `LED_GET_POS` at 00BF returns
+the cursor, 0-7, in A, and `LED_SET_POS` at 00C2 sets it from A;
+`LED_RIGHT` at 00D7 moves d1-d6 right one place, blanks d1 and puts
+the cursor at d1 (ASM 3393-3397, 6931-6953).
+
+```panel
+00C5 LED_HOME
+00BF LED_GET_P
+00C2 LED_SET_P
+00D7 LED_RIGHT
+POS 0-7
+HOME: TO D1
+RIGHT: D1-D6
+```
+
+#### LED_LEFT {LEFT}
+
+<!-- ops: a00DA -->
+
+`LED_LEFT` at 00DA is broken; do not call it. Instead of moving the
+digits left it scrambles d6 and d7 and writes over FFE7-FFEA (ASM
+6955-6968).
+
+```panel
+BROKEN
+NO CALL
+SPOILS D6 D7
+HITS FFE7-EA
 ```
 
 ### SD files {FILES}
+
+<!-- ops: aFF08 -->
 
 | Addr | Name | In | Out |
 |---|---|---|---|
@@ -879,16 +1478,145 @@ written back when another is read (ASM 6336-6360, 7223). See The machine
 The file blocks are described in The machine › SD card › Files.
 
 ```panel
-00E9 DIR
-00E0 NAME?
-00E6 OPEN
- Z=1 NONE
-00F2 LINE
- HL=FA00
- Z=0 END
-00EC READ
- FF0D SECT
-FF0F DIRTY
+S FIRST
+FC00 DATA
+FA00 LINE
+FF08 FCB
+```
+
+#### PRINT_DIR {DIR}
+
+<!-- ops: a00E9 -->
+
+`PRINT_DIR` at 00E9 lists the root directory. It changes A, BC, DE, HL
+and IX (ASM 5136-5166, 5632-5666).
+
+```panel
+ROOT DIR
+A BC DE LOST
+HL IX LOST
+```
+
+#### INPUT_FNAME {INPUT}
+
+<!-- ops: a00E0 aFF43 -->
+
+`INPUT_FNAME` at 00E0 reads an 8.3 name from the console into
+`FILENAME` at FF43, eleven bytes. Carry is set if Esc was pressed (ASM
+5698-5716).
+
+```panel
+8+3 NAME
+TO FF43
+11B
+C=1 ESC
+```
+
+#### PRINT_FNAME {PRINT}
+
+<!-- ops: a00DD -->
+
+`PRINT_FNAME` at 00DD prints the 11-byte name at HL as 8.3. It changes
+A (ASM 5669-5695).
+
+```panel
+HL=NAME
+11B
+AS 8+3
+A LOST
+```
+
+#### SD_OPEN_FILENAME {OPENFN}
+
+<!-- ops: a00E6 -->
+
+`SD_OPEN_FILENAME` at 00E6 opens the file named in `FILENAME`, with
+`FCB_PTR` (FF08) pointing at a file block. Z is set if it is not found
+(ASM 5169-5180).
+
+```panel
+FF43=NAME
+FF08=FCB
+Z=1 NONE
+```
+
+#### SD_OPEN {OPEN}
+
+<!-- ops: a00E3 -->
+
+`SD_OPEN` at 00E3 opens the file whose name is filled in in the file
+block that `FCB_PTR` points at. Z is set if it is not found (ASM
+5181-5266).
+
+```panel
+FF08=FCB
+NAME IN FCB
+Z=1 NONE
+```
+
+#### LINE_INPUT {LINE}
+
+<!-- ops: a00F2 -->
+
+`LINE_INPUT` at 00F2 reads the next line of the open file that
+`FCB_PTR` points at. Z set: HL = FA00, the line, ending in 00; Z clear:
+end of file. It changes A, BC, DE and IX (ASM 5269-5350, 5409-5413).
+
+```panel
+FF08=FCB
+Z=1 LINE
+HL=FA00
+00 ENDS
+Z=0 END
+A BC DE LOST
+IX LOST
+```
+
+#### DISK_READ {READ}
+
+<!-- ops: a00EC aFF0D -->
+
+`DISK_READ` at 00EC reads a sector of the file that `FCB_PTR` points
+at to FC00 and returns HL = FC00. `LOGICAL_SEC` (FF0D) is the sector
+of the file, from 0. It changes A, BC, DE, HL and IX (ASM 5787-5814,
+6077-6080).
+
+```panel
+FF08=FCB
+FF0D=SECTOR
+FROM 0
+TO FC00
+HL=FC00
+A BC DE LOST
+IX LOST
+```
+
+#### SD_READ_SEC {SECTOR}
+
+<!-- ops: a00EF -->
+
+`SD_READ_SEC` at 00EF reads the card's sector BCDE to FC00, writing
+back a changed buffer first (ASM 6336-6406).
+
+```panel
+BCDE=SECTOR
+TO FC00
+FF0F: SAVE 1ST
+```
+
+#### Changing a file {CHANGE}
+
+<!-- ops: aFF0F -->
+
+To change a file, read its sector with `DISK_READ`, change the buffer
+at FC00, and set `DIRTY_DATA` (FF0F) to a non-zero value; the sector is
+written back when another is read (ASM 6336-6360, 7223).
+
+```panel
+READ
+CHANGE FC00
+FF0F NOT 0
+SAVED ON READ
 ```
 
 ### Full list {TABLE}
@@ -958,64 +1686,122 @@ FF0F DIRTY
 v1.5 EPROM; call through the table, not these.
 
 ```panel
-0042 MENU
-0045 PUTCH
-0048 GETPOS
-004B GETCH
-004E RXCNT
-0051 INCH
-0054 TINCH
+58 ENTRIES
+3B EACH
+```
+
+#### 0042 to 0057 {0042}
+
+The table's entries from 0042 to 0057 (ASM 7392-7459; LST 9683-9749).
+
+```panel
+0042 MAIN_MENU
+0045 PUT_CHAR
+0048 GET_POS
+004B GET_CHAR
+004E RX_COUNT
+0051 IN_CHAR
+0054 TIMED_GET
 0057 PRINT
+```
+
+#### 005A to 0074 {005A}
+
+The table's entries from 005A to 0074 (ASM 7392-7459; LST 9683-9749).
+
+```panel
 005A BEEP
-005D ECHO
-0060 DELAYC
-0063 DELAYA
-006B VERSN
-006E PUTHEX
-0071 PUTBYT
-0074 PUTBC
-0077 PUTDE
-007A PUTHL
-007D SPACE
-0080 NEWLIN
-0083 GETBYT
-0086 GETWRD
-0089 GETHEX
-008C CLEAR
-008F HL=(HL)
-0092 HL+A
-0095 MOV32
-0098 STO32
-009B ADD32
-009E CMP32
-00A1 INC32
-00A4 DEC32
-00A7 TST32
-00AA A2BIN
-00AD A2HEX
-00B0 HEX2A
-00B3 UPPER
-00B6 SETIO
-00B9 KEY
-00BC LEDUPD
-00BF LEDGET
-00C2 LEDSET
-00C5 LEDHOM
-00C8 LEDCH
-00CB LEDPRT
-00CE LEDBYT
-00D1 LEDHEX
-00D4 LEDCLR
-00D7 LEDRT
-00DA LEDLFT
-00DD PRTFN
-00E0 INFN
-00E3 OPEN
-00E6 OPENFN
-00E9 DIR
-00EC DREAD
-00EF SREAD
-00F2 LINE
+005D SET_ECHO
+0060 DELAY_C
+0063 DELAY_A
+006B PUT_VERSI
+006E PUT_HEX
+0071 PUT_BYTE
+0074 PUT_BC
+```
+
+#### 0077 to 008C {0077}
+
+The table's entries from 0077 to 008C (ASM 7392-7459; LST 9683-9749).
+
+```panel
+0077 PUT_DE
+007A PUT_HL
+007D PUT_SPACE
+0080 PUT_NEW_L
+0083 GET_BYTE
+0086 GET_WORD
+0089 GET_HEX
+008C CLEAR_BLO
+```
+
+#### 008F to 00A4 {008F}
+
+The table's entries from 008F to 00A4 (ASM 7392-7459; LST 9683-9749).
+
+```panel
+008F LD_HL_HL
+0092 ADD_HL_A
+0095 MOV_32_HL
+0098 MOV_HL_32
+009B ADD_32_HL
+009E CMP_HL_32
+00A1 INC_32
+00A4 DEC_32
+```
+
+#### 00A7 to 00BC {00A7}
+
+The table's entries from 00A7 to 00BC (ASM 7392-7459; LST 9683-9749).
+
+```panel
+00A7 TSTZ_32
+00AA ASC2BIN
+00AD ASC2HEX
+00B0 HEX2ASC
+00B3 TO_UPPER
+00B6 SET_IO
+00B9 IC_KEY
+00BC LED_UPDAT
+```
+
+#### 00BF to 00D4 {00BF}
+
+The table's entries from 00BF to 00D4 (ASM 7392-7459; LST 9683-9749).
+
+```panel
+00BF LED_GET_P
+00C2 LED_SET_P
+00C5 LED_HOME
+00C8 LED_PUT_C
+00CB LED_PRINT
+00CE LED_PUT_B
+00D1 LED_PUT_H
+00D4 LED_CLEAR
+```
+
+#### 00D7 to 00E3 {00D7}
+
+The table's entries from 00D7 to 00E3 (ASM 7392-7459; LST 9683-9749).
+
+```panel
+00D7 LED_RIGHT
+00DA LED_LEFT
+00DD PRINT_FNA
+00E0 INPUT_FNA
+00E3 SD_OPEN
+```
+
+#### 00E6 to 00F2 {00E6}
+
+The table's entries from 00E6 to 00F2 (ASM 7392-7459; LST 9683-9749).
+
+```panel
+00E6 SD_OPEN_F
+00E9 PRINT_DIR
+00EC DISK_READ
+00EF SD_READ_S
+00F2 LINE_INPU
 ```
 
 ## Interrupts {INTS}
@@ -1026,13 +1812,15 @@ bit, and keeps working while your program runs, as long as interrupts
 are enabled.
 
 ```panel
-IN 1
-RST 38
+IM 1
+TO 0038
 TIMER
 BIT RX
 ```
 
 ### The path {PATH}
+
+<!-- ops: a0038 aFB2A aFB3B aFFD9 -->
 
 At 0038: `EX AF,AF'`, `EXX`, `LD HL,(FFCE)`, `JP (HL)` (ASM 382-393).
 `INT_VEC` at FFCE normally holds FB2A, the dispatch code copied to RAM,
@@ -1047,13 +1835,14 @@ either selected, as long as RAM at 0038 holds the same code; the SD
 loader puts it there (ASM 5045-5048).
 
 ```panel
-0038
- EX AF
- EXX
- JP (FFCE)
-FB2A
- DISPATCH
-FB3B RETURN
+EX AF,AF'
+EXX
+LD HL,(FFCE)
+JP (HL)
+FFCE=FB2A
+FB2A DISPATCH
+FB3B EXIT
+FFD9 ROM/RAM
 ```
 
 ### Alternate registers {ALT}
@@ -1073,14 +1862,14 @@ comments claim the whole set, another version might use them; with
 interrupts off, all four are yours.
 
 ```panel
-ISR USES
- AF' HL'
-BC' DE'
- KEPT
-DI FOR ALL
+AF' HL' USED
+BC' DE' KEPT
+DI: ALL FREE
 ```
 
 ### Stack {SP}
+
+<!-- ops: aFB28 -->
 
 An interrupt pushes its return address on your program's stack. The
 timer code moves to a stack of its own at FB00-FB27 before it pushes
@@ -1091,14 +1880,15 @@ bytes of your stack, though the dispatch code's comments allow up to
 seven words (ASM 6992-6994). The stack must be in 8000-FFFF.
 
 ```panel
-ISR USES
- YOUR SP
-LEAVE 16+
- BYTES
-SP IN 8000+
+6B USED
+OWN SP FB00
+FB28 YOUR SP
+SP 8000 UP
 ```
 
 ### User hook {USER}
+
+<!-- ops: aFFB0 -->
 
 `UiVec` at FFB0 holds the address of a routine that the timer handler
 calls once each time it has done a step of the keypad scan, eight times
@@ -1115,15 +1905,19 @@ Set FFB0-FFB1 with interrupts off, so the handler never sees half an
 address.
 
 ```panel
-FFB0 HOOK
+FFB0-B1
 8 PER 29 MS
+COLD: RET
+AT 8000 UP
 KEEP BC DE
- IX IY
-AT 8000+
-RET
+KEEP IX IY
+NO ALT
+DI TO SET
 ```
 
 ### NMI {0066}
+
+<!-- ops: a0066 aFFDC -->
 
 The NMI enters at 0066: `PUSH HL`, `LD HL,(FFDC)`, `JP (HL)` (ASM
 406-409). FFDC is marked "not used" and is cleared to 0000 at every
@@ -1134,11 +1928,13 @@ FFDC after start-up; the handler finds HL on the stack above the return
 address, and ends with `POP HL`, `RETN`.
 
 ```panel
-0066
- PUSH HL
- JP (FFDC)
-FFDC = 0
- RESTART
+PUSH HL
+LD HL,(FFDC)
+JP (HL)
+FFDC=0
+0=RESTART
+END: POP HL
+END: RETN
 ```
 
 ### RST {RST}
@@ -1154,11 +1950,10 @@ and the loader puts the interrupt code at 0038 (GO 490-540; ASM
 5045-5048).
 
 ```panel
-RST 0
- MONITOR
-RST 8-30
- RET
-RST 38 INT
+0: RESTART
+8-30: RET
+38: INT
+CP/M: IN RAM
 ```
 
 ## Debugging hooks {DEBUG}
@@ -1168,10 +1963,9 @@ single step, a way to make breakpoints, the vectors in RAM, and which RAM
 is the firmware's.
 
 ```panel
-STEP
-RST 0 STOP
-VECTORS
-SAFE RAM
+TIMER STEP
+RST 0 BREAK
+USE 8000-F9FF
 ```
 
 ### Single step {STEP}
@@ -1234,21 +2028,69 @@ program runs (ASM 4596-4612).
 
 ```panel
 7 OR W
-HALT TO
- SYNC
-FFCE =
- ISINGLE
+TIMER
+ROM TOO
+NEEDS PANEL
+```
+
+#### Sequence {SEQ}
+
+`GS_OK` stores `ISINGLE` in `INT_VEC` and halts until a timer interrupt.
+`ISINGLE` wastes 3387 T and jumps into G's register loader, which takes
+507 T, so that the next timer request, 4096 T after the last, comes
+while the program's one instruction runs. That interrupt goes to
+`ISINGLE_DONE`, which sets the flag to D1 and jumps to 0000 (ASM
+4614-4669).
+
+```panel
+FFCE=ISINGLE
+HALT
 WAIT 3387T
-LOAD REGS
-1 INSTR
-TIMER INT
-RESTART
- STEP NN
-(SP) = 0000
-HL' = 1A98
+LOAD 507T
+1 INSTRUCTION
+INT 4096T
+FFDF=D1
+JP 0000
+```
+
+#### What a step changes {AFTER}
+
+Each step is a whole restart: it reports cause 2, the registers are
+saved to FF96-FFAF, the step count at FF82 goes up, FFD4-FFFF are
+cleared and RAM bank 0 is selected again. HL' holds 1A98 afterwards,
+and the word at the saved SP is 0000 (ASM 390-393, 440, 668, 677-679,
+743, 1586-1590).
+
+```panel
+CAUSE 2
+FF82+1
+REGS SAVED
+HL'=1A98
+(SP)=0
+FFD4-FF=0
+BANK 0
+```
+
+#### The stack {SP}
+
+A step writes 0000 over the word at the saved SP before the
+instruction runs, so a stepped `POP` or `RET` reads 0000, and whatever
+a stepped `CALL` or `PUSH` puts on the stack is 0000 after the next
+step. A debugger that must keep the stack has to load the registers
+with its own code (ASM 1586-1590).
+
+```panel
+(SP)=0
+POP: 0
+RET: 0
+CALL: LOST
+PUSH: LOST
+USE OWN LOADER
 ```
 
 ### Step limits {SNAGS}
+
+<!-- ops: aFB53 -->
 
 These follow from how the step works, rather than from anything the
 source says:
@@ -1272,10 +2114,13 @@ source says:
   program that times itself, or drives port 40, sees the delay.
 
 ```panel
-DI RUNS ON
-EI = 2
-LDIR 1 PASS
-RX ENDS IT
+DI: RUNS ON
+EI: 2
+LDIR: 1 PASS
+RX: ENDS IT
+RX: BYTE LOST
+FB53: SET PC
+OUT 40
 ```
 
 ### Breakpoints {RST 0}
@@ -1327,17 +2172,60 @@ The other RSTs, 08 to 30, are a bare `RET` in the EPROM, so they cannot
 be breakpoints unless RAM is mapped at 0000 (ASM 364-380).
 
 ```panel
-C7 = RST 0
-STOP AT
- PC-1
-FFA0 = PC
-G: (SP)=0000
-DEC SP 2
- RST 0
-INC SP 2
- THEN G
-RET TO 0 =
- HARD+BOOT
+PUT C7
+CAUSE 6
+AT PC-1
+IN RAM
+```
+
+#### Going on {GO ON}
+
+After the stop, put the byte back, set the saved PC (FFA0) to the
+breakpoint's address, saved PC − 1, and go or step on. G writes 0000
+over the word on top of the program's stack and always enables
+interrupts, and the restart has reset the ACE, selected RAM bank 0 and
+emptied the BIT receive buffer (ASM 440, 673-675, 743, 1586-1590,
+1599).
+
+```panel
+BYTE BACK
+FFA0=PC-1
+G OR W
+(SP)=0
+EI
+ACE RESET
+BANK 0
+RX EMPTY
+```
+
+#### Spare word {SPARE}
+
+A breakpoint assembled into the program can bring its own spare word
+for G's 0000: `DEC SP`, `DEC SP`, `RST 0`, `INC SP`, `INC SP`. Go on
+with G, not W (ASM 1586-1590).
+
+```panel
+DEC SP
+DEC SP
+RST 0
+INC SP
+INC SP
+USE G, NOT W
+```
+
+#### Ending with RET {RET}
+
+A program that ends with `RET` after G returns to 0000. It is normally
+cause 7, a hard reset, the saved SP is four bytes above where the
+program began, and the firmware offers its auto boot. End a program
+under test with RST 0 instead (ASM 428-432, 842-875, 1589-1590).
+
+```panel
+TO 0000
+CAUSE 7
+AUTO BOOT
+SP+4
+USE RST 0
 ```
 
 ### Vectors {CELLS}
@@ -1375,17 +2263,77 @@ writing port 40, and must leave through `ISR_RET` at FB3B or do what it
 does (ASM 6985-7005).
 
 ```panel
-FFB0 HOOK
-FFCE INT
-FFD2 HALT
-FFDC NMI
-FFDF FLAG
-FFB3 MODE
-RESET AT
- EACH STOP
+SET EACH STOP
+PUT BACK AFTER
+FFB0 KEPT
+```
+
+#### Keypad vectors {PAD}
+
+<!-- ops: aFFB4 aFFB6 aFFB8 aFFBC aFFBE -->
+
+The keypad monitor's vectors: how it reads and writes a register, the
+Ctrl-C test, what the display shows and what a key does. The Ctrl-C
+test is off at each start, and G turns it on (ASM 689-694, 1554-1555).
+
+```panel
+FFB4 GET_REG
+FFB6 PUT_REG
+FFB8 CTRL_C_CH
+FFBC DISPMODE
+FFBE KEY_EVENT
+G SETS FFB8 ON
+```
+
+#### INT_VEC {INT}
+
+<!-- ops: aFFCE -->
+
+`INT_VEC` at FFCE is where 0038 jumps. Each start sets it to FB2A, the
+dispatch (ASM 704); a single step points it at `ISINGLE`. A program
+that takes it over is entered on the alternate registers, must clear
+the timer request by writing port 40, and must leave through `ISR_RET`
+at FB3B (ASM 6985-7005).
+
+```panel
+FFCE-CF
+FROM 0038
+START: FB2A
+STEP: ISINGLE
+ON ALT REGS
+OUT 40
+LEAVE: FB3B
+```
+
+#### HALT_TEST {HALT}
+
+<!-- ops: aFFD2 -->
+
+`HALT_TEST` at FFD2 is the vector of the HALT test. Each start turns
+the test on, and the SD loader turns it off (ASM 706, 5052-5053).
+
+```panel
+FFD2-D3
+START: ON
+SD: OFF
+```
+
+#### ANBAR_DEF {ANBAR}
+
+<!-- ops: aFFB3 -->
+
+`ANBAR_DEF` at FFB3 holds the mode: bit 1 is run and bit 2 monitor
+(ASM 688, 1548-1549, 4275-4277). G turns on run mode.
+
+```panel
+BIT 1 RUN
+BIT 2 MONITOR
+G: RUN
 ```
 
 ### Page zero {PAGE 0}
+
+<!-- ops: a0008 a0010 a0018 a0020 a0028 a0030 -->
 
 What each restart address and the NMI do in this EPROM:
 
@@ -1408,12 +2356,11 @@ boards.
 
 ```panel
 0000 RESTART
-0008-0030
- RET
+0008-30 RET
 0038 INT
- (FFCE)
+INT: (FFCE)
 0066 NMI
- (FFDC)
+NMI: (FFDC)
 ```
 
 ### Safe RAM {SAFE}
@@ -1447,14 +2394,14 @@ what it pushed overwritten after any stop (ASM 461, 621-622, 940; LST
 9435).
 
 ```panel
-8000-F9FF
- YOURS
-FA00-FFFF
- FIRMWARE
-HARD RESET
- SD BOOTS
- EE00-F65A
+8000-F9FF FREE
+FA00 UP: USED
+EE00-F142 BIOS
+F400-F65A BOOT
+BASIC: 8000 UP
+M STOPS BOOT
 SET OWN SP
+COLD SP=FAFC
 ```
 
 ## Firmware RAM {DATA}
@@ -1464,9 +2411,7 @@ these alone except where this section says otherwise.
 
 ```panel
 FA00-FFFF
- FIRMWARE
 STAY BELOW
- FA00
 ```
 
 ### Areas {AREAS}
@@ -1490,16 +2435,44 @@ STAY BELOW
 | FFD4-FFFF | display, keypad and serial state, cleared at each start (ASM 7338-7381) |
 
 ```panel
+FF80 KEPT WARM
+FFB2 UP: RESET
+FFD4 UP: ZERO
+```
+
+#### FA00 to FB5A {FA00}
+
+<!-- ops: aFA00 -->
+
+The line buffer, the firmware's two stacks and the code it copies from
+ROM (ASM 7124-7157).
+
+```panel
 FA00 LINE
+FA80 CNTS
 FAFE STACK
 FB00 ISR SP
-FB80 FILES
+FB28 YOUR SP
+FB2A ISR
+FB53 RUN STUB
+```
+
+#### FB80 to FFFF {FB80}
+
+<!-- ops: aFB80 aFC00 aFE00 -->
+
+The SD card's file blocks, buffers and variables, and the firmware's
+own variables (ASM 7167-7381).
+
+```panel
+FB80 4 FILES
 FC00 SECTOR
-FE00 RX BUF
-FF00 SD VARS
-FF78 SIGN
-FF80 STATE
-FFE0 LEDS
+FE00 BIT RX
+FF00 SD, FAT
+FF78 SIGNATURE
+FF80 CNT, REGS
+FFB2 VECTORS
+FFD4 DISPLAY
 ```
 
 ### Useful cells {CELLS}
@@ -1530,15 +2503,79 @@ FFE0 LEDS
 
 (ASM 7206-7381; LST symbol table; CONST 36, 61, 126, 138.)
 
+#### SD card {SD}
+
+<!-- ops: aFF10 aFF3D -->
+
+The cells of the SD card and its files (ASM 7206-7257).
+
 ```panel
-FF08 FCB
+FF08 FCB PTR
 FF0D SECTOR
 FF0F DIRTY
-FF43 NAME
+FF10 CARD TYPE
+FF10: 1, 2, 3
+FF3D IN BUFFER
+FF43 NAME 11B
+```
+
+#### Start-up and console {STATE}
+
+<!-- ops: aFF8F -->
+
+The reset cause, the ACE speed, the console and the boards (ASM
+7263-7309).
+
+```panel
+FF80 CAUSE
+FF8F ACE SPEED
+FF94 CONSOLE
 FF95 BOARDS
 FFB0 HOOK
-FFE0 LEDS
+FFB2 BEEP CNT
+```
+
+#### HW_LIST {BOARDS}
+
+<!-- ops: aFF95 -->
+
+`HW_LIST` at FF95 holds the boards the start-up code found: bit 0 the
+front panel, bit 1 the SIO board (ASM 488-539).
+
+```panel
+BIT 0 PANEL
+BIT 1 SIO
+SET AT START
+```
+
+#### Interrupts and banks {ISR}
+
+<!-- ops: aFFDB -->
+
+The interrupt and NMI vectors, and the two cells that hold a RAM/ROM
+selection (ASM 7331-7349).
+
+```panel
+FFCE INT PTR
+FFD9 ROM/RAM
+FFDB BANK READ
+FFDC NMI PTR
+```
+
+#### Display and keys {PANEL}
+
+<!-- ops: aFFC1 -->
+
+The display, the keypad, the tic counter and the echo state (ASM
+7338-7381).
+
+```panel
+FFC1 90: SHIFT
+FFC1 8F: F HEX
+FFE0 DISPLAY
+FFEF KEY
 FFF0 TICS
+FFF2 ECHO
 ```
 
 ### Saved registers {REGS}
@@ -1560,6 +2597,19 @@ R the low (ASM 1571-1575).
 | FFA2 | IX | | | |
 
 ```panel
+FF96-AF
+2B EACH
+LOW 1ST
+I HIGH
+```
+
+#### SP to IY {FF96}
+
+<!-- ops: aFF96 aFF98 aFF9A aFF9C aFF9E aFFA0 aFFA2 aFFA4 -->
+
+The saved SP, AF, BC, DE, HL, PC, IX and IY (ASM 7295-7307).
+
+```panel
 FF96 SP
 FF98 AF
 FF9A BC
@@ -1568,6 +2618,15 @@ FF9E HL
 FFA0 PC
 FFA2 IX
 FFA4 IY
+```
+
+#### IR and the alternates {FFA6}
+
+<!-- ops: aFFA6 aFFA8 aFFAA aFFAC aFFAE -->
+
+The saved IR and the alternate pairs (ASM 7295-7307).
+
+```panel
 FFA6 IR
 FFA8 AF'
 FFAA BC'
@@ -1578,8 +2637,8 @@ FFAE HL'
 ## Versions {BUILDS}
 
 ```panel
-V1.5 ROM
-V1.5.1 HERE
+15 SHIPPED
+151 ADDS 2
 ```
 
 ### v1.5 {1.5}
@@ -1591,8 +2650,8 @@ against them.
 
 ```panel
 JULY 2017
-RESOURCES/
- ROMS/V15
+AS SHIPPED
+SEE ROMS/V15
 ```
 
 ### v1.5.1 {1.5.1}
@@ -1616,8 +2675,8 @@ bytes, so call through the table (JR 9-14, 6151-6152).
 
 ```panel
 TYPE 0E
- FAT16 LBA
-FWBANK
- RUN FROM
- RAM BANK
+FWBANK: IN RAM
+FWBANK NO CP/M
+SAME TABLE
+SAME RAM
 ```

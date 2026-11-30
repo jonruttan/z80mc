@@ -14,15 +14,9 @@ table; their addresses and register rules are in Firmware › Entry
 points, and are not repeated here except where an example needs them.
 
 ```panel
-START
-ARITH
-PROD QUOT
-32 BIT BCD
-STRING
-LDIR IO
-DELAY
-CALLS
-STRUCT
+ORG 8000
+8000-F9FF FREE
+RST 0 ENDS
 ```
 
 ## Starting a program {START}
@@ -33,11 +27,9 @@ where to put it, the stack it runs on, the ways to end it, and the two
 ways of loading, which leave the machine in different states.
 
 ```panel
-ORG 8000
-OWN STACK
-H THEN G
-OR S L
-END RST 0
+H LOADS
+G RUNS
+RST 0 ENDS
 ```
 
 ### Where code goes {ORG}
@@ -59,11 +51,10 @@ it.
 ```
 
 ```panel
-8000-F9FF
- YOURS
-FA00-FFFF
- FIRMWARE
-ORG 8000H
+ORG 8000
+8000-F9FF FREE
+FA00 FIRMWARE
+LOW 32K ROM
 ```
 
 ### The stack {SP}
@@ -94,13 +85,12 @@ moves to its own, so leave at least 16 bytes spare below the deepest
 point your program reaches.
 
 ```panel
-G GIVES
- SP=FAFC
-~110 BYTES
+SP=FAFC
+110 B FREE
 LD SP,FA00
- YOURS
-16 SPARE
- FOR ISR
+OWN SP: NO RET
+SP 8000 UP
+ISR: 16 B
 ```
 
 ### A first program {FIRST}
@@ -144,11 +134,11 @@ register saved, and the saved PC is the instruction after it, so a
 second G runs the program again.
 
 ```panel
-PRINT HL
-LED_UPDATE
- A=0
-LED_PRINT
-IC_KEY
+0057 PRINT HL
+00BC A=0 TAKE
+00D4 C=0C
+00CB TEXT HL
+00B9 KEY
 RST 0
 G AGAIN
 ```
@@ -168,11 +158,12 @@ A program loaded this way and started with G runs with the EPROM at
 (ASM 1547-1600).
 
 ```panel
-H
-SEND .HEX
+H LOADS
+SEND HEX
 G 8000
 ROM IN
-INTS ON
+INT ON
+NOT : ALONE
 ```
 
 ### Loading from SD {SD}
@@ -215,15 +206,14 @@ turns off the firmware's HALT check (ASM 5052-5053), so `HALT` no
 longer ends a program after it.
 
 ```panel
-RUNS AT 1ST
- RECORD
+S THEN L
+RUNS RECORD 1
 LOW 32K=RAM
 XOR A
 LD (FFD9),A
 OUT (C1),A
-RET = LIST
-NEXT FILE:
- S AGAIN
+RET: FILE LIST
+ESC, S: NEXT
 ```
 
 ### Ending a program {END}
@@ -256,12 +246,12 @@ There are four ways back to the monitor.
 
 ```panel
 RST 0 BEST
- RST0 SHOWN
- G GOES ON
-RET 1 TIME
- SP CREEPS
-HALT
-JP 0042
+G GOES ON
+RET ONCE
+RET: SP UP 4
+HALT: INT ON
+S: NO HALT
+JP 0042 MENU
 ```
 
 ### Debugging {DEBUG}
@@ -302,14 +292,14 @@ showhl: push af
 `showhl` saves, so it can be dropped in anywhere.
 
 ```panel
+RST 0 BREAKS
+G: (SP)=0000
+DEC SP
+DEC SP
 RST 0
- = BREAK
-G GOES ON
- (SP)=0000
-DEC SP 2
-LED_PUT_BYTE
- A ON PANEL
-PUT_HL
+INC SP
+INC SP
+00CE SHOWS A
 ```
 
 ### Building {BUILD}
@@ -329,11 +319,11 @@ instructions.
 
 ```panel
 ASMX
--E -C Z80
--O X.HEX
--L X.LST
-CP/M:
- -B 0X100
+-E ERRORS
+-C Z80
+-L LIST
+-O HEX
+-B 0X100
 ```
 
 ## 16-bit arithmetic {ARITH}
@@ -371,13 +361,13 @@ least 1000, so no borrow happened.
 `INC rr` and `DEC rr` set no flags at all (see Testing for zero).
 
 ```panel
+ADD HL: C ONLY
+ADC SBC: ALL
 OR A
 SBC HL,DE
- C=BORROW
-ADD HL,-N
- C=NO BORROW
-INC RR
- NO FLAGS
+C=BORROW
+ADD -N C FLIPS
+INC RR NO FLAG
 ```
 
 ### Unsigned compare {CP}
@@ -412,8 +402,8 @@ cpdone:                     ; C = 1 if HL < 1234h, Z = 1 if equal
 OR A
 SBC HL,DE
 ADD HL,DE
-C: HL<DE
-Z: HL=DE
+C=LESS
+Z=SAME
 HL KEPT
 ```
 
@@ -443,12 +433,13 @@ compare unsigned. After `SBC HL,DE` on its own, the true signed "less
 than" is S xor P/V, which needs a jump on each.
 
 ```panel
-SIGNS SAME:
- SBC/ADD
-SIGNS DIFF:
- NEG IS LESS
-OR FLIP BIT
- 15 FIRST
+C=LESS
+Z=SAME
+HL KEPT
+USES A
+SAME SIGNS: CP
+ELSE NEG LESS
+OR FLIP BIT 15
 ```
 
 ### Testing for zero {ZERO}
@@ -469,12 +460,12 @@ cntlp:  ; ... the work ...
 entry the loop runs 65536 times, so check first if 0 is possible.
 
 ```panel
-DEC BC
 LD A,B
 OR C
-JR NZ,LOOP
-BC=0:
- 65536 RUNS
+Z IF 0
+USES A
+DEC BC: NO Z
+START 0: 65536
 ```
 
 ### Negate and absolute {NEG}
@@ -506,6 +497,8 @@ LD L,A
 SBC A,A
 SUB H
 LD H,A
+USES A
+8000 STAYS
 ```
 
 ### Shifts {SHIFT}
@@ -532,12 +525,12 @@ rotdn:
 ```
 
 ```panel
-X2 ADD HL,HL
+2* ADD HL,HL
 /2 SRL H
-   RR L
-SIGNED:
- SRA H
- RR L
+/2 RR L
+SIGNED SRA H
+C=BIT OUT
+-1/2=-1
 ```
 
 ### Byte to word {SIGN}
@@ -560,8 +553,8 @@ LD L,A
 ADD A,A
 SBC A,A
 LD H,A
-C TO 00/FF:
- SBC A,A
+USES A
+UNSIGNED: H=0
 ```
 
 ### Adding A to HL {ADD A}
@@ -588,6 +581,7 @@ LD L,A
 ADC A,H
 SUB L
 LD H,A
+USES A
 OR CALL 0092
 ```
 
@@ -617,27 +611,33 @@ seed, read the tic counter (FFF0) when the user presses a key, and use
 SRL H
 RR L
 RET NC
-XOR B4 IN H
-SEED NOT 0
-8 STEPS
- PER BYTE
+LD A,H
+XOR B4
+LD H,A
+NEVER 0
+8 CALLS A BYTE
 ```
 
-## Multiplying {PROD}
+## Multiply and divide {CALC}
+
+The Z80 has no multiply or divide instruction. Both are loops of shifts,
+with an add or a subtract on each pass, one pass per bit.
+
+```panel
+1 PASS PER BIT
+```
+
+### Multiplying {PROD}
 
 The Z80 has no multiply instruction. A multiply is a loop of shifts and
 adds, one pass per bit of the multiplier, or for a constant a short
 fixed sequence of them.
 
 ```panel
-SHIFT + ADD
-1 PASS
- PER BIT
-CONSTANT:
- FIXED ADDS
+CONSTANT: ADDS
 ```
 
-### 8 by 8 {8BY8}
+#### 8 by 8 {8BY8}
 
 The multiplier is shifted out of the top of HL while the product grows
 in from the bottom; they never overlap, because after k passes the
@@ -658,16 +658,13 @@ m8nx:   djnz m8lp
 It takes at most about 360 T, 90 µs at 4 MHz. FF × FF = FE01.
 
 ```panel
-H*E TO HL
-LD D,0
-LD L,D
-8 PASSES:
- ADD HL,HL
- IF C:
- ADD HL,DE
+HL=H*E
+NO SIGN
+B=0 D=0
+360T
 ```
 
-### 16 by 16 {16BY16}
+#### 16 by 16 {16BY16}
 
 The same idea with a 32-bit register DEHL: DE holds the multiplier and
 becomes the high half of the product.
@@ -693,16 +690,14 @@ same reason as before. If only the low 16 bits are wanted, HL is the
 answer. FFFF × FFFF = FFFE0001.
 
 ```panel
-BC*DE
- TO DEHL
-16 PASSES
-ADD HL,HL
-RL E
-RL D
-IF C ADD BC
+DEHL=BC*DE
+NO SIGN
+USES A
+BC KEPT
+HL=LOW
 ```
 
-### By a constant {CONST}
+#### By a constant {CONST}
 
 Write the constant as a sum of powers of two and add shifted copies:
 
@@ -729,15 +724,17 @@ For A × 10 in A: `ld b,a` / `add a,a` / `add a,a` / `add a,b` /
 each add if the result might not fit.
 
 ```panel
-X10:
- ADD HL,HL
- LD DE,HL
- ADD HL,HL
- ADD HL,HL
- ADD HL,DE
+HL=HL*10
+ADD HL,HL
+LD D,H
+LD E,L
+ADD HL,HL
+ADD HL,HL
+ADD HL,DE
+USES DE
 ```
 
-## Dividing {QUOT}
+### Dividing {QUOT}
 
 Division is long division in binary: shift the dividend into a
 remainder one bit at a time, and subtract the divisor whenever it fits.
@@ -748,13 +745,11 @@ The firmware has a `DIV16BY8` (ASM 6709-6728), but it gives only an
 so its address can change between versions. Use your own.
 
 ```panel
-SHIFT IN
-SUB IF FITS
-TEST FOR /0
- FIRST
+NOT /0
+NO ROM ENTRY
 ```
 
-### 16 by 8 {16BY8}
+#### 16 by 8 {16BY8}
 
 ```asm
 ; HL = HL / C, A = remainder; B = 0 after; DE untouched
@@ -778,14 +773,15 @@ right 8-bit answer. The routine takes about 850 T (0.2 ms). 0007 / 2
 gives HL = 0003 and A = 1.
 
 ```panel
-HL/C
- TO HL
-REM IN A
-16 PASSES
+HL=HL/C
+A=REMAINDER
+USES B
+DE KEPT
 C=0: FFFF
+850T
 ```
 
-### 16 by 16 {16BY16}
+#### 16 by 16 {16BY16}
 
 ```asm
 ; BC = BC / DE, HL = remainder; changes A; DE kept
@@ -813,15 +809,15 @@ As before, the remainder can grow past 16 bits only when DE is over
 of BC freed by the shift. About 1550 T (0.4 ms).
 
 ```panel
-BC/DE
- TO BC
-REM IN HL
+BC=BC/DE
+HL=REMAINDER
+USES A
+DE KEPT
 DE=0: FFFF
-CARRY OUT
- = FITS
+1550T
 ```
 
-### By a constant {CONST}
+#### By a constant {CONST}
 
 Unsigned division by a power of two is a right shift (`srl h` /
 `rr l` per bit), and the remainder is the bits shifted out, or
@@ -846,15 +842,16 @@ Division by 10, for printing numbers, is done by repeated subtraction of
 powers of ten (see Strings › Decimal out) or with `div8` and C = 10.
 
 ```panel
-/2^N:
- SRL H
- RR L
-SIGNED: ADD
- 2^N-1
- IF NEG
+/2 SRL H
+/2 RR L
+C=BIT OUT
+SIGNED SRA H
+-7/2=-4
+NEG /4: ADD 3
+/10 USE 16BY8
 ```
 
-### Square root {ROOT}
+#### Square root {ROOT}
 
 The sum of the first n odd numbers is n², so subtracting 1, 3, 5, ...
 until the remainder would go negative counts the integer square root:
@@ -876,29 +873,35 @@ FFFF gives FF after 255 passes, about 12000 T (3 ms). For speed, or for
 pass is better.
 
 ```panel
-SUB 1,3,5..
-COUNT UNTIL
- BORROW
+HL=WORD
 A=ROOT
-FFFF: FF
+USES DE HL
+SUB 1,3,5 ETC
+FFFF=FF
+12000T
 ```
 
-## 32-bit numbers {32 BIT}
+## 32-bit and BCD numbers {32 BCD}
+
+Numbers too long for one register pair, and decimal numbers kept two
+digits to a byte. Both are handled a piece at a time, low end first,
+with the carry joining the pieces.
+
+```panel
+CARRY JOINS
+```
+
+### 32-bit numbers {32 BIT}
 
 Thirty-two bits hold counts beyond 65535, file sizes, and the products
 of 16-bit multiplies. The Z80 handles them as two 16-bit halves joined
 by the carry.
 
 ```panel
-2 HALVES
-CARRY
- JOINS
-DEHL
-BCDE
-4 BYTES
+DEHL OR BCDE
 ```
 
-### Where they live {STORE}
+#### Where they live {STORE}
 
 In registers the usual choice is DEHL (DE high), which suits `ADD HL`
 and `ADC HL` on the low half. The firmware's 32-bit helpers use BCDE
@@ -917,15 +920,14 @@ The alternate registers can hold a second 32-bit value, but only with
 interrupts off on this card (see Alternate registers).
 
 ```panel
-DEHL
- DE HIGH
-BCDE
- FIRMWARE
-MEMORY
- LOW FIRST
+DEHL DE HIGH
+ROM USES BCDE
+BCDE B HIGH
+RAM: LOW 1ST
+ALT: DI ONLY
 ```
 
-### Add and subtract {ADD}
+#### Add and subtract {ADD}
 
 Memory to memory, any length, with the carry passed from byte to byte.
 `INC rr` and `DJNZ` leave the carry alone, so the loop needs no saving.
@@ -968,16 +970,15 @@ and `ADC HL,rr` on the high ones, which is where the alternate registers
 come in.
 
 ```panel
-LD A,(DE)
-ADC A,(HL)
-LD (HL),A
-INC HL/DE
-DJNZ
-SUB: SWAP
- ROLES
+(HL)=(HL)+(DE)
+B=BYTES
+LOW 1ST
+C=CARRY
+USES A
+SUB: (DE)-(HL)
 ```
 
-### Shift and count {SHIFT}
+#### Shift and count {SHIFT}
 
 ```asm
 ; DEHL x 2 (C = old bit 31)
@@ -1012,16 +1013,17 @@ incm:   inc  (hl)
 ```
 
 ```panel
-X2:
- ADD HL,HL
- RL E
- RL D
-MEMORY:
- RL (HL)
- INC (HL)
+2* ADD HL,HL
+2* RL E
+2* RL D
+/2 SRL D
+/2 RR E
+/2 RR H
+/2 RR L
+RAM: RL (HL)
 ```
 
-### Compare and test {CP}
+#### Compare and test {CP}
 
 Compare from the top byte down; the first byte that differs decides.
 
@@ -1058,16 +1060,16 @@ mean (HL) < (DE); Z is 0 there, which is right, since the numbers
 differ.
 
 ```panel
-TOP BYTE
- FIRST
-FIRST DIFF
- DECIDES
-ZERO:
- LD A,D
- OR E,H,L
+C=(HL) LESS
+Z=SAME
+4 BYTES
+USES A
+USES B
+TOP 1ST
+ZERO: OR ALL 4
 ```
 
-### Firmware helpers {BCDE}
+#### Firmware helpers {BCDE}
 
 The entry table has seven routines for a 32-bit number in BCDE (ASM
 6744-6835; LST 9714-9720):
@@ -1102,16 +1104,17 @@ cnt32:  db   0,0,1,0        ; 65536
 ```
 
 ```panel
-0095 LOAD
-0098 STORE
-009B +(HL)
+0095 BCDE=(HL)
+0098 (HL)=BCDE
+009B BCDE+(HL)
 009E CP (HL)
-00A1 INC
-00A4 DEC
-00A7 ZERO?
+00A1 BCDE+1
+00A4 BCDE-1
+00A7 Z IF 0
+00A1 00A4 NO Z
 ```
 
-### Alternate registers {ALT}
+#### Alternate registers {ALT}
 
 `EXX` swaps BC, DE and HL with BC', DE' and HL', which gives room for a
 second 32-bit number, as in `lib/src/math/add-32-32-32.asm`, which adds
@@ -1143,15 +1146,15 @@ read, the tic counter stops, and bytes arriving on the bit-banged serial
 port are lost (see Timing › Interrupt cost).
 
 ```panel
-ISR USES
- AF' HL'
-DI FROM
- LOAD
- TO STORE
-THEN EI
+ISR USES AF'
+ISR USES HL'
+BC' DE' UNSAFE
+DI BEFORE LOAD
+EI AFTER USE
+DI STOPS PANEL
 ```
 
-## BCD {BCD}
+### BCD {BCD}
 
 Binary-coded decimal keeps two decimal digits in a byte, one per
 nibble: 42 decimal is stored as 42h. It costs more space and time than
@@ -1159,14 +1162,12 @@ binary, but it prints without any division, which suits counters,
 clocks and scores on the display.
 
 ```panel
-2 DIGITS
- PER BYTE
-42 = 42H
-DAA AFTER
- ADD/SUB
+BYTE=2 DIGITS
+42 DEC=42 HEX
+PRINTS AS HEX
 ```
 
-### DAA {DAA}
+#### DAA {DAA}
 
 After `ADD`, `ADC`, `SUB` or `SBC` on two BCD bytes, `DAA` turns the
 binary result into the BCD one, using the H, N and C flags the
@@ -1183,15 +1184,15 @@ stale one. Use `ADD A,1` and `SUB 1` instead.
 ```
 
 ```panel
-ADD A,N
-DAA
-SUB N
-DAA
-NOT INC/DEC
-C=CARRY OUT
+AFTER ADD ADC
+AFTER SUB SBC
+C=CARRY
+NOT INC DEC
+USE ADD A,1
+USE SUB 1
 ```
 
-### Counting {COUNT}
+#### Counting {COUNT}
 
 A BCD counter of any length, low byte first, steps by one with the
 carry coming in as the 1:
@@ -1214,16 +1215,17 @@ A two-byte counter at 0099 becomes 0100; at 9999 it becomes 0000 with
 C = 1.
 
 ```panel
-SCF
-LD A,(HL)
+HL=PTR
+B=BYTES
+LOW 1ST
+C=WRAP
+USES A
+SCF: +1
 ADC A,0
 DAA
-LD (HL),A
-RET NC
-NEXT BYTE
 ```
 
-### Add and subtract {ADD}
+#### Add and subtract {ADD}
 
 The 32-bit memory loops (see 32-bit numbers › Add and subtract) work for BCD
 with a `DAA` after each `ADC` or `SBC`:
@@ -1256,15 +1258,16 @@ A subtraction that goes below zero leaves the ten's complement: 0005 -
 0007 gives 9998 with C = 1.
 
 ```panel
-ADC A,(HL)
-DAA
-SBC A,(HL)
-DAA
-BELOW 0:
- 10S COMP
+(HL)=(HL)+(DE)
+B=BYTES
+LOW 1ST
+DAA EACH BYTE
+SUB: (DE)-(HL)
+C=BELOW 0
+5-7=9998
 ```
 
-### Binary to BCD {TO BCD}
+#### Binary to BCD {TO BCD}
 
 Shift the binary number out one bit at a time, from the top, and double
 the BCD number each time, adding the bit. Doubling in BCD is `ADC A,A`
@@ -1300,16 +1303,17 @@ FFFF gives C = 06, D = 55, E = 35: 65535. It takes about 1200 T
 (0.3 ms).
 
 ```panel
-16 PASSES
-ADD HL,HL
-LD A,E
-ADC A,A
-DAA
-LD E,A
-SAME D, C
+HL=WORD
+CDE=BCD
+C=TOP DIGIT
+USES A
+USES B
+USES HL
+FFFF=065535
+1200T
 ```
 
-### BCD to binary {TO BIN}
+#### BCD to binary {TO BIN}
 
 Go the other way by multiplying by ten and adding each digit, from the
 top:
@@ -1346,14 +1350,16 @@ The routine falls from one part into the next, so each `RET` of
 was reached (see Program shape › Tail calls). 9999h gives 270Fh.
 
 ```panel
-FOR EACH
- DIGIT:
-HL=HL*10
- +DIGIT
-TOP FIRST
+DE=BCD
+HL=WORD
+USES A
+USES BC
+DE KEPT
+TOP DIGIT 1ST
+9999=270F
 ```
 
-### Showing BCD {PRINT}
+#### Showing BCD {PRINT}
 
 Each BCD nibble is 0-9, so the hex print routines print BCD as decimal
 with no conversion. `PUT_BYTE` (0071) prints a byte as two digits on the
@@ -1377,10 +1383,10 @@ To drop leading zeros, test each digit before printing it, as Strings ›
 Decimal out does.
 
 ```panel
-BCD PRINTS
- AS HEX
-0071 BYTE
-006E DIGIT
+USE HEX PRINT
+A=BCD
+0071 2 DIGITS
+006E 1 DIGIT
 00CE PANEL
 ```
 
@@ -1391,11 +1397,9 @@ with a 0; CP/M's console function 9 ends it with `$`. The sub-topics
 cover the usual string jobs and numbers to and from text.
 
 ```panel
-ENDS IN 0
+0 ENDS
 CP/M: $
-PRINT 0057
-CPIR
-LDI
+0057 PRINTS
 ```
 
 ### Ends {ENDS}
@@ -1410,10 +1414,10 @@ LDI
 Choose one per program and keep to it. The rest of this topic uses 0.
 
 ```panel
-00 FIRMWARE
-$ CP/M 9
-BIT 7 LAST
-COUNT FIRST
+00 ROM PRINT
+$ BDOS 9
+BIT 7 ON LAST
+COUNT 1ST
 ```
 
 ### Inline text {INLINE}
@@ -1441,13 +1445,13 @@ printi: ex   (sp),hl        ; HL = the string; old HL on the stack
 `PRINT` keeps AF, so `printi` changes no registers at all.
 
 ```panel
-CALL PRINTI
-DB "TEXT",0
-PRINTI:
 EX (SP),HL
 CALL 0057
 EX (SP),HL
 RET
+DB AFTER CALL
+0 ENDS
+ALL REGS KEPT
 ```
 
 ### Length {LENGTH}
@@ -1474,11 +1478,14 @@ strlen: xor  a              ; look for 0
 An empty string gives BC = 0. `CPIR` costs 21 T per character.
 
 ```panel
+HL=TEXT
+BC=SIZE
+HL PAST 0
+USES A
 XOR A
-LD BC,0
+BC=0
 CPIR
-CPL B, C
- = LENGTH
+CPL B AND C
 ```
 
 ### Copy {COPY}
@@ -1498,11 +1505,14 @@ copy to `HL - 1`, over its 0. Make sure the destination has room: the
 copy stops only at the 0.
 
 ```panel
+HL=FROM
+DE=TO
 LD A,(HL)
 LDI
 OR A
 JR NZ
-BC CHANGES
+0 COPIED TOO
+USES A BC
 ```
 
 ### Compare {CP}
@@ -1525,12 +1535,13 @@ is less than any character. To ignore case, convert both characters
 with `TO_UPPER` before the compare.
 
 ```panel
-LD A,(DE)
-CP (HL)
-RET NZ
-OR A
-RET Z
-NEXT
+DE=TEXT
+HL=TEXT
+Z=SAME
+C=DE FIRST
+USES A
+SHORTER 1ST
+NO CASE: 00B3
 ```
 
 ### Upper case {UPPER}
@@ -1558,12 +1569,23 @@ before testing for the command letters, so a `:` would arrive as 1Ah
 
 ```panel
 CALL 00B3
-A-Z ONLY
-AND 5FH
- HITS ALL
+A=CHAR
+ONLY LETTERS
+AND 5F: FASTER
+AND 5F: 3A=1A
 ```
 
-### Hex out {OUT 16}
+### Numbers as text {DIGITS}
+
+Numbers to and from text, in hex and in decimal: out to the console,
+and in from a buffer.
+
+```panel
+OUT: CONSOLE
+IN: TEXT AT DE
+```
+
+#### Hex out {OUT 16}
 
 The firmware prints hex with `PUT_BYTE` (A) and `PUT_HL` (HL) (see
 Firmware › Entry points). Without it, a nibble becomes its digit with
@@ -1592,15 +1614,16 @@ The plainer form is `add a,'0'` / `cp '9'+1` / `jr c,ok` /
 `add a,7`, which is what the firmware's `HEX2ASC` does (ASM 2081-2086).
 
 ```panel
-AND 0FH
-ADD A,90H
+AND 0F
+ADD A,90
 DAA
-ADC A,40H
+ADC A,40
 DAA
-= ASCII
+A=ASCII
+0045 PRINTS
 ```
 
-### Decimal out {OUT 10}
+#### Decimal out {OUT 10}
 
 Count how many times each power of ten can be taken away. Adding the
 negative of the power means the carry stays 1 while the number lasts.
@@ -1640,15 +1663,15 @@ pdout:  ld   e,1
 print `-` and negate when bit 15 is set, then call `putdec`.
 
 ```panel
-LD BC,-10000
-ADD HL,BC
-COUNT TILL
- NO CARRY
-SBC HL,BC
-SKIP LEAD 0
+HL=WORD
+0-65535
+NO LEADING 0
+USES A BC E HL
+0045 PRINTS
+SIGNED: NEGATE
 ```
 
-### Hex in {IN 16}
+#### Hex in {IN 16}
 
 `ASC2HEX` (00AD) turns one character into its value, with C = 1 if it is
 not a hex digit (ASM 1964-1984). Shift the total left four bits for each
@@ -1678,16 +1701,15 @@ hex digits themselves, through `GET_CHAR`, so they echo when echo is on
 (ASM 1963, 3247-3254; see Firmware › Entry points).
 
 ```panel
-CALL 00AD
-RET C
-HL X 16:
- ADD HL,HL
- X4
-OR L
-LD L,A
+DE=TEXT
+HL=WORD
+DE=1ST NON-HEX
+USES A
+LAST 4 COUNT
+00AD C=NOT HEX
 ```
 
-### Decimal in {IN 10}
+#### Decimal in {IN 10}
 
 ```asm
 ; read decimal digits at DE into HL; stops at the first non-digit,
@@ -1720,12 +1742,14 @@ gdlp:   ld   a,(de)
 codes below `0` wrap round to large values.
 
 ```panel
+DE=TEXT
+HL=WORD
+C=OVER 65535
+USES A
+USES BC
 SUB '0'
 CP 10
-RET NC
-HL=HL*10
- +DIGIT
-RET C=OVER
+NC=NOT DIGIT
 ```
 
 ### Reading a line {LINE}
@@ -1785,12 +1809,14 @@ gldone: ld   (hl),0
 safe across both.
 
 ```panel
-CALL 0051
-ECHO SELF
-BS: 8,20,8
+HL=LINE
+B=ROOM
+C=COUNT
+0 ENDS
 ENTER ENDS
-0 AFTER
-C = COUNT
+8, 7F RUB OUT
+USES A D HL
+0051 NO ECHO
 ```
 
 ## Blocks of memory {LDIR}
@@ -1801,11 +1827,10 @@ CPU › Block transfer and search). The sub-topics show the usual uses
 and their traps, chief of which is that a count of 0 means 65536.
 
 ```panel
-HL SOURCE
-DE DEST
-BC COUNT
-BC=0:
- 65536
+HL=FROM
+DE=TO
+BC=CNT
+BC=0: 65536
 ```
 
 ### Copy {COPY}
@@ -1823,11 +1848,13 @@ After `LDIR`, HL and DE point past the blocks and BC is 0. P/V is 0, and
 the other flags are as they were except H and N.
 
 ```panel
-CHECK BC
- NOT 0
+LD A,B
+OR C
+JR Z,SKIP
 LDIR
-HL,DE PAST
-BC = 0
+HL PAST
+DE PAST
+ENDS BC=0
 ```
 
 ### Overlap {LDDR}
@@ -1862,11 +1889,13 @@ When the destination is below the source, `LDIR` is always safe, even
 if they overlap.
 
 ```panel
-DEST ABOVE
- SOURCE:
- LDDR FROM
- THE ENDS
-ELSE LDIR
+HL=FROM
+DE=TO
+BC=CNT
+USES A
+OVERLAP OK
+DE ABOVE: LDDR
+DE BELOW: LDIR
 ```
 
 ### Fill {FILL}
@@ -1896,12 +1925,13 @@ For up to 256 zero bytes, the firmware's `CLEAR_BLOCK` (008C) takes HL
 and a count in B, with B = 0 meaning 256 (ASM 1637-1640).
 
 ```panel
-LD (HL),A
-LD DE,HL+1
-DEC BC
-LDIR
-008C CLEAR
- B BYTES
+HL=PTR
+BC=CNT
+A=BYTE
+USES A BC DE
+DE=HL+1, LDIR
+008C ZEROS B
+008C B=0: 256
 ```
 
 ### Search {FIND}
@@ -1919,12 +1949,13 @@ find:   cpir
 and BC has run out, so test Z, not BC. P/V = 0 means BC reached 0.
 
 ```panel
+A=BYTE
+HL=PTR
+BC=CNT
 CPIR
-Z=1 FOUND
-DEC HL
- TO IT
-P/V=0
- BC USED UP
+Z=FOUND
+THEN DEC HL
+TEST Z NOT BC
 ```
 
 ### Compare {CP}
@@ -1952,9 +1983,10 @@ LD A,(DE)
 INC DE
 CPI
 RET NZ
-JP PE,LOOP
-CARRY NOT
- SET BY CPI
+JP PE,TOP
+Z=SAME
+BC NOT 0
+C SAME
 ```
 
 ### Speed {SPEED}
@@ -1972,11 +2004,11 @@ Every routine here loses about a tenth of its speed to the
 timer interrupt (see Timing › Interrupt cost).
 
 ```panel
-LDIR 21 T
-LDI 16 T
-LOOP 39 T
-4 MHZ
- 250 NS/T
+LDIR 21
+LDI 16
+LOOP 39
+T PER BYTE
+ISR TAKES 1/10
 ```
 
 ## Input and output {IO}
@@ -1990,8 +2022,7 @@ hardware with it. This topic is about doing that safely.
 40 PANEL
 C0-C7 LATCH
 C8-CF ACE
-SHARE THEM
- WITH ISR
+ISR USES THEM
 ```
 
 ### Port instructions {PORTS}
@@ -2014,18 +2045,27 @@ reaches it (ASM 246-247). Use 40.
 ```
 
 ```panel
-IN A,(N)
-IN R,(C)
- SETS FLAGS
-OUT (N),A
-40-5F
- ALL PORT 40
+IN R,(C) S Z P
+IN A,(N): NONE
+OUT: NO FLAGS
+40-5F ARE 40
 ```
 
 ### Port 40 {PORT40}
 
 Port 40 is the display's segments, the bit-banged serial output and the
-keypad's inputs at once (ASM 249-271). Writing it steps the column
+keypad's inputs at once (ASM 249-271).
+
+```panel
+SEGMENTS OUT
+KEYS IN
+BIT 7 SERIAL
+ISR ON: NO OUT
+```
+
+#### Writing {OUT}
+
+Writing it steps the column
 counter on and clears the timer's interrupt request (ASM 250), and the
 byte lights the column the counter has stepped to. The source does not
 say that last part in words; it is how the firmware's scan works, since
@@ -2038,6 +2078,19 @@ So while the firmware's interrupt runs, leave port 40 alone and write
 the display buffer instead (see Display buffer); the firmware resyncs
 its scan at every tic (ASM 3981-3988).
 
+A program that turns interrupts off and runs the display itself writes
+one column at a time, each with bit 7 set, about once a millisecond.
+
+```panel
+BYTE=SEGMENTS
+STEPS COLUMN
+CLEARS INT
+BIT 7 KEEP 1
+OWN SCAN: 1/MS
+```
+
+#### Reading {IN}
+
 Reading port 40 does not disturb the scan; the interrupt reads it
 itself to resync (ASM 3981-3984). Bits 0-2 give the column being driven, bit
 3 goes low for a key 0-7 in that column, bit 4 for 8-E, bit 5 high for F,
@@ -2045,18 +2098,15 @@ bit 6 is the timer and bit 7 the serial input (ASM 260-271). The
 keypad monitor's scan already does this, so `IC_KEY` is the easier way
 (see Using the firmware › Keypad).
 
-A program that turns interrupts off and runs the display itself writes
-one column at a time, each with bit 7 set, about once a millisecond.
-
 ```panel
-OUT 40:
- SEGMENTS
- NEXT COL
- CLEARS INT
-BIT 7=TXD
- KEEP 1
-WRITE FFE0
- INSTEAD
+BIT 0-2 COLUMN
+BIT 3 KEYS 0-7
+BIT 4 KEYS 8-E
+3, 4: 0=DOWN
+BIT 5=1 F DOWN
+BIT 6 TIMER
+BIT 7 SERIAL
+READ IS SAFE
 ```
 
 ### Display buffer {LEDBUF}
@@ -2093,10 +2143,11 @@ dshlp:  ld   (hl),0A0h      ; segment G, bit 7 set
 FFE0 D1
 FFE6 D7
 FFE7 LIGHTS
-BIT 7 = 1
+BIT 7 KEEP 1
+6-0=CGABFED
 80 BLANK
-A0 -
-DF 0
+A0 DASH
+00BC A=0 FIRST
 ```
 
 ### Latch {LATCH}
@@ -2126,13 +2177,14 @@ RAM).
 ```
 
 ```panel
-OUT C0+N
- BIT 0 OF A
-C1 ROM/RAM
+A BIT 0=VALUE
+C0 SD CLOCK
+C1 0=ROM 1=RAM
+C2 C3 FREE
+C4 SD SELECT
+C5 SD DATA
 C6 LED
-C7 ACE RST
-C0,C4,C5
- SD CARD
+C7 ACE RESET
 ```
 
 ### The ACE {ACE}
@@ -2172,10 +2224,10 @@ better choice.
 ```panel
 C8 DATA
 CD STATUS
- BIT 0 IN
- BIT 5 OUT
-FF95 BIT 1
- = FITTED
+CD BIT 0 IN
+CD BIT 5 OUT
+FF95 BIT 1 SIO
+ROM POLLS IT
 ```
 
 ### EPROM or RAM {SELECT}
@@ -2215,13 +2267,14 @@ into the RAM beneath it; the S command copies the interrupt entry at
 0038 that way (ASM 5045-5048).
 
 ```panel
-RRSTATE
- FFD9 FIRST
-THEN OUT C1
-0 = EPROM
-1 = RAM
-RUN IN
- 8000+
+PORT C1
+0 EPROM
+1 RAM
+FFD9 FIRST
+ISR: C1=(FFD9)
+RUN 8000 UP
+SP 8000 UP
+WRITES: RAM
 ```
 
 ## Timing {DELAY}
@@ -2232,9 +2285,8 @@ way, the timer interrupt takes its share of the time.
 
 ```panel
 4 MHZ
-250 NS/T
-4000 T/MS
-TIC 1.024MS
+1T IS 250 NS
+TIC ABOUT 1 MS
 ```
 
 ### T-states {TSTATE}
@@ -2258,12 +2310,14 @@ TIC 1.024MS
 does anything. The full list is in Tables (the opcode pages).
 
 ```panel
-4 NOP
-10 JP RET
-11 PUSH
-13 DJNZ
-17 CALL
-21 LDIR
+NOP 4
+LD R,N 7
+INC RR 6
+JP 10
+RET 10
+PUSH 11
+DJNZ 13
+CALL 17
 ```
 
 ### DJNZ loops {DJNZ}
@@ -2282,10 +2336,10 @@ Inside a loop doing real work, `DJNZ` costs 13 T against 16 for
 
 ```panel
 LD B,N
-DJNZ $
-13N+2 T
+DJNZ TO SELF
+13N+2T
 B=0: 256
- 0.83 MS
+DEC B, JR 16T
 ```
 
 ### Longer loops {LONG}
@@ -2314,8 +2368,10 @@ DEC BC
 LD A,B
 OR C
 JR NZ
-26 T/PASS
-153 = 1 MS
+26T EACH
+153: 1 MS
+BC=0: 65536
+USES A BC
 ```
 
 ### Interrupt cost {ISR}
@@ -2339,13 +2395,14 @@ For exact timing, turn interrupts off with `DI`. While they are off:
 Keep `DI` stretches short, and `EI` again as soon as you can.
 
 ```panel
-INT EVERY
- 4096 T
-~13% CPU
-DI STOPS:
- PANEL
- TICS
- BIT RX
+EVERY 4096T
+515T EACH
+13 PERCENT
+DELAYS +1/10
+DI: NO DISPLAY
+DI: NO KEYS
+DI: NO TICS
+DI: NO BIT RX
 ```
 
 ### Firmware delays {SYS}
@@ -2372,12 +2429,14 @@ DELAY_A equ 0063h
 ```
 
 ```panel
-0060 C
- X 0.11 S
-0063 A
- X 1 MS
- NEEDS
- PANEL
+0060 C*110 MS
+0060 C=0: 256
+0060 BC A KEPT
+0063 A TICS
+0063 A=0: NONE
+0063 A-1 TO A
+0063 NEEDS INT
+0063 HL KEPT
 ```
 
 ### Tic counter {TIC}
@@ -2406,12 +2465,13 @@ t0:     dw   0
 It counts only with the front panel fitted and interrupts on (MAN p.4).
 
 ```panel
-FFF0 TICS
-+1 PER
- 1.024 MS
+AT FFF0
++1 ABOUT 1 MS
+WRAPS 67 S
 LD HL,(FFF0)
-NOW-THEN
- = TICS
+END-START=TICS
+NEEDS PANEL
+NEEDS INT ON
 ```
 
 ### Time-outs {T OUT}
@@ -2450,13 +2510,14 @@ interrupt's share, not half a second. The firmware itself passes 117
 for a time-out its comment calls 20 seconds (ASM 2194).
 
 ```panel
-END=NOW+N
-LOOP:
- TEST
- NOW-END
- JP M,LOOP
-0054 SERIAL
- A X ~0.2 S
+END=TICS+LIMIT
+TEST TICS-END
+JP M: NOT YET
+33 S MOST
+0054 A=LIMIT
+0054 C=NONE
+0054 A*200 MS
+0054 NOT A/2 S
 ```
 
 ## Using the firmware {CALLS}
@@ -2467,11 +2528,9 @@ its own code for them. Firmware › Entry points lists every routine with
 its registers; this topic is about using them well.
 
 ```panel
-CALL 00NN
+USE THE TABLE
 ROM IN
-SP 8000+
-SEE SYS15
- ENTRY
+SP 8000 UP
 ```
 
 ### Calling {CALL}
@@ -2501,12 +2560,13 @@ The addresses are fixed for v1.5 and v1.5.1 (LST 9683-9749;
 JR 7451-7517). Call through the table only: the routines behind it move between builds.
 
 ```panel
-EQU NAMES
-CALL 00NN
 ROM IN
-SP 8000+
-AF HL
- CHANGE
+SP 8000 UP
+DATA 8000 UP
+TICS: INT ON
+USES AF
+USES HL
+TABLE IS FIXED
 ```
 
 ### Console {SERIAL}
@@ -2543,11 +2603,12 @@ means nothing has come.
 
 ```panel
 0045 PUT A
-0057 PRINT
-004B GET
+0057 PRINT HL
+004B GET WAITS
 0051 POLL
- C=1 NONE
-0080 CR LF
+0051 C=NONE
+0080 NEW LINE
+005D 0=NO ECHO
 ```
 
 ### Display {LED}
@@ -2609,13 +2670,12 @@ ticker: ld   a,(hl)
 ```
 
 ```panel
-00BC A=0
- TAKE IT
-00D4 CLEAR
- C=0C FIRST
+00BC A=0 TAKE
+00BC A=1 GIVE
+00D4 C=0C
 00CB TEXT HL
 00C8 CHAR C
-7 CHARS
+7 CHARS MOST
 00DA BROKEN
 ```
 
@@ -2652,13 +2712,14 @@ kslp:   call IC_KEY
 before the last was read replaces it.
 
 ```panel
-00BC A=0
-00B9 KEY
- Z=1 NONE
- 80-8F 0-F
- 9X SHIFT
-F-E = 9E
-FFEF LAST
+00BC A=0 FIRST
+00B9 GETS KEY
+Z=NONE
+80-8F KEYS 0-F
+91-9E F HELD
+F-E=9E
+USES AF
+FFEF LAST KEY
 ```
 
 ### Background hook {USER}
@@ -2715,13 +2776,14 @@ always read whole. If the hook and the program share anything longer,
 read it with interrupts off.
 
 ```panel
-FFB0 HOOK
-~8 PER 29MS
+AT FFB0
+8 CALLS, 29 MS
+RUN 8000 UP
 AF HL FREE
 KEEP BC DE
- IX IY
-SAVE OLD
-PUT IT BACK
+KEEP IX IY
+NO ALT SET
+RESTORE AT END
 ```
 
 ### From CP/M {CP22}
@@ -2772,12 +2834,12 @@ reads the tic counter from a CP/M program.
 
 ```panel
 CALL F119
-DW 00NN
-DATA 8000+
-SP 8000+
-NOT FROM
- A HOOK
-FFF0 DIRECT
+DW ENTRY
+REGS PASS
+DATA 8000 UP
+SP 8000 UP
+NOT IN HOOKS
+FA00 UP DIRECT
 ```
 
 ## Program shape {STRUCT}
@@ -2788,11 +2850,7 @@ values. The firmware uses each of them, and the citations point at an
 example.
 
 ```panel
-JP (HL)
-TABLES
-INLINE
-FLAGS
-TAIL CALLS
+C=BAD
 ```
 
 ### Jump tables {JP HL}
@@ -2827,12 +2885,13 @@ whatever the brackets suggest. Always check the range: a value past the
 table jumps to whatever bytes follow it.
 
 ```panel
-CP N
-RET NC
-ADD A,A
-ADD HL,DE
-LD HL,(HL)
-JP (HL)
+A=INDEX
+USES A
+USES DE
+USES HL
+TEST RANGE 1ST
+2 B AN ENTRY
+JP (HL): PC=HL
 ```
 
 ### Indirect calls {CALLHL}
@@ -2853,10 +2912,10 @@ callhl: jp   (hl)
 For IX or IY, use `JP (IX)` or `JP (IY)` the same way.
 
 ```panel
-CALL CALLHL
-CALLHL:
- JP (HL)
-= CALL (HL)
+CALL A JP (HL)
+NO CALL (HL)
+JP (IX) SAME
+ROM: VCALL_HL
 ```
 
 ### Lookup tables {TABLE}
@@ -2884,12 +2943,14 @@ entries, the index can go straight into L: `ld h,HIGH segtab` /
 `ld l,a` / `ld a,(hl)`.
 
 ```panel
-LD HL,TAB
+AND 0F
+LD E,A
+LD D,0
+LD HL,TABLE
 ADD HL,DE
 LD A,(HL)
-256 ALIGN:
- LD H,HI
- LD L,A
+USES DE HL
+256 ALIGN: L=A
 ```
 
 ### Inline arguments {ARGS}
@@ -2923,10 +2984,11 @@ poke:   ex   (sp),hl        ; HL = the data; old HL on the stack
 
 ```panel
 EX (SP),HL
-READ DATA
-STEP HL
+HL=DATA
+INC HL
 EX (SP),HL
 RET
+HL KEPT
 ```
 
 ### Saving registers {PUSH}
@@ -2954,11 +3016,10 @@ result in a register that was saved, store it over the saved copy, or
 leave that register out of the saving.
 
 ```panel
-PUSH AF..HL
-POP HL..AF
-REVERSE
-EVERY EXIT
- POPS ALL
+PAIRS ONLY
+POP IN REVERSE
+PUSH AF: FLAGS
+ALL EXITS POP
 ```
 
 ### Flags as results {FLAGS}
@@ -2980,12 +3041,13 @@ Say in the routine's comment which flag means what, and keep to the
 firmware's habit of C = 1 for trouble.
 
 ```panel
-SCF: C=1
-OR A: C=0
-CCF FLIPS
-XOR A: Z=1
-CP A: Z=1
-C=1 TROUBLE
+C=1 SCF
+C=0 OR A
+CCF FLIPS C
+Z=1 XOR A
+Z=1 CP A
+Z=0 OR 1
+C=BAD
 ```
 
 ### Tail calls {TAIL}
@@ -3009,11 +3071,10 @@ putasp: call PUT_CHAR
 ```
 
 ```panel
-CALL X
-RET
-= JP X
-OR FALL
- INTO X
+CALL RET=JP
+SAVES 17T
+SAVES 1 B
+OR FALL IN
 ```
 
 ### Self-changing code {SELF}
@@ -3036,10 +3097,8 @@ program and an interrupt hook, and makes code harder to read, so keep
 it for where the speed or size matters.
 
 ```panel
-LD (LBL+1)
- PATCHES
- OPERAND
-RAM ONLY
-NOT IN
- HOOKS
+PATCH OPERAND
+OPERAND AT +1
+IN RAM
+NOT WITH HOOKS
 ```

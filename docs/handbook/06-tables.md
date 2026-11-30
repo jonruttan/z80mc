@@ -7,18 +7,16 @@
 Reference tables to keep beside the keypad: the ASCII codes, notes on
 number bases, and the seven-segment font the firmware draws characters
 with. The calculator converts between bases, so there are no conversion
-tables here. The opcode tables
-follow in `07-opcodes.md`, under the same domain.
+tables here. The opcode lists
+are in the OPS domain (`07-opcodes.md`).
 
 Numbers next to addresses, bytes and opcodes are hex throughout, as they
 are on the panel. In prose a trailing `h` marks a hex number where it
 could be read as decimal.
 
 ```panel
-ASCII
-NUMBER BASES
-LED FONT
-OPCODES
+ALL IN HEX
+OPCODES IN OPS
 ```
 
 ## ASCII {ASCII}
@@ -29,6 +27,7 @@ write ASCII on the serial console, and the panel draws the printing
 characters with its own font (see Seven-segment font below).
 
 ```panel
+7 BITS
 00-1F CTRL
 20-7E PRINT
 7F DEL
@@ -64,60 +63,110 @@ The layout makes some arithmetic easy:
   CP/M console clears it (GO 579).
 
 ```panel
+20 SPACE
 30-39 0-9
 41-5A A-Z
 61-7A a-z
-DIGIT = -30
-LOWER = +20
-CTRL=AND 1F
+DIGIT: SUB 30
+CAPS: AND 5F
+SMALL: OR 20
+CTRL: AND 1F
 ```
 
 ### Codes the card uses {USED}
 
 Most control codes mean nothing to this card. These do:
 
+```panel
+03 ^C BREAK
+0D CR
+0A LF
+1B ESC
+```
+
+#### XMODEM {XMODEM}
+
+The codes of an XMODEM transfer:
+
 | Code | Name | Used for |
 |---|---|---|
-| 00 | NUL | ends a string in the firmware, `EOS` (ASM 209) |
 | 01 | SOH | starts each XMODEM block (ASM 2231) |
-| 03 | ETX, `^C` | break: a `^C` left unread at the head of the serial input queue is counted down by the timer interrupt and, still there after ten checks, breaks into the monitor (ASM 4285-4294) |
 | 04 | EOT | ends an XMODEM transfer (ASM 2232) |
 | 06 | ACK | XMODEM: block received (ASM 2233) |
-| 0A | LF | line feed, `LF` (ASM 208) |
-| 0C | FF | sent to the LED display, clears it (ASM 3422-3430) |
-| 0D | CR | carriage return, `CR` (ASM 207); sent to the LED display, returns to the left digit (ASM 3432-3434) |
 | 11, 13 | DC1, DC3 | XON and XOFF, named for XMODEM (ASM 2235-2236) |
 | 15 | NAK | XMODEM: send that block again (ASM 2237) |
 | 18 | CAN | XMODEM: cancel (ASM 2239) |
+
+```panel
+01 SOH START
+04 EOT END
+06 ACK
+15 NAK AGAIN
+18 CAN
+11 XON
+13 XOFF
+```
+
+#### Strings, lines and the display {LINES}
+
+The codes that end a string or a line, and the two the LED display acts
+on:
+
+| Code | Name | Used for |
+|---|---|---|
+| 00 | NUL | ends a string in the firmware, `EOS` (ASM 209) |
+| 0A | LF | line feed, `LF` (ASM 208) |
+| 0C | FF | sent to the LED display, clears it (ASM 3422-3430) |
+| 0D | CR | carriage return, `CR` (ASM 207); sent to the LED display, returns to the left digit (ASM 3432-3434) |
+
+The firmware ends a line with CR then LF (ASM 2105-2106).
+
+```panel
+00 STRING END
+0D CR
+0A LF
+LINE: CR LF
+0C LED CLEAR
+0D LED LEFT
+```
+
+#### Monitor and CP/M {REST}
+
+The codes the monitor and CP/M give a meaning to:
+
+| Code | Name | Used for |
+|---|---|---|
+| 03 | ETX, `^C` | break: a `^C` left unread at the head of the serial input queue is counted down by the timer interrupt and, still there after ten checks, breaks into the monitor (ASM 4285-4294) |
 | 1A | SUB, `^Z` | CP/M: marks the end of a text file |
 | 1B | ESC | leaves the monitor's loop-back test (ASM 1316) and continuous memory dump (ASM 1387-1389) |
 | 24 | `$` | CP/M: ends the string BDOS function 9 prints |
 | 3A | `:` | starts each Intel HEX record the monitor loads (ASM 5441) |
 | 7F | DEL | rubout; the CP/M console reads it but never prints it (GO 579-582, 598) |
 
-The firmware ends a line with CR then LF (ASM 2105-2106).
-
 ```panel
-00 END STR
-01 SOH BLOCK
 03 ^C BREAK
-04 EOT END
-06 ACK OK
-0A LF
-0C LED CLEAR
-0D CR
-15 NAK AGAIN
-18 CAN STOP
-1A ^Z EOF
-1B ESC EXIT
-24 $ BDOS 9
-3A : HEX REC
+1B ESC STOP
+3A HEX RECORD
+1A ^Z FILE END
+24 BDOS 9 END
 7F DEL
 ```
 
 <!-- begin tables.awk ascii -->
 
-### Codes 00-0F, control {00-0F}
+### Control codes 00-1F {00-1F}
+
+The first 32 codes are the control codes. Key is the key to press with
+Ctrl held.
+
+```panel
+03 ETX ^C
+0A LF ^J
+0D CR ^M
+1B ESC ^[
+```
+
+#### Codes 00-07 {00-07}
 
 | Hex | Dec | Binary | Name | Key | Meaning |
 |---|---|---|---|---|---|
@@ -129,6 +178,22 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 05 | 5 | 0000101 | ENQ | `^E` | enquiry |
 | 06 | 6 | 0000110 | ACK | `^F` | acknowledge; XMODEM block received |
 | 07 | 7 | 0000111 | BEL | `^G` | bell |
+
+```panel
+00 NUL ^@
+01 SOH ^A
+02 STX ^B
+03 ETX ^C
+04 EOT ^D
+05 ENQ ^E
+06 ACK ^F
+07 BEL ^G
+```
+
+#### Codes 08-0F {08-0F}
+
+| Hex | Dec | Binary | Name | Key | Meaning |
+|---|---|---|---|---|---|
 | 08 | 8 | 0001000 | BS | `^H` | backspace |
 | 09 | 9 | 0001001 | HT | `^I` | horizontal tab |
 | 0A | 10 | 0001010 | LF | `^J` | line feed |
@@ -139,25 +204,17 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 0F | 15 | 0001111 | SI | `^O` | shift in |
 
 ```panel
-00 NUL ^@ 0
-01 SOH ^A 1
-02 STX ^B 2
-03 ETX ^C 3
-04 EOT ^D 4
-05 ENQ ^E 5
-06 ACK ^F 6
-07 BEL ^G 7
-08 BS ^H 8
-09 HT ^I 9
-0A LF ^J 10
-0B VT ^K 11
-0C FF ^L 12
-0D CR ^M 13
-0E SO ^N 14
-0F SI ^O 15
+08 BS ^H
+09 HT ^I
+0A LF ^J
+0B VT ^K
+0C FF ^L
+0D CR ^M
+0E SO ^N
+0F SI ^O
 ```
 
-### Codes 10-1F, control {10-1F}
+#### Codes 10-17 {10-17}
 
 | Hex | Dec | Binary | Name | Key | Meaning |
 |---|---|---|---|---|---|
@@ -169,6 +226,22 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 15 | 21 | 0010101 | NAK | `^U` | negative acknowledge; XMODEM resend |
 | 16 | 22 | 0010110 | SYN | `^V` | synchronous idle |
 | 17 | 23 | 0010111 | ETB | `^W` | end of transmission block |
+
+```panel
+10 DLE ^P
+11 DC1 ^Q
+12 DC2 ^R
+13 DC3 ^S
+14 DC4 ^T
+15 NAK ^U
+16 SYN ^V
+17 ETB ^W
+```
+
+#### Codes 18-1F {18-1F}
+
+| Hex | Dec | Binary | Name | Key | Meaning |
+|---|---|---|---|---|---|
 | 18 | 24 | 0011000 | CAN | `^X` | cancel; aborts XMODEM |
 | 19 | 25 | 0011001 | EM | `^Y` | end of medium |
 | 1A | 26 | 0011010 | SUB | `^Z` | substitute; Ctrl-Z, CP/M's end of a text file |
@@ -179,25 +252,26 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 1F | 31 | 0011111 | US | `^_` | unit separator |
 
 ```panel
-10 DLE ^P 16
-11 DC1 ^Q 17
-12 DC2 ^R 18
-13 DC3 ^S 19
-14 DC4 ^T 20
-15 NAK ^U 21
-16 SYN ^V 22
-17 ETB ^W 23
-18 CAN ^X 24
-19 EM ^Y 25
-1A SUB ^Z 26
-1B ESC ^[ 27
-1C FS ^\ 28
-1D GS ^] 29
-1E RS ^^ 30
-1F US ^_ 31
+18 CAN ^X
+19 EM ^Y
+1A SUB ^Z
+1B ESC ^[
+1C FS ^\
+1D GS ^]
+1E RS ^^
+1F US ^_
 ```
 
-### Codes 20-2F {20-2F}
+### Codes 20-3F {20-3F}
+
+Space, punctuation and the digits.
+
+```panel
+20 SPACE
+30-39 0-9
+```
+
+#### Codes 20-27 {20-27}
 
 | Hex | Dec | Binary | Char |
 |---|---|---|---|
@@ -209,6 +283,22 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 25 | 37 | 0100101 | `%` |
 | 26 | 38 | 0100110 | `&` |
 | 27 | 39 | 0100111 | `'` |
+
+```panel
+20 SPACE
+21 !
+22 "
+23 #
+24 $
+25 %
+26 &
+27 '
+```
+
+#### Codes 28-2F {28-2F}
+
+| Hex | Dec | Binary | Char |
+|---|---|---|---|
 | 28 | 40 | 0101000 | `(` |
 | 29 | 41 | 0101001 | `)` |
 | 2A | 42 | 0101010 | `*` |
@@ -219,25 +309,17 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 2F | 47 | 0101111 | `/` |
 
 ```panel
-20 SP 32
-21 ! 33
-22 " 34
-23 # 35
-24 $ 36
-25 % 37
-26 & 38
-27 ' 39
-28 ( 40
-29 ) 41
-2A * 42
-2B + 43
-2C , 44
-2D - 45
-2E . 46
-2F / 47
+28 (
+29 )
+2A *
+2B +
+2C ,
+2D -
+2E .
+2F /
 ```
 
-### Codes 30-3F {30-3F}
+#### Codes 30-37 {30-37}
 
 | Hex | Dec | Binary | Char |
 |---|---|---|---|
@@ -249,6 +331,22 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 35 | 53 | 0110101 | `5` |
 | 36 | 54 | 0110110 | `6` |
 | 37 | 55 | 0110111 | `7` |
+
+```panel
+30 0
+31 1
+32 2
+33 3
+34 4
+35 5
+36 6
+37 7
+```
+
+#### Codes 38-3F {38-3F}
+
+| Hex | Dec | Binary | Char |
+|---|---|---|---|
 | 38 | 56 | 0111000 | `8` |
 | 39 | 57 | 0111001 | `9` |
 | 3A | 58 | 0111010 | `:` |
@@ -259,25 +357,25 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 3F | 63 | 0111111 | `?` |
 
 ```panel
-30 0 48
-31 1 49
-32 2 50
-33 3 51
-34 4 52
-35 5 53
-36 6 54
-37 7 55
-38 8 56
-39 9 57
-3A : 58
-3B ; 59
-3C < 60
-3D = 61
-3E > 62
-3F ? 63
+38 8
+39 9
+3A :
+3B ;
+3C <
+3D =
+3E >
+3F ?
 ```
 
-### Codes 40-4F {40-4F}
+### Codes 40-5F {40-5F}
+
+The capitals, with `@` before them and punctuation after.
+
+```panel
+41-5A A-Z
+```
+
+#### Codes 40-47 {40-47}
 
 | Hex | Dec | Binary | Char |
 |---|---|---|---|
@@ -289,6 +387,22 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 45 | 69 | 1000101 | `E` |
 | 46 | 70 | 1000110 | `F` |
 | 47 | 71 | 1000111 | `G` |
+
+```panel
+40 @
+41 A
+42 B
+43 C
+44 D
+45 E
+46 F
+47 G
+```
+
+#### Codes 48-4F {48-4F}
+
+| Hex | Dec | Binary | Char |
+|---|---|---|---|
 | 48 | 72 | 1001000 | `H` |
 | 49 | 73 | 1001001 | `I` |
 | 4A | 74 | 1001010 | `J` |
@@ -299,25 +413,17 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 4F | 79 | 1001111 | `O` |
 
 ```panel
-40 @ 64
-41 A 65
-42 B 66
-43 C 67
-44 D 68
-45 E 69
-46 F 70
-47 G 71
-48 H 72
-49 I 73
-4A J 74
-4B K 75
-4C L 76
-4D M 77
-4E N 78
-4F O 79
+48 H
+49 I
+4A J
+4B K
+4C L
+4D M
+4E N
+4F O
 ```
 
-### Codes 50-5F {50-5F}
+#### Codes 50-57 {50-57}
 
 | Hex | Dec | Binary | Char |
 |---|---|---|---|
@@ -329,6 +435,22 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 55 | 85 | 1010101 | `U` |
 | 56 | 86 | 1010110 | `V` |
 | 57 | 87 | 1010111 | `W` |
+
+```panel
+50 P
+51 Q
+52 R
+53 S
+54 T
+55 U
+56 V
+57 W
+```
+
+#### Codes 58-5F {58-5F}
+
+| Hex | Dec | Binary | Char |
+|---|---|---|---|
 | 58 | 88 | 1011000 | `X` |
 | 59 | 89 | 1011001 | `Y` |
 | 5A | 90 | 1011010 | `Z` |
@@ -339,25 +461,27 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 5F | 95 | 1011111 | `_` |
 
 ```panel
-50 P 80
-51 Q 81
-52 R 82
-53 S 83
-54 T 84
-55 U 85
-56 V 86
-57 W 87
-58 X 88
-59 Y 89
-5A Z 90
-5B [ 91
-5C \ 92
-5D ] 93
-5E ^ 94
-5F _ 95
+58 X
+59 Y
+5A Z
+5B [
+5C \
+5D ]
+5E ^
+5F _
 ```
 
-### Codes 60-6F {60-6F}
+### Codes 60-7F {60-7F}
+
+The small letters, with `` ` `` before them and punctuation and DEL
+after.
+
+```panel
+61-7A a-z
+7F DEL ^?
+```
+
+#### Codes 60-67 {60-67}
 
 | Hex | Dec | Binary | Char |
 |---|---|---|---|
@@ -369,6 +493,22 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 65 | 101 | 1100101 | `e` |
 | 66 | 102 | 1100110 | `f` |
 | 67 | 103 | 1100111 | `g` |
+
+```panel
+60 `
+61 a
+62 b
+63 c
+64 d
+65 e
+66 f
+67 g
+```
+
+#### Codes 68-6F {68-6F}
+
+| Hex | Dec | Binary | Char |
+|---|---|---|---|
 | 68 | 104 | 1101000 | `h` |
 | 69 | 105 | 1101001 | `i` |
 | 6A | 106 | 1101010 | `j` |
@@ -379,25 +519,17 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 6F | 111 | 1101111 | `o` |
 
 ```panel
-60 ` 96
-61 a 97
-62 b 98
-63 c 99
-64 d 100
-65 e 101
-66 f 102
-67 g 103
-68 h 104
-69 i 105
-6A j 106
-6B k 107
-6C l 108
-6D m 109
-6E n 110
-6F o 111
+68 h
+69 i
+6A j
+6B k
+6C l
+6D m
+6E n
+6F o
 ```
 
-### Codes 70-7F {70-7F}
+#### Codes 70-77 {70-77}
 
 | Hex | Dec | Binary | Char |
 |---|---|---|---|
@@ -409,6 +541,22 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 75 | 117 | 1110101 | `u` |
 | 76 | 118 | 1110110 | `v` |
 | 77 | 119 | 1110111 | `w` |
+
+```panel
+70 p
+71 q
+72 r
+73 s
+74 t
+75 u
+76 v
+77 w
+```
+
+#### Codes 78-7F {78-7F}
+
+| Hex | Dec | Binary | Char |
+|---|---|---|---|
 | 78 | 120 | 1111000 | `x` |
 | 79 | 121 | 1111001 | `y` |
 | 7A | 122 | 1111010 | `z` |
@@ -419,22 +567,14 @@ The firmware ends a line with CR then LF (ASM 2105-2106).
 | 7F | 127 | 1111111 | DEL, delete (rubout), `^?` |
 
 ```panel
-70 p 112
-71 q 113
-72 r 114
-73 s 115
-74 t 116
-75 u 117
-76 v 118
-77 w 119
-78 x 120
-79 y 121
-7A z 122
-7B { 123
-7C | 124
-7D } 125
-7E ~ 126
-7F DEL 127
+78 x
+79 y
+7A z
+7B {
+7C |
+7D }
+7E ~
+7F DEL ^?
 ```
 
 <!-- end tables.awk ascii -->
@@ -447,14 +587,21 @@ give the round numbers and the rules; the calculator does the
 conversions.
 
 ```panel
-HEX BASE 16
-2 DIGITS
- = 1 BYTE
+HEX: BASE 16
+DIGIT: 4 BITS
+BYTE: 2 DIGITS
 ```
 
 ### Round numbers {ROUND}
 
 Round hex numbers are round sizes in K, where 1K is 400h, 1024 bytes:
+
+```panel
+1K IS 400
+1K IS 1024B
+```
+
+#### Up to 4K {LITTLE}
 
 | Hex | Decimal | Size | On this card |
 |---|---|---|---|
@@ -462,6 +609,18 @@ Round hex numbers are round sizes in K, where 1K is 400h, 1024 bytes:
 | 100 | 256 | | a page: the high byte of an address picks it |
 | 400 | 1024 | 1K | |
 | 1000 | 4096 | 4K | |
+
+```panel
+80 128 RECORD
+100 256 PAGE
+400 1K
+1000 4K
+```
+
+#### 8K and up {LARGE}
+
+| Hex | Decimal | Size | On this card |
+|---|---|---|---|
 | 2000 | 8192 | 8K | |
 | 4000 | 16384 | 16K | |
 | 8000 | 32768 | 32K | the line between the EPROM or a RAM bank below and the fixed RAM above (ASM 214-215) |
@@ -472,17 +631,13 @@ One less than a round number is all ones: 7FFF is 32767, the top of the
 low half; FFFF is 65535, the last address.
 
 ```panel
-80 128
-100 256 PAGE
-400 1K
-1000 4K
 2000 8K
 4000 16K
-7FFF 32767
 8000 32K
-FFFF 65535
 10000 64K
 80000 512K
+7FFF 32767
+FFFF 65535
 ```
 
 ### Signed bytes {SIGNED}
@@ -499,15 +654,13 @@ has no positive partner in a byte: negating it gives 80 again.
 
 ```panel
 BIT 7 SIGN
-7F 127
-01 1
 FF -1
 FE -2
 F0 -16
-C0 -64
-81 -127
 80 -128
--N = CPL +1
+7F 127
+00-7F 0-127
+NEG: CPL INC A
 ```
 
 ### Sixteen bits {16 BIT}
@@ -527,7 +680,7 @@ LD H,A
 ```
 
 ```panel
-LO BYTE 1ST
+LOW BYTE 1ST
 1234 = 34 12
 7FFF 32767
 8000 -32768
@@ -546,13 +699,13 @@ to itself; `18 00` goes on to the next instruction. To jump backwards by
 n bytes from the `JR`, e is 100h - n - 2: back 10h bytes is `18 EE`.
 
 ```panel
-E=TO-AT-2
-FE TO SELF
+E=TARGET-NEXT
+NEXT=JR+2
+FE SELF
 00 NEXT
-7F +127
-80 -128
-FROM THE JR:
--126 TO +129
+EE BACK 16
+80 BACK 126
+7F AHEAD 129
 ```
 
 ### BCD {BCD}
@@ -570,10 +723,13 @@ To turn a BCD byte into binary, multiply the high digit by ten and add
 the low: 42h is 4 x 10 + 2 = 42 = 2Ah.
 
 ```panel
-4 BITS/DIGIT
-42 = 42H
 00-99
+DIGIT 4 BITS
+42 IS HEX 42
+A-F NOT BCD
 ADD THEN DAA
+SUB THEN DAA
+CARRY IS 100
 ```
 
 ## Seven-segment font {FONT}
@@ -621,13 +777,13 @@ display scan sends a start bit (ASM 258, 3417). An `L` is D + E + F + 80
 
 ```panel
 A TOP 10
-B UP R 08
-C LO R 40
-D BOT 01
-E LO L 02
-F UP L 04
-G MID 20
-PLUS 80
+B TOP RIGHT 08
+C LOW RIGHT 40
+D BOTTOM 01
+E LOW LEFT 02
+F TOP LEFT 04
+G MIDDLE 20
+ADD 80 TO ALL
 ```
 
 ### Letters {LETTER}
@@ -648,13 +804,14 @@ picks a shape for each code (ASM 7074-7081):
   `|`; `,` and `>`; `.` and `_`. DEL draws as d.
 
 ```panel
-GOOD: A b C
-d E F G H I
-J L n o P q
-r S t U y Z
-BAD: K M X
-V = W = U
-O=0 I=1 S=5
+K M X BAD
+V W = U
+O = 0
+I = 1
+S = 5
+Q = 9
+b d q r y ONLY
+DEL = d
 ```
 
 ### Other codes {OTHER}
@@ -678,13 +835,14 @@ The cursor runs from FFE0 to FFE7 and wraps, so an eighth character in a
 row lands on the annunciator byte (ASM 3418-3419, 3435).
 
 ```panel
+ENTRY 00C8
+C=CHAR
 0C CLEAR
-0D HOME
-00-1F ELSE
- IGNORED
-80-8F = 0-F
-90-9F UNSET
-A0-FF=20-7F
+0D TO LEFT
+00-1F IGNORED
+80-8F HEX 0-F
+90-9F NOT SET
+A0-FF AS 20-7F
 ```
 
 <!-- begin tables.awk font -->
@@ -697,6 +855,15 @@ The firmware's own table for hex digits, `LED_HEX` (ASM 7064-7065), assembled at
 (ASM 4938-4942). These are the same bytes as the digits and capitals in
 the character font below.
 
+```panel
+2900 DIGIT 0
+290F DIGIT F
+```
+
+#### Digits 0-7 {0-7}
+
+From `LED_HEX` (ASM 7064), at 2900-2907.
+
 | Digit | Byte | Segments |
 |---|---|---|
 | 0 | DF | ABCDEF |
@@ -707,14 +874,6 @@ the character font below.
 | 5 | F5 | ACDFG |
 | 6 | F7 | ACDEFG |
 | 7 | D8 | ABC |
-| 8 | FF | ABCDEFG |
-| 9 | FC | ABCFG |
-| A | FE | ABCEFG |
-| B | E7 | CDEFG |
-| C | 97 | ADEF |
-| D | EB | BCDEG |
-| E | B7 | ADEFG |
-| F | B6 | AEFG |
 
 ```panel
 0 DF
@@ -725,6 +884,24 @@ the character font below.
 5 F5
 6 F7
 7 D8
+```
+
+#### Digits 8-F {8-F}
+
+From `LED_HEX` (ASM 7065), at 2908-290F.
+
+| Digit | Byte | Segments |
+|---|---|---|
+| 8 | FF | ABCDEFG |
+| 9 | FC | ABCFG |
+| A | FE | ABCEFG |
+| B | E7 | CDEFG |
+| C | 97 | ADEF |
+| D | EB | BCDEG |
+| E | B7 | ADEFG |
+| F | B6 | AEFG |
+
+```panel
 8 FF
 9 FC
 A FE
@@ -735,9 +912,17 @@ E B7
 F B6
 ```
 
-### Font 20-2F {20-2F}
+### Font 20-3F {20-3F}
 
-From `LED_FONT` (ASM 7070-7071), at 2920-292F.
+Space, punctuation and the digits, from `LED_FONT` (ASM 7070-7073), at 2920-293F.
+
+```panel
+AT 2920-293F
+```
+
+#### Font 20-27 {20-27}
+
+From `LED_FONT` (ASM 7070), at 2920-2927.
 
 | Code | Char | Byte | Segments |
 |---|---|---|---|
@@ -749,6 +934,24 @@ From `LED_FONT` (ASM 7070-7071), at 2920-292F.
 | 25 | `%` | A8 | BG |
 | 26 | `&` | A9 | BDG |
 | 27 | `'` | 84 | F |
+
+```panel
+20 SPACE 80
+21 ! 86
+22 " 8C
+23 # BC
+24 $ D5
+25 % A8
+26 & A9
+27 ' 84
+```
+
+#### Font 28-2F {28-2F}
+
+From `LED_FONT` (ASM 7071), at 2928-292F.
+
+| Code | Char | Byte | Segments |
+|---|---|---|---|
 | 28 | `(` | 97 | ADEF |
 | 29 | `)` | D9 | ABCD |
 | 2A | `*` | 94 | AF |
@@ -759,14 +962,6 @@ From `LED_FONT` (ASM 7070-7071), at 2920-292F.
 | 2F | `/` | AA | BEG |
 
 ```panel
-20 SP 80
-21 ! 86
-22 " 8C
-23 # BC
-24 $ D5
-25 % A8
-26 & A9
-27 ' 84
 28 ( 97
 29 ) D9
 2A * 94
@@ -777,9 +972,9 @@ From `LED_FONT` (ASM 7070-7071), at 2920-292F.
 2F / AA
 ```
 
-### Font 30-3F {30-3F}
+#### Font 30-37 {30-37}
 
-From `LED_FONT` (ASM 7072-7073), at 2930-293F.
+From `LED_FONT` (ASM 7072), at 2930-2937.
 
 | Code | Char | Byte | Segments |
 |---|---|---|---|
@@ -791,14 +986,6 @@ From `LED_FONT` (ASM 7072-7073), at 2930-293F.
 | 35 | `5` | F5 | ACDFG |
 | 36 | `6` | F7 | ACDEFG |
 | 37 | `7` | D8 | ABC |
-| 38 | `8` | FF | ABCDEFG |
-| 39 | `9` | FC | ABCFG |
-| 3A | `:` | 91 | AD |
-| 3B | `;` | D1 | ACD |
-| 3C | `<` | 83 | DE |
-| 3D | `=` | A1 | DG |
-| 3E | `>` | C1 | CD |
-| 3F | `?` | BA | ABEG |
 
 ```panel
 30 0 DF
@@ -809,6 +996,24 @@ From `LED_FONT` (ASM 7072-7073), at 2930-293F.
 35 5 F5
 36 6 F7
 37 7 D8
+```
+
+#### Font 38-3F {38-3F}
+
+From `LED_FONT` (ASM 7073), at 2938-293F.
+
+| Code | Char | Byte | Segments |
+|---|---|---|---|
+| 38 | `8` | FF | ABCDEFG |
+| 39 | `9` | FC | ABCFG |
+| 3A | `:` | 91 | AD |
+| 3B | `;` | D1 | ACD |
+| 3C | `<` | 83 | DE |
+| 3D | `=` | A1 | DG |
+| 3E | `>` | C1 | CD |
+| 3F | `?` | BA | ABEG |
+
+```panel
 38 8 FF
 39 9 FC
 3A : 91
@@ -819,9 +1024,17 @@ From `LED_FONT` (ASM 7072-7073), at 2930-293F.
 3F ? BA
 ```
 
-### Font 40-4F {40-4F}
+### Font 40-5F {40-5F}
 
-From `LED_FONT` (ASM 7074-7075), at 2940-294F.
+The capitals and the punctuation around them, from `LED_FONT` (ASM 7074-7077), at 2940-295F.
+
+```panel
+AT 2940-295F
+```
+
+#### Font 40-47 {40-47}
+
+From `LED_FONT` (ASM 7074), at 2940-2947.
 
 | Code | Char | Byte | Segments |
 |---|---|---|---|
@@ -833,14 +1046,6 @@ From `LED_FONT` (ASM 7074-7075), at 2940-294F.
 | 45 | `E` | B7 | ADEFG |
 | 46 | `F` | B6 | AEFG |
 | 47 | `G` | D7 | ACDEF |
-| 48 | `H` | EE | BCEFG |
-| 49 | `I` | C8 | BC |
-| 4A | `J` | CB | BCDE |
-| 4B | `K` | AE | BEFG |
-| 4C | `L` | 87 | DEF |
-| 4D | `M` | EA | BCEG |
-| 4E | `N` | DE | ABCEF |
-| 4F | `O` | DF | ABCDEF |
 
 ```panel
 40 @ FB
@@ -851,6 +1056,24 @@ From `LED_FONT` (ASM 7074-7075), at 2940-294F.
 45 E B7
 46 F B6
 47 G D7
+```
+
+#### Font 48-4F {48-4F}
+
+From `LED_FONT` (ASM 7075), at 2948-294F.
+
+| Code | Char | Byte | Segments |
+|---|---|---|---|
+| 48 | `H` | EE | BCEFG |
+| 49 | `I` | C8 | BC |
+| 4A | `J` | CB | BCDE |
+| 4B | `K` | AE | BEFG |
+| 4C | `L` | 87 | DEF |
+| 4D | `M` | EA | BCEG |
+| 4E | `N` | DE | ABCEF |
+| 4F | `O` | DF | ABCDEF |
+
+```panel
 48 H EE
 49 I C8
 4A J CB
@@ -861,9 +1084,9 @@ From `LED_FONT` (ASM 7074-7075), at 2940-294F.
 4F O DF
 ```
 
-### Font 50-5F {50-5F}
+#### Font 50-57 {50-57}
 
-From `LED_FONT` (ASM 7076-7077), at 2950-295F.
+From `LED_FONT` (ASM 7076), at 2950-2957.
 
 | Code | Char | Byte | Segments |
 |---|---|---|---|
@@ -875,14 +1098,6 @@ From `LED_FONT` (ASM 7076-7077), at 2950-295F.
 | 55 | `U` | CF | BCDEF |
 | 56 | `V` | CF | BCDEF |
 | 57 | `W` | CF | BCDEF |
-| 58 | `X` | E0 | CG |
-| 59 | `Y` | ED | BCDFG |
-| 5A | `Z` | 9B | ABDE |
-| 5B | `[` | 97 | ADEF |
-| 5C | `\` | E4 | CFG |
-| 5D | `]` | D9 | ABCD |
-| 5E | `^` | 9C | ABF |
-| 5F | `_` | 81 | D |
 
 ```panel
 50 P BE
@@ -893,6 +1108,24 @@ From `LED_FONT` (ASM 7076-7077), at 2950-295F.
 55 U CF
 56 V CF
 57 W CF
+```
+
+#### Font 58-5F {58-5F}
+
+From `LED_FONT` (ASM 7077), at 2958-295F.
+
+| Code | Char | Byte | Segments |
+|---|---|---|---|
+| 58 | `X` | E0 | CG |
+| 59 | `Y` | ED | BCDFG |
+| 5A | `Z` | 9B | ABDE |
+| 5B | `[` | 97 | ADEF |
+| 5C | `\` | E4 | CFG |
+| 5D | `]` | D9 | ABCD |
+| 5E | `^` | 9C | ABF |
+| 5F | `_` | 81 | D |
+
+```panel
 58 X E0
 59 Y ED
 5A Z 9B
@@ -903,9 +1136,17 @@ From `LED_FONT` (ASM 7076-7077), at 2950-295F.
 5F _ 81
 ```
 
-### Font 60-6F {60-6F}
+### Font 60-7F {60-7F}
 
-From `LED_FONT` (ASM 7078-7079), at 2960-296F.
+The small letters, the punctuation around them and DEL, from `LED_FONT` (ASM 7078-7081), at 2960-297F.
+
+```panel
+AT 2960-297F
+```
+
+#### Font 60-67 {60-67}
+
+From `LED_FONT` (ASM 7078), at 2960-2967.
 
 | Code | Char | Byte | Segments |
 |---|---|---|---|
@@ -917,14 +1158,6 @@ From `LED_FONT` (ASM 7078-7079), at 2960-296F.
 | 65 | `e` | BF | ABDEFG |
 | 66 | `f` | B6 | AEFG |
 | 67 | `g` | FD | ABCDFG |
-| 68 | `h` | E6 | CEFG |
-| 69 | `i` | C0 | C |
-| 6A | `j` | CB | BCDE |
-| 6B | `k` | AE | BEFG |
-| 6C | `l` | 86 | EF |
-| 6D | `m` | EA | BCEG |
-| 6E | `n` | E2 | CEG |
-| 6F | `o` | E3 | CDEG |
 
 ```panel
 60 ` 88
@@ -935,6 +1168,24 @@ From `LED_FONT` (ASM 7078-7079), at 2960-296F.
 65 e BF
 66 f B6
 67 g FD
+```
+
+#### Font 68-6F {68-6F}
+
+From `LED_FONT` (ASM 7079), at 2968-296F.
+
+| Code | Char | Byte | Segments |
+|---|---|---|---|
+| 68 | `h` | E6 | CEFG |
+| 69 | `i` | C0 | C |
+| 6A | `j` | CB | BCDE |
+| 6B | `k` | AE | BEFG |
+| 6C | `l` | 86 | EF |
+| 6D | `m` | EA | BCEG |
+| 6E | `n` | E2 | CEG |
+| 6F | `o` | E3 | CDEG |
+
+```panel
 68 h E6
 69 i C0
 6A j CB
@@ -945,9 +1196,9 @@ From `LED_FONT` (ASM 7078-7079), at 2960-296F.
 6F o E3
 ```
 
-### Font 70-7F {70-7F}
+#### Font 70-77 {70-77}
 
-From `LED_FONT` (ASM 7080-7081), at 2970-297F.
+From `LED_FONT` (ASM 7080), at 2970-2977.
 
 | Code | Char | Byte | Segments |
 |---|---|---|---|
@@ -959,14 +1210,6 @@ From `LED_FONT` (ASM 7080-7081), at 2970-297F.
 | 75 | `u` | C3 | CDE |
 | 76 | `v` | C3 | CDE |
 | 77 | `w` | C3 | CDE |
-| 78 | `x` | E0 | CG |
-| 79 | `y` | ED | BCDFG |
-| 7A | `z` | 9B | ABDE |
-| 7B | `{` | 97 | ADEF |
-| 7C | `\|` | 86 | EF |
-| 7D | `}` | D9 | ABCD |
-| 7E | `~` | 90 | A |
-| 7F | DEL | EB | BCDEG |
 
 ```panel
 70 p BE
@@ -977,6 +1220,24 @@ From `LED_FONT` (ASM 7080-7081), at 2970-297F.
 75 u C3
 76 v C3
 77 w C3
+```
+
+#### Font 78-7F {78-7F}
+
+From `LED_FONT` (ASM 7081), at 2978-297F.
+
+| Code | Char | Byte | Segments |
+|---|---|---|---|
+| 78 | `x` | E0 | CG |
+| 79 | `y` | ED | BCDFG |
+| 7A | `z` | 9B | ABDE |
+| 7B | `{` | 97 | ADEF |
+| 7C | `\|` | 86 | EF |
+| 7D | `}` | D9 | ABCD |
+| 7E | `~` | 90 | A |
+| 7F | DEL | EB | BCDEG |
+
+```panel
 78 x E0
 79 y ED
 7A z 9B

@@ -21,6 +21,12 @@
 # -v doc=FILE names another handbook file and -v asm=FILE another
 # firmware source.
 #
+# The front panel reads a page one line at a time, so a page holds eight
+# codes: each run of 32 codes (16 for the hex digits) is a heading with
+# its pages under it, one table and one panel block to a page. A panel
+# line is the code first, then what it is: "41 A", "0D CR ^M", and in
+# the font "41 A FE", the byte last.
+#
 # It is plain POSIX awk, so the BSD awk on macOS and gawk --posix give the
 # same result. All the work is done in BEGIN; there is no input.
 
@@ -30,13 +36,18 @@ function emit(s) { body = body s "\n" }
 # Collect one line for the panel block that follows a table.
 function pline(s) { panel = panel s "\n" }
 
-# A sub-topic heading, with its id in braces, and the blank line after it.
-function heading(name, title) {
-  emit("### " title " {" name "}")
+# A heading depth levels down, with its id in braces, and the blank line
+# after it.
+function heading(depth, name, title) {
+  emit(substr("######", 1, depth) " " title " {" name "}")
   emit("")
 }
 
-# Close a table: a blank line, then the collected panel lines in a block.
+# The name of a run of codes: "00-07".
+function range(lo, hi) { return sprintf("%02X-%02X", lo, hi) }
+
+# Close a table or a heading's text: a blank line, then the collected
+# panel lines in a block.
 function emit_panel() {
   emit("")
   emit("```panel")
@@ -102,37 +113,67 @@ function control(name, meaning) {
   nctl++
 }
 
-function ascii_part(    block, last, name, c, shown) {
-  for (block = 0; block < 128; block += 16) {
-    last = block + 15
-    name = sprintf("%02X-%02X", block, last)
-    if (block < 32)
-      heading(name, "Codes " name ", control")
-    else
-      heading(name, "Codes " name)
-    if (block < 32) {
-      emit("| Hex | Dec | Binary | Name | Key | Meaning |")
-      emit("|---|---|---|---|---|---|")
-      for (c = block; c <= last; c++) {
-        emit(sprintf("| %02X | %d | %s | %s | `%s` | %s |",
-          c, c, bin(c, 7), ctl_name[c], caret(c), ctl_meaning[c]))
-        pline(sprintf("%02X %s %s %d", c, ctl_name[c], caret(c), c))
-      }
-    } else {
-      emit("| Hex | Dec | Binary | Char |")
-      emit("|---|---|---|---|")
-      for (c = block; c <= last; c++) {
-        if (c == 127) {
-          emit("| 7F | 127 | 1111111 | DEL, delete (rubout), `^?` |")
-          pline("7F DEL 127")
-          continue
-        }
+# The heading over a run of 32 codes: its text and its few panel lines,
+# which are in panel already.
+function ascii_group(lo, title, text) {
+  heading(3, range(lo, lo + 31), title)
+  emit(text)
+  emit_panel()
+}
+
+# One page of the ASCII table: the eight codes from lo.
+function ascii_page(lo,    c) {
+  heading(4, range(lo, lo + 7), "Codes " range(lo, lo + 7))
+  if (lo < 32) {
+    emit("| Hex | Dec | Binary | Name | Key | Meaning |")
+    emit("|---|---|---|---|---|---|")
+    for (c = lo; c < lo + 8; c++) {
+      emit(sprintf("| %02X | %d | %s | %s | `%s` | %s |",
+        c, c, bin(c, 7), ctl_name[c], caret(c), ctl_meaning[c]))
+      pline(sprintf("%02X %s %s", c, ctl_name[c], caret(c)))
+    }
+  } else {
+    emit("| Hex | Dec | Binary | Char |")
+    emit("|---|---|---|---|")
+    for (c = lo; c < lo + 8; c++) {
+      if (c == 127) {
+        emit("| 7F | 127 | 1111111 | DEL, delete (rubout), `^?` |")
+        pline("7F DEL ^?")
+      } else {
         emit(sprintf("| %02X | %d | %s | %s |", c, c, bin(c, 7), md_char(chr(c))))
-        shown = (c == 32) ? "SP" : chr(c)
-        pline(sprintf("%02X %s %d", c, shown, c))
+        pline(sprintf("%02X %s", c, (c == 32) ? "SPACE" : chr(c)))
       }
     }
-    emit_panel()
+  }
+  emit_panel()
+}
+
+function ascii_part(    block, c) {
+  for (block = 0; block < 128; block += 32) {
+    if (block == 0) {
+      pline("03 ETX ^C")
+      pline("0A LF ^J")
+      pline("0D CR ^M")
+      pline("1B ESC ^[")
+      ascii_group(block, "Control codes 00-1F", \
+        "The first 32 codes are the control codes. Key is the key to press with\n" \
+        "Ctrl held.")
+    } else if (block == 32) {
+      pline("20 SPACE")
+      pline("30-39 0-9")
+      ascii_group(block, "Codes 20-3F", "Space, punctuation and the digits.")
+    } else if (block == 64) {
+      pline("41-5A A-Z")
+      ascii_group(block, "Codes 40-5F", "The capitals, with `@` before them and punctuation after.")
+    } else {
+      pline("61-7A a-z")
+      pline("7F DEL ^?")
+      ascii_group(block, "Codes 60-7F", \
+        "The small letters, with `` ` `` before them and punctuation and DEL\n" \
+        "after.")
+    }
+    for (c = block; c < block + 32; c += 8)
+      ascii_page(c)
   }
 }
 
@@ -180,7 +221,31 @@ function grab(label, rows, values,    start, i, k, n, code) {
   return start
 }
 
-function font_part(    h0, f0, i, v, b, block, last, name, rows, c, ch, shown) {
+# One page of the font: the eight codes from lo, which are one line of
+# the firmware source, line f0 being the one for 20-27.
+function font_page(lo, f0,    c, b, ch, shown) {
+  heading(4, range(lo, lo + 7), "Font " range(lo, lo + 7))
+  emit(sprintf("From `LED_FONT` (ASM %d), at %04X-%04X.",
+    f0 + int((lo - 32) / 8), 10496 + lo, 10496 + lo + 7))
+  emit("")
+  emit("| Code | Char | Byte | Segments |")
+  emit("|---|---|---|---|")
+  for (c = lo; c < lo + 8; c++) {
+    b = font[c - 32]
+    if (c == 127) {
+      ch = "DEL"; shown = "DEL"
+    } else if (c == 32) {
+      ch = "space"; shown = "SPACE"
+    } else {
+      ch = md_char(chr(c)); shown = chr(c)
+    }
+    emit(sprintf("| %02X | %s | %02X | %s |", c, ch, b, segs(b)))
+    pline(sprintf("%02X %s %02X", c, shown, b))
+  }
+  emit_panel()
+}
+
+function font_part(    h0, f0, i, v, b, block, c, what) {
   # LED_HEX is 16 bytes on 2 lines; LED_FONT is codes 20-7F on 12.
   read_asm()
   h0 = grab("LED_HEX", 2, hexd)
@@ -192,45 +257,42 @@ function font_part(    h0, f0, i, v, b, block, last, name, rows, c, ch, shown) {
     if (font[i] < 128)
       die(sprintf("font byte %02X has bit 7 clear", font[i]))
 
-  heading("DIGITS", "Hex digits")
+  heading(3, "DIGITS", "Hex digits")
   emit("The firmware's own table for hex digits, `LED_HEX` (ASM " h0 "-" (h0 + 1) "), assembled at")
   emit("2900 (LST 7259). The digit's value is the low byte of its address, so")
   emit("`LD H,29h : LD L,A : LD A,(HL)` turns a value 0-F in A into its pattern")
   emit("(ASM 4938-4942). These are the same bytes as the digits and capitals in")
   emit("the character font below.")
-  emit("")
-  emit("| Digit | Byte | Segments |")
-  emit("|---|---|---|")
-  for (v = 0; v < 16; v++) {
-    b = hexd[v]
-    emit(sprintf("| %X | %02X | %s |", v, b, segs(b)))
-    pline(sprintf("%X %02X", v, b))
-  }
+  pline("2900 DIGIT 0")
+  pline("290F DIGIT F")
   emit_panel()
-
-  for (block = 32; block < 128; block += 16) {
-    last = block + 15
-    name = sprintf("%02X-%02X", block, last)
-    # Each source line holds 8 codes, so a block of 16 is two lines.
-    rows = "ASM " (f0 + int((block - 32) / 8)) "-" (f0 + int((block - 32) / 8) + 1)
-    heading(name, "Font " name)
-    emit(sprintf("From `LED_FONT` (%s), at %04X-%04X.", rows, 10496 + block, 10496 + last))
+  for (block = 0; block < 16; block += 8) {
+    heading(4, sprintf("%X-%X", block, block + 7), sprintf("Digits %X-%X", block, block + 7))
+    emit(sprintf("From `LED_HEX` (ASM %d), at %04X-%04X.",
+      h0 + block / 8, 10496 + block, 10496 + block + 7))
     emit("")
-    emit("| Code | Char | Byte | Segments |")
-    emit("|---|---|---|---|")
-    for (c = block; c <= last; c++) {
-      b = font[c - 32]
-      if (c == 127) {
-        ch = "DEL"; shown = "DEL"
-      } else if (c == 32) {
-        ch = "space"; shown = "SP"
-      } else {
-        ch = md_char(chr(c)); shown = chr(c)
-      }
-      emit(sprintf("| %02X | %s | %02X | %s |", c, ch, b, segs(b)))
-      pline(sprintf("%02X %s %02X", c, shown, b))
+    emit("| Digit | Byte | Segments |")
+    emit("|---|---|---|")
+    for (v = block; v < block + 8; v++) {
+      b = hexd[v]
+      emit(sprintf("| %X | %02X | %s |", v, b, segs(b)))
+      pline(sprintf("%X %02X", v, b))
     }
     emit_panel()
+  }
+
+  for (block = 32; block < 128; block += 32) {
+    if (block == 32) what = "Space, punctuation and the digits"
+    else if (block == 64) what = "The capitals and the punctuation around them"
+    else what = "The small letters, the punctuation around them and DEL"
+    heading(3, range(block, block + 31), "Font " range(block, block + 31))
+    # Each source line holds 8 codes, so a run of 32 is four lines.
+    emit(sprintf("%s, from `LED_FONT` (ASM %d-%d), at %04X-%04X.", what,
+      f0 + (block - 32) / 8, f0 + (block - 32) / 8 + 3, 10496 + block, 10496 + block + 31))
+    pline(sprintf("AT %04X-%04X", 10496 + block, 10496 + block + 31))
+    emit_panel()
+    for (c = block; c < block + 32; c += 8)
+      font_page(c, f0)
   }
 }
 
