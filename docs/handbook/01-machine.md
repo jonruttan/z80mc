@@ -7,8 +7,8 @@ program sees it: where memory is, what each port does, how the serial
 lines, the SD card and the front panel work.
 
 ```panel
-Z80 4 MHZ
-3 BOARDS
+Z80 CPU
+4 MHZ
 ```
 
 ## Boards {BOARDS}
@@ -18,9 +18,9 @@ no backplane (ASM 64-75; MAN p.1). The firmware works out at every
 start which of them are fitted.
 
 ```panel
-CPU BOARD
-FRONT PANEL
-SIO BOARD
+UP TO 3
+STACKED
+FOUND AT START
 ```
 
 ### CPU board {CPU}
@@ -36,12 +36,14 @@ The ROM also holds Dave Dunfield's BASIC, which the firmware runs when
 it finds no other board fitted (ASM 866-870, 7087-7089; MAN p.4).
 
 ```panel
-Z80 4 MHZ
-32K EPROM
- AT 0000
-32K RAM
- AT 8000
-PORT 40 I/O
+4 MHZ
+ROM 0000
+ROM 32K
+RAM 8000
+RAM 32K
+PORT 40
+SERIAL
+BASIC
 ```
 
 ### Front panel board {PANEL}
@@ -63,7 +65,8 @@ HALT and Ctrl-C (MAN p.4).
 7 LEDS
 16 KEYS
 BEEPER
-1 MS TIMER
+TIMER
+PORT 40
 ```
 
 ### SIO board {SIO}
@@ -76,12 +79,11 @@ disk images on the SD card. It also has three LEDs: SD access, SD write
 and a spare (MAN p.21).
 
 ```panel
-RAM UP TO
- 512K
-8250 UART
- AT C8
+RAM TO 512K
+UART C8
 SD CARD
-CP/M 2.2
+CP/M
+3 LEDS
 ```
 
 ### What is fitted {FITTED}
@@ -107,8 +109,8 @@ Bit 0 of HW_LIST is the front panel and bit 1 the SIO board, and the
 firmware tests them that way (ASM 646-648, 850-854, 4601-4603).
 
 ```panel
-FF95 HW_LIST
-00 CPU ONLY
+AT FF95
+00 CPU
 01 PANEL
 02 SIO
 03 BOTH
@@ -120,8 +122,8 @@ The CPU board's regulator takes 6-8 V unregulated on JP2 pin 20, or a
 regulated 5 V can go to pin 19; pin 10 is ground (MAN p.1).
 
 ```panel
-JP2 PIN 10
- GROUND
+ON JP2
+PIN 10 GND
 PIN 19 5V
 PIN 20 6-8V
 ```
@@ -133,10 +135,9 @@ half is the EPROM after a reset, and can be switched to a 32K bank of
 the SIO board's RAM.
 
 ```panel
-0000-7FFF
- ROM/BANK
-8000-FFFF
- RAM
+64K
+0000 ROM/RAM
+8000 RAM
 ```
 
 ### Layout {LAYOUT}
@@ -175,6 +176,8 @@ FA00 SYS RAM
 
 ### Low 32K {0000}
 
+<!-- ops: pC1 -->
+
 Port C1 chooses what a read from 0000-7FFF sees: bit 0 = 0 for the
 EPROM, 1 for SIO RAM (ASM 277, 328). Writes are different: a write to
 0000-7FFF always goes into the selected SIO RAM bank, even while the
@@ -192,15 +195,18 @@ Without the SIO board, 0000-7FFF is the EPROM only, and writes to it go
 nowhere (ASM 219-222).
 
 ```panel
-OUT C1,0
- READ ROM
-OUT C1,1
- READ RAM
-WRITES GO
- TO RAM
+PORT C1
+0=ROM
+1=RAM
+READS ONLY
+WRITE: RAM
+RESET: ROM
+FFD9 COPY
 ```
 
 ### Bank select {SELECT}
+
+<!-- ops: pCC -->
 
 The SIO RAM is cut into 32K banks, and the low four bits of the ACE's
 modem control register, port CC, choose which one appears at 0000-7FFF
@@ -228,12 +234,13 @@ place of the EPROM; there, writes to 0000-7FFF land in the running
 firmware (LAYOUT; JR 5-8).
 
 ```panel
-OUT CC,N
- BANK N
+PORT CC
+BIT 0-3
 128K 0-3
 512K 0-15
-FFDB
- BANK+RAM
+RESET 0
+CP/M 0
+FFDB COPY
 ```
 
 ### High RAM {8000}
@@ -249,12 +256,11 @@ A cold start leaves the PC register at 8000, so a program loaded there
 runs with the keypad's 4 or the terminal's G (ASM 173, 621-624).
 
 ```panel
-8000-F9FF
- YOURS
-FA00-FFFF
- FIRMWARE
-COLD PC
- = 8000
+FIXED
+STACK HERE
+ISR FB2A
+FREE TO F9FF
+COLD PC=8000
 ```
 
 ### Page zero {PAGE 0}
@@ -276,11 +282,11 @@ When the SD loader starts, it copies the RST 38 code into the RAM under
 
 ```panel
 0000 RESET
-0008-0030
- RET
+RST 08-30 RET
 0038 INT
-0042 ENTRY
 0066 NMI
+0042 ENTRIES
+006B ENTRIES
 0100 START
 ```
 
@@ -290,9 +296,8 @@ The Z80 has 256 I/O ports. This machine uses a block at 40-5F on the CPU
 board and C0-CF on the SIO board.
 
 ```panel
-40 PANEL
-C0-C7 LATCH
-C8-CF UART
+40-5F CPU
+C0-CF SIO
 ```
 
 ### Port list {LIST}
@@ -316,16 +321,35 @@ manual's card (MAN p.15).
 
 ```panel
 40-5F PANEL
-C0 SD CLOCK
+C0 CLK
 C1 ROM/RAM
-C4 SD /CS
-C5 SD DATA
+C4 CS
+C5 MOSI
 C6 LED
-C7 ACE RST
+C7 ACE RESET
 C8-CF ACE
 ```
 
 ### Port 40 out {OUT 40}
+
+<!-- ops: p40 -->
+
+Every write, whatever the data, also clears the timer interrupt and
+steps the panel's column counter to the next digit (ASM 250). The
+firmware's interrupt handler writes port 40 once per tic, and that is
+what multiplexes the display. A program that writes port 40 itself
+moves the scan and clears the interrupt, so while the firmware is
+running it is better to write the display buffer at FFE0 (see Front
+panel › Display). Keep bit 7 set in anything written, or the serial
+line sees a start bit (ASM 258, 3417).
+
+```panel
+CLEARS INT
+NEXT DIGIT
+BIT 7=1
+```
+
+#### Bits written {BITS}
 
 Writing port 40 drives the display column that the panel's counter has
 selected, and the serial TX line (ASM 249-258):
@@ -341,14 +365,18 @@ selected, and the serial TX line (ASM 249-258):
 | 6 | C, or LED1 |
 | 7 | serial TX: 1 = idle, 0 = start bit |
 
-Every write, whatever the data, also clears the timer interrupt and
-steps the panel's column counter to the next digit (ASM 250). The
-firmware's interrupt handler writes port 40 once per tic, and that is
-what multiplexes the display. A program that writes port 40 itself
-moves the scan and clears the interrupt, so while the firmware is
-running it is better to write the display buffer at FFE0 (see Front
-panel › Display). Keep bit 7 set in anything written, or the serial
-line sees a start bit (ASM 258, 3417).
+```panel
+BIT 0 D
+BIT 1 E
+BIT 2 F
+BIT 3 B
+BIT 4 A
+BIT 5 G
+BIT 6 C
+BIT 7 TX
+```
+
+#### CPU board alone {ALONE}
 
 On a CPU board with no panel, port 40 is a plain output port, but the
 serial output code writes the byte in `SCAN_LED` (FFF5) to it between
@@ -356,17 +384,9 @@ bits; the manual advises writing a value to both port 40 and FFF5, with
 bit 7 set (MAN p.4; ASM 3558-3566, 7380).
 
 ```panel
-BIT0 D
-BIT1 E
-BIT2 F
-BIT3 B
-BIT4 A
-BIT5 G
-BIT6 C
-BIT7 TX
-ANY OUT
- CLEARS INT
- NEXT DIGIT
+PLAIN PORT
+SAME TO FFF5
+BIT 7=1
 ```
 
 ### Port 40 in {IN 40}
@@ -385,18 +405,19 @@ ANY OUT
 lines (MAN p.5).
 
 ```panel
-BIT0-2 COL
-BIT3 ROW0
- 0=DOWN
-BIT4 ROW1
- 0=DOWN
-BIT5 F
- 1=DOWN
-BIT6 TIMER
-BIT7 RX
+BIT 0-2 COLUMN
+BIT 3 KEY 0-7
+BIT 4 KEY 8-E
+KEY DOWN=0
+BIT 5 F
+F DOWN=1
+BIT 6 TIMER
+BIT 7 RX
 ```
 
 ### Latch C0-C7 {LATCH}
+
+<!-- ops: pC2 pC3 pC7 -->
 
 The SIO board's 74LS259 addressable latch U5 holds eight single bits.
 `OUT (C0+n),A` sets bit Qn to bit 0 of A; the other bits of A do not
@@ -417,17 +438,19 @@ The firmware resets the ACE at the very start and releases it once the
 registers are saved (ASM 439-440, 518-519).
 
 ```panel
-OUT C0+N,A
- BIT0 OF A
-C0 CLOCK
+C0 CLK
 C1 ROM/RAM
-C4 SD /CS
-C5 SD DATA
+C2 C3 SPARE
+C4 CS
+C5 MOSI
 C6 LED
-C7 ACE RST
+C7 ACE RESET
+USES A BIT 0
 ```
 
 ### ACE C8-CF {ACE}
+
+<!-- ops: pC8 pC9 pCA pCB pCD pCF -->
 
 The UART's eight registers, at C8-CF (ASM 299-307, 336-343):
 
@@ -449,12 +472,13 @@ p.17).
 
 ```panel
 C8 DATA
-CB LINE CTL
-CC BANK 0-3
+C9 INT ENABLE
+CA INT ID
+CB LCR
+CC BANK
 CD STATUS
- B0 RX RDY
- B5 TX RDY
-CE B7 SD IN
+CE MISO
+CF SCRATCH
 ```
 
 ## Serial {SERIAL}
@@ -465,9 +489,9 @@ Both run at 9600 baud, 8 data bits, no parity, one stop bit by default
 (ASM 96, 3492-3501).
 
 ```panel
-BIT PORT 40
-ACE PORT C8
-9600 8N1
+2 PORTS
+9600
+8N1
 ```
 
 ### Bit-banged port {BIT}
@@ -486,11 +510,11 @@ sender watches for an incoming start bit and receives that byte too
 (ASM 3589, 3597-3739).
 
 ```panel
-TX OUT 40.7
-RX IN 40.7
-START BIT
- INTERRUPTS
-9600 8N1
+PORT 40
+TX,RX BIT 7
+RX BY INT
+TX: INT OFF
+FFF6 TX BUFFER
 ```
 
 ### Bit timing {BAUD}
@@ -504,9 +528,10 @@ idle before returning (ASM 3870-3873, 3928-3930). The speed is fixed by
 these counts: the BIT port runs only at 9600.
 
 ```panel
-1 BIT
- 416.67 T
 9600 ONLY
+EACH BIT 416T
+START 25-200T
+NO STOP TEST
 ```
 
 ### ACE port {ACE}
@@ -519,9 +544,11 @@ status bit 0 is 1, and a byte may be sent when bit 5 is 1 (ASM
 
 ```panel
 POLLED
-CD.0 RX RDY
-CD.5 TX RDY
-LCR 03 8N1
+NO INT
+RX: CD BIT 0
+TX: CD BIT 5
+CB=03 8N1
+FF8F DIVISOR
 ```
 
 ### ACE speed {SPEED}
@@ -546,12 +573,14 @@ Only a cold start resets FF8F; a warm start keeps the speed you chose
 (ASM 590-610, 747).
 
 ```panel
-FF8F DIV
-0C 9600
-06 19200
-03 38400
-01 115200
-P TO SET
+AT FF8F
+115200/BAUD
+9600=0C
+19200=06
+38400=03
+115200=01
+4800=18
+P SETS
 ```
 
 ### Console {CONSOL}
@@ -569,13 +598,14 @@ it found, so with both boards fitted the console is both ports (ASM
 which port you are on (ASM 957-962, 1091-1107).
 
 ```panel
-SET_IO C=
-1 BIT
-2 ACE
-3 BOTH
-4 FAILS
-FF90 PUT
-FF92 GET
+CALL SET_IO
+C=1 BIT
+C=2 ACE
+C=3 BOTH
+C=4 FAILS
+CY: REFUSED
+FF90 PUT PTR
+FF92 GET PTR
 ```
 
 ### Receive buffer {BUFFER}
@@ -589,10 +619,13 @@ dropped (ASM 3899-3907). The ACE has no buffer beyond the UART's own
 one byte (ASM 3465-3475).
 
 ```panel
-FE00-FEFF
- RX RING
+AT FE00
+256B
 FFCA HEAD
 FFCC TAIL
+EQUAL=EMPTY
+FULL: OLD LOST
+ACE HAS NONE
 ```
 
 ### Errors {ERRORS}
@@ -613,8 +646,10 @@ bit (ASM 3706-3710, 3870-3872). A cold start clears all three (ASM
 
 ```panel
 FF8C NOISE
-FF8D STOP
+FF8D NO STOP
 FF8E OVERRUN
+MAX FF
+COLD: 0
 ```
 
 ## SD card {SDCARD}
@@ -625,14 +660,15 @@ directory of a FAT16 partition, read them, and write back sectors of
 files that already exist; it cannot create or extend a file (MAN p.19).
 
 ```panel
-SPI BY Z80
+SPI
 FAT16
 ROOT ONLY
-READ+WRITE
-NO NEW FILE
+NO NEW FILES
 ```
 
 ### Wiring {SPI}
+
+<!-- ops: pC0 pC4 pC5 pCE -->
 
 | Signal | Port |
 |---|---|
@@ -650,12 +686,13 @@ Deselecting the card also writes 1 to C0 and C6 (ASM 6596-6602).
 
 ```panel
 CLK C0
-/CS C4
+CS C4
 MOSI C5
-MISO CE.7
- INVERTED
-IN C0
- = 1 CLOCK
+MISO CE BIT 7
+MISO INVERTED
+IN C0 PULSES
+C4=0 SELECTS
+READ: SEND FF
 ```
 
 ### Start-up {INIT}
@@ -676,13 +713,14 @@ Commands carry a CRC of 95 for CMD0 and 87 for CMD8 and FF otherwise
 and Z is clear (ASM 6523-6528, 6591-6593).
 
 ```panel
+Z=OK
+NZ=FAIL
+FF10 TYPE
+TYPE 3 BLOCKS
 CMD0 IDLE
 CMD8 1AA
 ACMD41
 CMD58 OCR
-TYPE 1 V1
-TYPE 2 V2
-TYPE 3 SDHC
 ```
 
 ### Sectors {SECTOR}
@@ -702,9 +740,10 @@ and asks for its status with CMD13 (ASM 6414-6462). A failed write
 prints "-Write Failed:" and an error code 1-5 (ASM 6464-6468).
 
 ```panel
-512 BYTES
-FC00-FDFF
-FF3D SECTOR
+512B
+AT FC00
+BCDE=SECTOR
+FF3D LOADED
 CMD17 READ
 CMD24 WRITE
 ```
@@ -722,11 +761,10 @@ read. Read another sector, for instance by listing a directory, before
 taking the card out or turning the power off.
 
 ```panel
-1 SECTOR
- CACHE
-FF0F DIRTY
-WRITTEN ON
- NEXT READ
+HOLDS 1 SECTOR
+FF0F CHANGED
+SAVED ON READ
+READ, THEN OFF
 ```
 
 ### FAT16 {FAT16}
@@ -754,11 +792,11 @@ Only the root directory is searched, and names are 8.3 (ASM
 5620-5638, 5698-5716; MAN p.19).
 
 ```panel
-NBR 1C2
-04 06 86
-0E V1.5.1
-ROOT DIR
-8.3 NAMES
+TYPE 04 06 86
+0E: 15JR ONLY
+TYPE AT 1C2
+ROOT ONLY
+NAMES 8+3
 ```
 
 ### Files {FILES}
@@ -778,6 +816,30 @@ not CP/M's FCB (ASM 7168-7177):
 | +24 | 4 | sector on the card of the current file sector |
 | +28 | 4 | file size |
 
+```panel
+32B
+NOT CP/M FCB
+1 A DRIVE
+```
+
+#### Fields {FIELDS}
+
+The status at +0 is 00 closed, 01 open, or 80 at the end of file reached
+by LINE_INPUT. The name is at +1, the first cluster at +12, the current
+sector at +18 and the file size at +28 (ASM 7168-7177).
+
+```panel
++0=00 CLOSED
++0=01 OPEN
++0=80 END
++1 NAME
++12 CLUSTER
++18 SECTOR
++28 SIZE
+```
+
+#### Four blocks {A-D}
+
 Four of them sit at FB80, FBA0, FBC0 and FBE0 (`SDISKA` to `SDISKD`),
 one per CP/M drive (ASM 7180-7183). `FCB_PTR` at FF08 points to the one
 in use (ASM 7210; CONST 61). A block must not cross a 256-byte page,
@@ -785,17 +847,17 @@ because the firmware adds offsets to its low byte only (ASM 185, 7179).
 See Firmware › Files for the routines.
 
 ```panel
-32 BYTES
-+0 STATUS
-+1 NAME 11
-+28 SIZE
-FB80 DISK A
-FF08 FCB_PTR
-NO PAGE
- CROSSING
+FB80 A
+FBA0 B
+FBC0 C
+FBE0 D
+FF08 CURRENT
+IN ONE PAGE
 ```
 
 ### LEDs {LEDS}
+
+<!-- ops: pC6 -->
 
 The SIO board has three LEDs: one lit while the card is selected, wired
 to the card select; one for writes, which software lights; and a spare
@@ -804,9 +866,11 @@ to the card select; one for writes, which software lights; and a spare
 333, 6414-6415, 6596-6600).
 
 ```panel
-ACCESS /CS
-WRITE C6
-SPARE
+3 LEDS
+ACCESS: CS
+WRITE: C6
+C6=0 ON
+1 SPARE
 ```
 
 ## Front panel {PANEL}
@@ -817,11 +881,9 @@ what each column should show in eight bytes of RAM and writes the next
 one to port 40 at every tic (ASM 3934-3938, 3981-3990).
 
 ```panel
-FFE0-FFE6
- DIGITS
-FFE7 LEDS
-1 COLUMN
- PER TIC
+8 COLUMNS
+1 PER TIC
+AT FFE0
 ```
 
 ### Display {DIGITS}
@@ -846,11 +908,12 @@ see Firmware › LED and keys.
 
 ```panel
 FFE0 D1
- ...
+D1 LEFT
 FFE6 D7
 FFE7 LEDS
-80 = BLANK
-BIT7 = 1
+BLANK=80
+BIT 7=1
+A=0 CALL 00BC
 ```
 
 ### Segments {SEGS}
@@ -885,14 +948,14 @@ bit 7 set:
 (ASM 7064-7065, 7070-7071.) Tables › Font has every character.
 
 ```panel
-A BIT4
-B BIT3
-C BIT6
-D BIT0
-E BIT1
-F BIT2
-G BIT5
-0=DF 1=C8
+A BIT 4
+B BIT 3
+C BIT 6
+D BIT 0
+E BIT 1
+F BIT 2
+G BIT 5
+BIT 7=1
 ```
 
 ### Annunciators {LIGHTS}
@@ -920,13 +983,14 @@ from `ANBAR_DEF` (FFB3) whenever a keypad command times out (ASM
 4239-4240, 7315).
 
 ```panel
-B0 BEEPER
-B1 RUN
-B2 MONITOR
-B3 OUTPUT
-B4 ALTER
-B5 ADDRESS
-B6 REGISTER
+AT FFE7
+BIT 0 BEEPER
+BIT 1 RUN
+BIT 2 MONITOR
+BIT 3 OUTPUT
+BIT 4 ALTER
+BIT 5 ADDRESS
+BIT 6 REGISTER
 ```
 
 ### Font {FONT}
@@ -946,9 +1010,11 @@ n, O and o, T and t, U and u. K, M, V, W and X have no good shape; V
 and W draw as U (ASM 7074-7081). Tables › Font lists them all.
 
 ```panel
-2900 HEX 0-F
-2920 ASCII
+2900 0-F
+2920 20-7F
 2900+CHAR
+BIT 7=1
+V,W LIKE U
 ```
 
 ### Keypad {PAD}
@@ -979,10 +1045,12 @@ waits 20 tics before the next sweep, about every 29 ms (ASM 4041-4077,
 ```panel
 2 ROWS
 8 COLUMNS
-ROW0 0-7
-ROW1 8-E
+ROW 0 0-7
+ROW 1 8-E
 F OWN LINE
 F+0 RESET
+SWEEP 29 MS
+3 SWEEPS SAME
 ```
 
 ### Key codes {CODES}
@@ -1010,12 +1078,13 @@ Codes reach it only after `LED_UPDATE` (00BC) has pointed key events at
 it (ASM 6924-6929); see Firmware › LED and keys.
 
 ```panel
-00 NONE
-80-8F 0-F
-9N F+KEY
-FFC1 MODE
- 90 SHIFT
- 8F HEX
+0-F 80-8F
+F+N 9N
+NONE 00
+FFC1=90 SHIFT
+FFC1=8F HEX
+CALL 00B9
+Z=NONE
 ```
 
 ### Beeper {BEEP}
@@ -1028,10 +1097,11 @@ A in that count, so A sets the length of a beep in sweeps of about
 29 ms (ASM 6918-6919).
 
 ```panel
-FFE7 BIT0
-FFB2 COUNT
 CALL 005A
- A=LENGTH
+A=TIME
+1=29 MS
+FFE7 BIT 0
+FFB2 COUNT
 ```
 
 ### Without the panel {NO FP}
@@ -1047,11 +1117,12 @@ Port 40 is then a free 7-bit output and input port, with bit 7 still
 the serial line (MAN p.4-5).
 
 ```panel
-NO TIMER
+NO INT
 NO TICS
 NO STEP
-PORT 40
- FREE
+NO CTRL-C
+NO DELAY_A
+PORT 40 FREE
 ```
 
 ## Timer {TICS}
@@ -1061,8 +1132,7 @@ firmware's interrupt handler uses it to scan the display and keypad,
 count tics, and watch the running program.
 
 ```panel
-1.024 MS
-4096 T
+1 MS
 RST 38
 ```
 
@@ -1078,10 +1148,12 @@ The handler adds one to the 16-bit `TicCounter` at FFF0 at every tic
 uses it (ASM 2134-2140).
 
 ```panel
-4096 T
-1.024 MS
-IN 40 BIT6
-FFF0 TICS
+4096T
+1 MS
+IM 1
+IN 40 BIT 6
+OUT 40 CLEARS
+FFF0 COUNT
 ```
 
 ### Two sources {SOURCE}
@@ -1093,12 +1165,11 @@ high, or else just clears the request (ASM 6985-6997). A start bit wins
 over the timer (ASM 6992).
 
 ```panel
-RX BIT7=0
- RECEIVE
-BIT6=1
- TIMER
-FB2A
- DISPATCH
+IN 40
+BIT 7=0 RX
+BIT 6=1 TIMER
+RX 1ST
+ISR AT FB2A
 ```
 
 ### Cost {COST}
@@ -1109,6 +1180,7 @@ a register, about 13% of the processor; plain tics take about 463 T
 program run that much slower while interrupts are on.
 
 ```panel
-ABOUT 13%
-515 T/TIC
+13 PERCENT
+515T A TIC
+463T PLAIN
 ```
