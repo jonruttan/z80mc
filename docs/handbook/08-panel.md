@@ -12,10 +12,10 @@ HEX EDITOR
 AND DEBUGGER
 7 = HELP ON
 THIS VIEW
-F+7 WHERE
+F7 WHERE
 KEYS ARE HEX
-F+C NEXT ONE
-F+5 MENU
+FC NEXT ONE
+F5 MENU
 ```
 
 ## Byte view {BYTE}
@@ -27,19 +27,19 @@ a byte and move on. Commands are a key with F.
 8600 3E =
 ADDR, BYTE
 0-F TYPE IT
-F+6 NEXT
-F+4 BACK
-F+2 16 ON
-F+8 16 BACK
-F+1 GO TO
-F+3 UNDO
-F+5 MENU
-F+7 HELP
-F+9 BREAKPT
-F+A FIND AGN
-F+B GO BACK
-F+C NEXT ONE
-F+D FOLLOW
+F6 NEXT
+F4 BACK
+F2 16 ON
+F8 16 BACK
+F1 GO TO
+F3 UNDO
+F5 MENU
+F7 HELP
+F9 BREAKPT
+FA FIND AGN
+FB GO BACK
+FC NEXT ONE
+FD FOLLOW
 A JP OR CALL
 ```
 
@@ -55,7 +55,7 @@ THE ADDRESS
 _ = NOT A
 CHARACTER
 KEYS AS BYTE
-F+2 F+8 = 7
+F2 F8 = 7
 HOLD F: SEE
 THE ADDRESS
 ```
@@ -70,9 +70,9 @@ end of the line.
 LINES OF TXT
 MENU: EDIT,
 LINES
-F+2 LINE ON
-F+8 LINE UP
-F+6 F+4 CHAR
+F2 LINE ON
+F8 LINE UP
+F6 F4 CHAR
 TOP BAR =
 LINE'S END
 TWO BARS =
@@ -129,7 +129,7 @@ A KEY STOPS
 5 MENU
 B CODE VIEW
 C BYTE VIEW
-F+4 F+6 MOVE
+F4 F6 MOVE
 A STEP SKIPS
 DI
 BREAKPOINTS:
@@ -163,7 +163,7 @@ marks the item's place in its list, and its lower-right segment is lit
 when the item has a list of its own.
 
 ```panel
-F+5 OPENS IT
+F5 OPENS IT
 8 2 UP, DOWN
 6 INTO
 4 OUT
@@ -205,9 +205,9 @@ IS HERE
 TO: END IS
 HERE
 FILL: BY 00
-COPY: TO HERE
+COPY: HERE
 DIFF: WITH
-HERE, GOES TO
+HERE, GO TO
 1ST THAT
 DIFFERS
 SUM: SU 1234
@@ -224,14 +224,14 @@ text as it goes in.
 BYTE: BY 00
 STRING: TYPE
 ITS BYTES
-F+4 RUB OUT
-F+D FIND IT
-F+B CANCEL
+F4 RUB OUT
+FD FIND IT
+FB CANCEL
 NONE TYPED:
 NEXT STRING
 THERE IS
 AGAIN: AS A
-OR F+A
+OR FA
 ```
 
 ## Run {RUN}
@@ -270,7 +270,7 @@ PORT: BIT,
 ACE OR BOTH
 BAUD: ACE
 BEEP: ON OFF
-BOOT: SD CARD
+BOOT: SD
 RESET: HARD
 END: TO THE
 MONITOR
@@ -284,7 +284,7 @@ goes on to the right.
 ```panel
 2 8 LINES
 6 4 SLIDE
-F+6 F+4 BY 1
+F6 F4 BY 1
 5 B BACK
 F LEAVE
 HOLD F: LINE
@@ -296,9 +296,9 @@ OF HOW MANY
 ```panel
 AD 8600
 0-F DIGITS
-F+4 RUB OUT
-F+D TAKE IT
-F+B CANCEL
+F4 RUB OUT
+FD TAKE IT
+FB CANCEL
 ```
 
 ## Lamps {LEDS}
@@ -323,10 +323,10 @@ F shifts the key pressed with it, and is the digit F when pressed and
 let go on its own. It can stay down across several shifted keys.
 
 ```panel
-F+KEY SHIFTS
+F AND A KEY
 F ALONE = F
 STAYS DOWN
 ACROSS KEYS
-F+0 RESET
-F+E MONITOR
+F0 RESET
+FE MONITOR
 ```
