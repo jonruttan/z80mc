@@ -2188,7 +2188,79 @@ BITSTUB		DB	0CBH,40H	;written by MKBIT
 ;----------------------------------------------------------------------
 ; The routines that are not instructions.  HL = Y (or X), DE = X.
 
-PPROD		LD	B,H
+; Z when the sums are fixed point: the q line, at 16 bits.
+ISFIX		LD	A,(CLINE)
+		CP	L_Q
+		RET	NZ
+		LD	A,(CSIZE)
+		CP	16
+		RET
+
+; HL and DE without their signs.  DSGNF bit 0: they differed; bit 1: HL
+; was negative.
+FIXABS		XOR	A
+		LD	(DSGNF),A
+		BIT	7,H
+		JR	Z,FIXABS1
+		CALL	NEGHL
+		LD	A,3
+		LD	(DSGNF),A
+FIXABS1		BIT	7,D
+		RET	Z
+		EX	DE,HL
+		CALL	NEGHL
+		EX	DE,HL
+		LD	A,(DSGNF)
+		XOR	1
+		LD	(DSGNF),A
+		RET
+
+; HL with its sign from DSGNF bit 0; CY when B says it did not fit.
+FIXOUT		LD	A,H
+		AND	80H
+		OR	B
+		LD	B,A
+		LD	A,(DSGNF)
+		RRA
+		CALL	C,NEGHL
+		LD	A,B
+		OR	A
+		RET	Z
+		SCF
+		RET
+
+; 8.8 times 8.8 is 16.16: the middle two bytes are the 8.8.
+PPRODQ		CALL	FIXABS
+		LD	B,H
+		LD	C,L
+		CALL	MUL16
+		LD	B,D
+		LD	L,H
+		LD	H,E
+		JR	FIXOUT
+
+; 8.8 over 8.8: the one on top goes up eight places first.
+PDIVQ		LD	A,D
+		OR	E
+		JP	Z,OPFAIL
+		CALL	FIXABS
+		LD	B,D
+		LD	C,E
+		XOR	A
+		LD	(DIVQ),A
+		LD	(DIVQ+1),HL
+		LD	(DIVQ+3),A
+		CALL	DIV32
+		LD	HL,(DIVQ+2)
+		LD	A,H
+		OR	L
+		LD	B,A
+		LD	HL,(DIVQ)
+		JR	FIXOUT
+
+PPROD		CALL	ISFIX
+		JR	Z,PPRODQ
+		LD	B,H
 		LD	C,L
 		CALL	MUL16		;DE:HL
 		LD	A,D
@@ -2203,7 +2275,9 @@ PPROD		LD	B,H
 PPROD1		SCF
 PPROD2		RET
 
-PDIV		CALL	PDIVIDE
+PDIV		CALL	ISFIX
+		JR	Z,PDIVQ
+		CALL	PDIVIDE
 		LD	HL,(DIVQ)
 		LD	A,(DSGNF)
 		RRA
@@ -2225,9 +2299,12 @@ PDIVIDE		LD	A,D
 		JR	Z,PDIVERR
 		XOR	A
 		LD	(DSGNF),A
-		LD	A,(CLINE)
+		LD	A,(CLINE)	;and on the fixed point line, for rESt
 		CP	L_D
+		JR	Z,PDIVS
+		CP	L_Q
 		JR	NZ,PDIVU
+PDIVS
 		CALL	SIGNED
 		JR	Z,PDIV1
 		CALL	NEGHL
@@ -4438,7 +4515,7 @@ HL_O		DB	"o  oCtAL",0,"bYtE bY bYtE",0,"377 377",0,"F8 F2 bASE",0,"d MorE HELP",
 HL_F		DB	"F  FLAGS",0,"S 2 h P n C",0,"C FLiPS CArrY",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_C		DB	"C  CHAr",0,"LoU bYtE",0,"itS CodE And",0,"CHArACtEr",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_I		DB	"i  inStruCtion",0,"X AS An oPCodE",0,"And itS bYtE",0,"Jr GoES FroM Y",0,"F4 F6 SLidE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
-HL_Q		DB	"q  8.8 FiXEd",0,"16 bit onLY",0,"tYPE 0-9",0,"F Point E SiGn",0,"1 F 5 iS 0180",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_Q		DB	"q  8.8 FiXEd",0,"16 bit onLY",0,"tYPE 0-9",0,"F Point E SiGn",0,"1 F 5 iS 0180",0,"A Add b Sub",0,"C Prod d div",0,"in 8.8",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 
 H_ARITH		DB	"AritHnEtiC",0,"6 GoES in",0,0
 H_LOGIC		DB	"LoGiC",0,"6 GoES in",0,0
@@ -4545,8 +4622,8 @@ H_BASE		DB	"X in HEX dEC",0,"bin oct ...",0,"or F8 F2",0,0
 H_SIZE		DB	"uord SiZE",0,"16 or 8 bit",0,0
 H_ADD		DB	"Y + X",0,"8  Add A,X",0,"16 Adc hL,dE",0,"C CLEAr FirSt",0,0
 H_SUB		DB	"Y - X",0,"8  Sub X",0,"16 Sbc hL,dE",0,"C CLEAr FirSt",0,0
-H_PROD		DB	"Y tinES X",0,"C  it did",0,"not Fit",0,0
-H_DIV		DB	"Y / X",0,"unSiGnEd",0,"on d: SiGnEd",0,"touArd 0",0,0
+H_PROD		DB	"Y tinES X",0,"C  it did",0,"not Fit",0,"on q: 8.8",0,0
+H_DIV		DB	"Y / X",0,"unSiGnEd",0,"on d: SiGnEd",0,"touArd 0",0,"on q: 8.8",0,0
 H_REST		DB	"Y nod X",0,"uhAt div",0,"LEAVES",0,"on d: SiGnEd",0,0
 H_NEG		DB	"0 - X",0,"8  nEG",0,0
 H_ABS		DB	"X uithout",0,"itS SiGn",0,0
