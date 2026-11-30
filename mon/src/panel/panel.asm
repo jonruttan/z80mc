@@ -111,6 +111,8 @@ START1		XOR	A
 		LD	(LOOKV),A
 		LD	(LOMODE),A
 		LD	(LOPAGE),A
+		LD	(RNGSET),A
+		LD	(FILLB),A
 		INC	A
 		LD	(BEEPON),A
 		XOR	A
@@ -1680,7 +1682,7 @@ M_SYS		DB	8
 		DW	SYS
 		DB	"End   "
 
-M_EDIT		DB	6
+M_EDIT		DB	7
 		DB	K_DO
 		DW	BYTEV
 		DB	"bYtE  "
@@ -1699,6 +1701,29 @@ M_EDIT		DB	6
 		DB	K_DO
 		DW	UNDO
 		DB	"undo  "
+		DB	K_SUB
+		DW	M_RANGE
+		DB	"rAnGE "
+
+M_RANGE		DB	6
+		DB	K_DO
+		DW	RFROM
+		DB	"From  "
+		DB	K_DO
+		DW	RTO
+		DB	"to    "
+		DB	K_DO
+		DW	RFILL
+		DB	"FiLL  "
+		DB	K_DO
+		DW	RCOPY
+		DB	"coPY  "
+		DB	K_DO
+		DW	RDIFF
+		DB	"diFF  "
+		DB	K_DO
+		DW	RSUM
+		DB	"SuM   "
 
 M_FIND		DB	3
 		DB	K_DO
@@ -1757,6 +1782,7 @@ L_AD		DB	"Ad"
 		INCLUDE	"debug.asm"
 		INCLUDE	"find.asm"
 		INCLUDE	"sys.asm"
+		INCLUDE	"range.asm"
 
 ; The firmware's font, ASCII 20-7F (ZMCV15.ASM 7070), bits 0-6 the
 ; segments D E F B A G C, bit 7 the TX line.

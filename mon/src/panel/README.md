@@ -7,7 +7,7 @@ firmware (`VLED_UPDATE` with A = 0) and draws every digit itself.
 It has the byte, text and code views (with a disassembler, `dis.asm`),
 address entry, undo, finding bytes and strings (`find.asm`), the menu
 tree, HELP from the SD card (`help.asm`), the machine's settings
-(`sys.asm`), and a debugger (`debug.asm`): stepping, breakpoints, the
+(`sys.asm`), filling, copying and comparing a range (`range.asm`), and a debugger (`debug.asm`): stepping, breakpoints, the
 registers, tracing. The chooser, notes and the
 extra lines come next.
 
@@ -108,7 +108,18 @@ where the item is:
 
 with the lower-right segment lit when the item has a sub-menu.
 
-- Edit: bYtE, AScii, LinES and diS (the views), Goto, undo
+- Edit: bYtE, AScii, LinES and diS (the views), Goto, undo, and rAnGE:
+  - From, to: set an end of the range to the address being looked at;
+    both ends are in it
+  - FiLL: `by 00`, a byte to fill it with
+  - coPY: copy it to the address being looked at; the two may overlap
+  - diFF: compare it with the bytes from the address being looked at;
+    it goes to the first that differs, or says `SAME`
+  - SuM: its bytes added up, `Su 0AA0`
+
+  A fill or a copy cannot be undone, so it writes only above the panel
+  and below the firmware's RAM (FB00), or in the low RAM when the views
+  are set to it; otherwise it says why (`PAnEL`, `SYS rAM`, `in roM`).
 - Find:
   - bYtE: `by 00`, a byte to look for
   - StrinG: a string, typed as its bytes, two digits each, which show as

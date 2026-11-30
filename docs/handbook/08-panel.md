@@ -186,6 +186,32 @@ LINES DIS:
 THE VIEWS
 GOTO
 UNDO
+RANGE: FILL,
+COPY, DIFF
+```
+
+## A range {RANGE}
+
+A range of memory, from one address to another with both included, set
+at the address being looked at. A fill or a copy cannot be undone, so it
+writes only above the panel and below FB00, or in the low RAM when the
+views are set to it.
+
+```panel
+MENU: EDIT,
+RANGE
+FROM: START
+IS HERE
+TO: END IS
+HERE
+FILL: BY 00
+COPY: TO HERE
+DIFF: WITH
+HERE, GOES TO
+1ST THAT
+DIFFERS
+SUM: SU 1234
+NO UNDO
 ```
 
 ## Find {FIND}
