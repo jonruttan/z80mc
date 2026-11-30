@@ -6,8 +6,9 @@ firmware (`VLED_UPDATE` with A = 0) and draws every digit itself.
 
 It has the byte, text and code views (with a disassembler, `dis.asm`),
 address entry, undo, finding bytes and strings (`find.asm`), the menu
-tree, HELP from the SD card (`help.asm`), and a debugger (`debug.asm`):
-stepping, breakpoints, the registers, tracing. The chooser, notes and the
+tree, HELP from the SD card (`help.asm`), the machine's settings
+(`sys.asm`), and a debugger (`debug.asm`): stepping, breakpoints, the
+registers, tracing. The chooser, notes and the
 extra lines come next.
 
 ## Build
@@ -123,7 +124,23 @@ with the lower-right segment lit when the item has a sub-menu.
   stack: a key stops it, a RET comes back), dEbuG (the debug view, with
   PC at the address), HErE (run to the address), trAcE, SPY (trace until
   the byte at the address changes), bPtS (the breakpoints; D or 5 clears
-  one, 6 shows its code), SYS (back to the monitor, as F+E does)
+  one, 6 shows its code)
+- SYS: the machine's settings. A setting opens on the value it has now;
+  D or 5 on another value sets it.
+  - Lo: what the views see at 0000-7FFF, the ROM or the RAM under it
+  - PAGE: which of the SIO board's 16 pages of RAM that is
+  - Port: the console: bit (the bit-banged line), AcE, or both
+  - bAud: the ACE's speed, 1200 to 115200
+  - bEEP: the key beep, on or oFF
+  - boot: start the SD card, as the monitor's S does
+  - rESEt: a hard reset
+  - End: back to the monitor, as F+E does
+
+  Lo and PAGE are the monitor's own settings and stay in step with it.
+  They change what the byte, text, line and code views read and write
+  and what Find searches; in the byte view an `r` after the address,
+  `0100r3E`, marks the RAM. The debugger, and a program it runs, stay on
+  the ROM.
 
 - HELP: every `NAME.HLP` in the SD card's root directory (the handbook
   makes them, `docs/handbook/README.md`). `PANEL.HLP` is the panel's own
