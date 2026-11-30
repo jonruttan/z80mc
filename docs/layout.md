@@ -15,6 +15,7 @@ resources/           others' work, exactly as published
 roms/src/NAME/       firmware for the card's ROM
 cpm/src/NAME/        CP/M programs
   include/           includes the CP/M programs share
+mon/src/NAME/        programs run from the v1.5 monitor, loaded at 8000
 tools/src/NAME/      programs that run on the host
 lib/src/NAME/        Z80 routines for any program to include
 ```
@@ -39,7 +40,7 @@ the original.
 
 ## Our work: KIND/src/NAME
 
-- `KIND` is the kind of thing: `roms`, `cpm`, `tools` or `lib`. A new
+- `KIND` is the kind of thing: `roms`, `cpm`, `mon`, `tools` or `lib`. A new
   kind gets a new top-level folder in the same shape.
 - `NAME` is one program, or one firmware line, with all its sources in
   its own folder.
