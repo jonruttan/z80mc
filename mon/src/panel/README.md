@@ -4,19 +4,25 @@ The front panel as a hex editor: the keypad and the seven digits, run
 from the v1.5 monitor. It takes the keys and the display from the
 firmware (`VLED_UPDATE` with A = 0) and draws every digit itself.
 
-So far it has the byte view, the code view with its disassembler
-(`dis.asm`), address entry, undo and the menu tree. The chooser, notes,
-the extra lines and HELP come next, after the design worked out in the
-browser mock.
+It has the byte, text and code views (with a disassembler, `dis.asm`),
+address entry, undo, finding bytes and strings (`find.asm`), the menu
+tree, HELP from the SD card (`help.asm`), and a debugger (`debug.asm`):
+stepping, breakpoints, the registers, tracing. The chooser, notes and the
+extra lines come next.
 
 ## Build
 
-    asmx -e -w -C Z80 -o panel.hex panel.asm
+    x -l asm -- -C Z80 -o panel.hex panel.asm
+
+with [x-asm](https://github.com/jonruttan/x-asm). ASMX makes the same
+file, and a listing:
+
+    asmx -e -w -C Z80 -o panel.hex -l panel.lst panel.asm
 
 ## Run
 
 On the card, or in x-z80mc: send `panel.hex` with the monitor's `H`, then
-`G8000`.
+`G8000`; or put it on the SD card and name it at the firmware's SD menu.
 
     x -l z80mc -- -B resources/roms/v15/ZMCV15.HEX
 
@@ -30,33 +36,49 @@ Byte view, `8600 3E`: the address and the byte there.
 | Keys | |
 |---|---|
 | 0-F | type a byte: two digits store it and move on |
-| F+2, F+6, F+A | next byte |
+| F+2, F+6 | next byte |
+| F+A | find again |
 | F+8, F+4 | previous byte |
 | F+1 | go to an address |
 | F+3 | undo the last change (64 are kept); it says how many are left |
-| F+5 | follow a jump, call or restart |
+| F+5 | the menu |
 | F+B | drop a half-typed byte, or come back from a jump followed |
-| F+C | the code view |
-| F+D | the menu |
+| F+C | the next view: byte, text, code, debug, and round |
+| F+D | follow a jump, call or restart |
 
 Code view, `8000 LD SP,9047`: the address and the instruction there.
 Every key is a command, with F or without.
 
 | Keys | |
 |---|---|
-| 2, A | the next instruction |
+| 2 | the next instruction |
+| A | find again |
+| 9 | set or clear a breakpoint here |
 | 8 | the one before: the one come down from, or else a guess |
 | 6, 4 | slide the line; it stops at its end, and moving on keeps the slide but no further than the instruction's start |
-| 5 | follow a jump, call or restart; it says `-> 0010` |
+| D | follow a jump, call or restart; it says `-> 0010` |
 | B | come back from it; 16 are kept |
 | E | mark this place; 0 goes to the mark |
-| C | the byte view |
-| 1, 3, D | go to, undo, the menu |
+| C | the next view |
+| 1, 3, 5 | go to, undo, the menu |
 
 The disassembler writes Zilog mnemonics with hex numbers and no suffix,
 and JR and DJNZ with where they go. O and I are drawn o and i so they
 don't read as 0 and 1. A DD or FD prefix on an instruction that does not
 use HL shows as a one-byte `NOP*`.
+
+Text view, `Hello t`: memory as seven characters from the address, with
+the byte view's keys; the entry and code lamps are both lit. A byte that
+is no character shows as a low bar, and half a byte typed shows as the
+byte view shows it.
+
+Line view, `Hello t`: the text view for a block of text with line ends,
+opened from the menu at the block's start; the entry, code and menu
+lamps are lit. It shows from the address to the end of the line. F+2 and
+F+8 go to the next line and the one before (or this one's start), F+6
+and F+4 along it, and typing changes the text as in the byte view. A
+line ends at a line feed, shown as an upper bar; the block ends at a 00
+or 1A, shown as an upper and a lower bar.
 
 Address entry, `Ad 8600`: 0-F type it, F+4 rubs out a digit, F+D takes
 it, F+B cancels.
@@ -74,9 +96,75 @@ from the top, F leaves. The left digit marks where the item is:
 
 with the lower-right segment lit when the item has a sub-menu.
 
-- Edit: bYtE (the byte view), diS (the code view), Goto, undo
-- run: Go (calls the code at the address; a RET comes back), SYS (back
-  to the monitor, as F+E does)
+- Edit: bYtE, AScii, LinES and diS (the views), Goto, undo, and Find:
+  - bYtE: `by 00`, a byte to look for
+  - StrinG: a string, typed as its bytes, two digits each, which show as
+    text as they go in; F+4 rubs one out, F+D looks for it, F+B cancels.
+    With nothing typed, F+D looks for the next string there is: four or
+    more characters in a row
+  - AGAin: the next one, as A does
+
+  A search runs from the byte after the address round to the address
+  again, and says `nonE` when there is none. A string found shows in the
+  text view.
+- run: Go (calls the code at the address; a RET comes back), dEbuG (the
+  debug view, with PC at the address), trAcE, SPY (trace until the byte
+  at the address changes), bPtS (the breakpoints; D or 5 clears one),
+  SYS (back to the monitor, as F+E does)
+
+- HELP: every `NAME.HLP` in the SD card's root directory (the handbook
+  makes them, `docs/handbook/README.md`). The menu walks the headings; D
+  or 5 on a heading reads its text, and 6 does too when there are no
+  headings under it.
+
+Reading, `A = ACC`: a heading's text, a line on all seven digits, with
+the menu and code lamps both lit.
+
+| Keys | |
+|---|---|
+| 2, 8 | the next line, the one before |
+| 6, 4 | slide a long line a window; with F, a character |
+| 4 at the line's start, 5, B | back to the heading |
+| F | leave the menu |
+
+## Debugging
+
+Debug view, `b004 CALL b017`: the instruction at PC, with the run and
+code lamps lit. The program's registers are the ones the monitor shows.
+
+| Keys | |
+|---|---|
+| 6 | step into: one instruction |
+| 2 | step over: a call, restart or repeating instruction runs to its end |
+| 4 | step out: trace until this routine returns |
+| D | run, until a breakpoint, a key, or the program returns |
+| A | trace: step after step, showing each, until a key or a breakpoint |
+| 8 | the registers |
+| 9 | set or clear a breakpoint at PC |
+| 1 | set PC |
+| F+4, F+6 | slide the line |
+| 5, B, C | the menu, the code view at PC, the byte view |
+
+The registers are a list: 8 and 2 move, D or 5 changes the one shown, B
+or 4 goes back. It opens on the first one the last step changed. After
+the registers come the flags, `FSZ-P-C`, a letter for each one set, and
+the top four words of the stack, `S0 b007`.
+
+A step is timed against the card's 1 ms interrupt, as the monitor's own
+is, so it works in ROM as well as RAM; the first step times itself, to
+the clock cycle, on a row of NOPs. A trace does about 500 instructions a second. What to know:
+
+- The program's stack must be in RAM, since every interrupt uses it. It
+  starts with one of the panel's, with a return to the panel on it.
+- A step does not go through DI: a DI is stepped over without being run.
+  A run does run it, and then no key can stop the program.
+- A breakpoint is a CALL written over three bytes of the program while
+  it runs, so breakpoints are for RAM; up to 8. Step over in ROM traces
+  instead.
+- The card's interrupt uses HL', so HL' does not last, here or anywhere.
+
+F can stay down between shifted keys: it only counts as F when it is
+pressed and let go on its own.
 
 The lamps, left to right: F held, entry, half a byte typed, code view,
 menu, running, and the firmware's beep.
