@@ -625,6 +625,7 @@ function startTyping(type, line) {
   const v = type === 'r' ? real(0) : 0;
   if (C.lift) push(v); else C.x = v;
   C.typing = { type, line, buf: '' };
+  if (line === 'b') C.page = 0;                        // a new number: the cursor at its right
 }
 function endTyping() {
   if (!C.typing) return true;
@@ -679,8 +680,13 @@ function digit(k) {
     if (!t || t.exp) return say('no hEY', 500);
     t.exp = 1; t.mant = C.x; lastE = true; return;
   }
+  if (l === 'b' && (k === 4 || k === 6)) {             // the binary line's cursor: 4 and 6 move it, typing or not
+    if (k === 4 && C.page < pages() - 1) C.page++;
+    if (k === 6 && C.page > 0) C.page--;
+    return;
+  }
   const base = BASE[l];
-  if (!base || k >= base) return say('Err', 500);
+  if (!base || k >= base) return say('no hEY', 500);
   if (!C.typing) { startTyping('w', l); C.lname.w = l; }
   const m = mask();
   if (l === 'o') {
@@ -696,8 +702,11 @@ function digit(k) {
     if (t.exp) t.exp = 2;
     C.x = neg ? (-v) & m : v; return;
   }
+  if (l === 'b') {                                     // a bit goes in at the cursor: those above move up, those below stay
+    const sh = C.page * 4, low = C.x & ((1 << sh) - 1);
+    C.x = ((((C.x >>> sh) << 1 | k) << sh) | low) & m; return;
+  }
   C.x = (C.x * base + k) & m;
-  if (l === 'b') C.page = 0;                           // the lowest nibble shows while bits are typed
 }
 function rubOut() {
   const t = C.typing;
@@ -705,6 +714,7 @@ function rubOut() {
     t.buf = t.buf.slice(0, -1);
     C.x = t.line === 'o' ? (octValue(t.buf) ?? 0) : real(parseReal(t.buf) || 0); return;
   }
+  if (t.line === 'b') { const sh = C.page * 4, low = C.x & ((1 << sh) - 1); C.x = (((C.x >>> sh) >>> 1) << sh) | low; return; }
   if (t.exp) { t.exp--; if (t.exp) C.x = t.neg ? (-t.mant) & mask() : t.mant; return; }
   if (t.neg) { C.x = (-Math.floor(((-C.x) & mask()) / 10)) & mask(); return; }
   C.x = Math.floor(C.x / BASE[t.line]);
@@ -737,7 +747,7 @@ const OPHELP = {
 };
 const LINEHELP = {
   h: ['hex', 'type 0-f'], u: ['unsigned', 'type 0-9', 'e tens 1e4', 'f point: real', 'a add b sub', 'c prod d div'], d: ['signed', 'type 0-9', 'e sign', 'ee tens 1ee4', 'f point: real', 'a add b sub', 'c prod d div'],
-  b: ['binary', 'type 0 1', 'f4 f6 page'], o: ['octal', 'byte by byte'], r: ['real', '0-9 f point', 'e sign', 'ee exponent', 'then e its sign', 'a add b sub', 'c prod d div'],
+  b: ['binary', 'type 0 1', '4 6 move to', 'a nibble', 'bits go in', 'there', 'f4 rub out'], o: ['octal', 'byte by byte'], r: ['real', '0-9 f point', 'e sign', 'ee exponent', 'then e its sign', 'a add b sub', 'c prod d div'],
   F: ['flags', 's z h p n c'], c: ['lou byte', 'as a char'], i: ['x as opcode', 'bytes'], q: ['8.8 fixed', 'point'],
 };
 const seg7 = t => t.replace(/[a-z]/g, ch => 'bdhinoqrtuy'.includes(ch) ? ch : ch.toUpperCase());

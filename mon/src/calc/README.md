@@ -74,6 +74,13 @@ On `dEC`, `SiGnEd` and `rEAL` the keys A to F are not digits:
 On `HEX` they are all digits. A digit on `FLAGS`, `CHAr` or `FiXEd`
 starts a number on the line last typed on.
 
+## Binary
+
+`b4 0110` is the nibble whose lowest bit is 4. 0 and 1 are the digits.
+4 and 6 move to the nibble above and below, typing or not, and bits go
+in at the nibble shown: those above move along, those below stay. F+4
+rubs out the bit there.
+
 ## Reals
 
 A word on the `rEAL` line shows as it counts, and the first digit starts

@@ -251,11 +251,16 @@ a byte over 377 can't be taken: Enter says `Err`.
 **Binary** doesn't fit on 7 digits, even a byte. The line shows one
 nibble: `b`, the number of the nibble's lowest bit (0 4 8 C), and its
 four bits. F+4 / F+6 page to the higher and lower nibble, like the
-16C's WINDOW. **0 and 1 are its digits**, typed like any other base's:
-each comes in at the right and the rest move up, and the line shows the
-lowest nibble while you type. (It was once a key per bit, key n flipping
-bit n; pressing 1 and getting 2 was a surprise beside every other
-line.) One bit is set or cleared with `bit > SEt` and `rES`.
+16C's WINDOW. **0 and 1 are its digits**, and **4 and 6 are its
+cursor**, typing or not: they move to the nibble above and below, and
+the nibble shown is where bits go in. A bit typed comes in at that
+nibble's right; the bits from there up move along, and the ones below
+stay. At `b0`, where a new number starts, that is typing as in any
+base. F+4 rubs out the bit at the cursor.
+
+So `1 0 1 1`, then 4, then `1 1 0` is 0110 1011: the second three went
+in above the first four. One bit is set or cleared with `bit > SEt` and
+`rES`.
 
 ```
 3E05:   bC 0011    b8 1110    b4 0000    b0 0101

@@ -524,12 +524,13 @@ LEFT		LD	A,(CTYP)
 		CALL	ELINE
 		CP	L_B
 		JR	NZ,LEFTS
-		CALL	NPAGES
+; The binary line's cursor: the nibble above, or below.
+PAGEUP		CALL	NPAGES
 		LD	B,A
 		LD	A,(CPAGE)
 		INC	A
 		CP	B
-		JR	NC,SAYEND
+		RET	NC
 		LD	(CPAGE),A
 		RET
 
@@ -539,9 +540,9 @@ RIGHT		LD	A,(CTYP)
 		CALL	ELINE
 		CP	L_B
 		JR	NZ,RIGHTS
-		LD	A,(CPAGE)
+PAGEDN		LD	A,(CPAGE)
 		OR	A
-		JR	Z,SAYEND
+		RET	Z
 		DEC	A
 		LD	(CPAGE),A
 		RET
@@ -648,6 +649,15 @@ WHY		XOR	A
 DIGIT		CALL	ELINE
 		CP	L_R
 		JP	Z,RDIGIT
+		CP	L_B		;the binary line: 4 and 6 move its cursor,
+		JR	NZ,DIGITA	;typing or not
+		LD	A,B
+		CP	4
+		JP	Z,PAGEUP
+		CP	6
+		JP	Z,PAGEDN
+		LD	A,L_B
+DIGITA
 		CP	L_U		;the decimal lines: A B C D are the sums,
 		JR	Z,DIGIT00	;E the sign and the power of ten, F the
 		CP	L_D		;point
@@ -827,15 +837,42 @@ DIGHEX		CALL	GETX
 
 ; Binary: 0 and 1 come in at the right, as hex digits do, and the line
 ; shows the lowest nibble while they are typed.
-DIGBIN		XOR	A
-		LD	(CPAGE),A
-		CALL	GETX
+DIGBIN		CALL	GETX
+		CALL	BSPLIT
 		ADD	HL,HL
 		LD	A,L
 		OR	B
 		LD	L,A
+		CALL	BJOIN
 		CALL	MASKHL
 		JP	SETX
+
+; The binary line's cursor is the nibble shown: a bit typed goes in at
+; its right, the bits from there up moving along, and those below
+; staying.  BSPLIT: HL = the bits from the cursor up, DE and C the ones
+; below.  BJOIN puts them back.  B is kept.
+BSPLIT		LD	DE,0
+		LD	A,(CPAGE)
+		ADD	A,A
+		ADD	A,A
+		LD	C,A
+		RET	Z
+BSPLIT1		SRL	H
+		RR	L
+		RR	D
+		RR	E
+		DEC	A
+		JR	NZ,BSPLIT1
+		RET
+BJOIN		LD	A,C
+		OR	A
+		RET	Z
+BJOIN1		SLA	E
+		RL	D
+		ADC	HL,HL
+		DEC	A
+		JR	NZ,BJOIN1
+		RET
 
 ; Octal: the digits are kept as typed, three to a byte.
 DIGOCT		LD	A,B
@@ -883,6 +920,7 @@ START2		LD	A,(CLINE)
 		INC	A
 		LD	(CTYP),A
 		XOR	A
+		LD	(CPAGE),A	;a new number: the cursor at its right
 		LD	(DNEG),A
 		LD	(DEXP),A
 		LD	HL,COBUF
@@ -966,9 +1004,11 @@ RUBOUT		LD	A,(CTYP)
 		JR	Z,RUBOCT
 		CP	L_B
 		JR	NZ,RUBDEC
-		CALL	GETX
+		CALL	GETX		;binary: the bit at the cursor goes
+		CALL	BSPLIT
 		SRL	H
 		RR	L
+		CALL	BJOIN
 		JP	SETX
 RUBDEC		LD	A,(DEXP)	;a power of ten goes first: its digit,
 		OR	A		;then its E
@@ -4154,7 +4194,7 @@ LINEHELP	DW	HL_H,HL_U,HL_D,HL_B,HL_O,HL_R,HL_F,HL_C,HL_Q
 HL_H		DB	"h  HEX",0,"tYPE 0-F",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_U		DB	"u  unSiGnEd",0,"tYPE 0-9",0,"E tEnS 1E4",0,"F Point: rEAL",0,"A Add b Sub",0,"C Prod d div",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_D		DB	"d  SiGnEd",0,"tYPE 0-9",0,"E SiGn",0,"EE tEnS 1EE4",0,"F Point: rEAL",0,"A Add b Sub",0,"C Prod d div",0,"F8 F2 bASE",0,"d MorE HELP",0,0
-HL_B		DB	"b  binArY",0,"tYPE 0 1",0,"F4 F6 PAGE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_B		DB	"b  binArY",0,"tYPE 0 1",0,"4 6 MoVE to",0,"A nibbLE",0,"bitS Go in",0,"tHErE",0,"F4 rub out",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_R		DB	"r  rEAL",0,"0-9 F Point",0,"E SiGn",0,"EE EXPonEnt",0,"tHEn E itS SiGn",0,"A Add b Sub",0,"C Prod d div",0,"F4 F6 SLidE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_O		DB	"o  oCtAL",0,"bYtE bY bYtE",0,"377 377",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_F		DB	"F  FLAGS",0,"S 2 h P n C",0,"F8 F2 bASE",0,"d MorE HELP",0,0
@@ -4179,14 +4219,14 @@ HT_KEYS		DB	"PLAin: diGitS",0,"F+d EntEr",0,"F+5 trEE oF oPS",0,"F+A AGAin",0
 		DB	"F+4 F+6 SLidE",0,"F+4 rub out",0,"F+7 HELP",0,"F+9 rECord",0
 		DB	"F+E Monitor",0
 		DB	0
-HT_TYPE		DB	"HEX 0-F",0,"bin 0 1",0,"oct 0-7",0,"dEC SiGnEd rEAL:",0
+HT_TYPE		DB	"HEX 0-F",0,"bin 0 1 4 6",0,"oct 0-7",0,"dEC SiGnEd rEAL:",0
 		DB	"0-9",0,"F Point",0,"E SiGn",0,"EE tEnS 1EE4",0
 		DB	"EEE 1E-4 rEAL",0,"E on A nuMbEr",0,"CHAnGES SiGn",0,"A Add b Sub",0
 		DB	"C Prod d div",0,"F Point on dEC",0,"MAhES A rEAL",0,"on FLAGS CHAr",0
 		DB	"FiXEd A diGit",0,"GoES to tHE",0,"LASt bASE",0
 		DB	0
 HT_BASE		DB	"F+8 F+2 turn",0,"HEX dEC SiGnEd",0,"bin oct rEAL",0,"FLAGS CHAr",0
-		DB	"FiXEd 8.8",0,"LEFt LEttEr",0,"nAMES it",0,"bin: F+4 F+6",0
+		DB	"FiXEd 8.8",0,"LEFt LEttEr",0,"nAMES it",0,"bin: 4 6 MoVE",0
 		DB	"nEXt nibbLE",0,"or trEE: bASE",0
 		DB	0
 HT_STAC		DB	"16 nuMbErS",0,"X iS SHoun",0,"Y bELou it",0,"EntEr LiFtS",0
