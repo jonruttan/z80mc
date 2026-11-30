@@ -20,9 +20,9 @@ Conventions used throughout:
   result" means the flag is computed from the result in the usual way.
 
 ```panel
-Z80
-4 MHZ
-T=250NS
+Z80 CPU
+4 MHZ CLOCK
+1T IS 250 NS
 ```
 
 ## Registers {REGS}
@@ -66,13 +66,13 @@ them a fixed job:
 - DE is the destination pointer of LDI/LDIR/LDD/LDDR.
 
 ```panel
-A ACC
-F FLAGS
-B DJNZ
-C PORT
-BC CNT
-HL PTR
-DE DEST
+A: ACC
+F: FLAGS
+B: DJNZ CNT
+C: IO PORT
+BC: LDIR CNT
+HL: MAIN PTR
+DE: LDIR DEST
 ```
 
 ### Register pairs {PAIRS}
@@ -88,13 +88,12 @@ instruction such as `JP nn` follow the opcode low byte first, so
 `PUSH BC` the byte at SP is C and the byte at SP+1 is B.
 
 ```panel
-BC DE
-HL AF
-B=HI
-C=LO
-LO 1ST
-JP 1234
-C33412
+BC DE HL AF
+AF: PUSH POP
+BC: B IS HIGH
+BC: C IS LOW
+LOW BYTE 1ST
+JP 1234=C33412
 ```
 
 ### Alternate set {ALT}
@@ -118,14 +117,14 @@ millisecond, changes them. BC' and DE' are left alone. See Firmware ›
 Interrupts.
 
 ```panel
-AF' BC'
-DE' HL'
-08 AF'
-D9 EXX
-4T
-FLAGS -
-ISR AF'
-ISR HL'
+ALT: AF' BC'
+ALT: DE' HL'
+EX AF,AF' 08
+EX AF,AF' 4T
+EXX D9 4T
+EXX NO FLAGS
+ISR USES AF'
+ISR USES HL'
 ```
 
 ### IX and IY {IX IY}
@@ -147,13 +146,12 @@ SBC HL, and all ED-prefixed instructions (block moves, block I/O, RLD
 and RRD) work on HL only.
 
 ```panel
-16 BIT
-(IX+D)
-D -128
-TO 127
-DD IX
-FD IY
-+1B +4T
+IX IY 16 BIT
+(IX+D) OPERAND
+D: -128 TO 127
+DD IS FOR IX
+FD IS FOR IY
+DD FD +1B +4T
 ```
 
 ### SP {SP}
@@ -169,10 +167,10 @@ stored with `LD (nn),SP`. `EX (SP),HL` swaps HL with the word on top of
 the stack without moving SP.
 
 ```panel
-TOP ADR
-GOES DN
-PUSH -2
-POP +2
+SP=LAST PUSHED
+SP GOES DOWN
+PUSH: SP-2
+POP: SP+2
 ```
 
 ### PC {PC}
@@ -192,11 +190,10 @@ disables interrupts and jumps to its start-up code at 0100 (ASM 359-362,
 420-425).
 
 ```panel
-PC=NEXT
-RESET 0
-GET PC:
-CALL
-POP HL
+PC=NEXT BYTE
+RESET: PC=0000
+CALL,POP HL=PC
+0000=ROM ENTRY
 ```
 
 ### I and R {I R}
@@ -220,12 +217,13 @@ The firmware reads I and R when it is entered and shows them as the
 register pair IR (ASM 452-456, 1688).
 
 ```panel
-I: IM 2
-R +1 M1
-LD A,I
-LD A,R
-9T
-P=IFF2
+I: IM 2 PAGE
+R: +1 EACH M1
+LD A,I ED 57
+LD A,R ED 5F
+LD A,I 9T
+LD A,R 9T
+LD A,I: P=IFF2
 ```
 
 ### At reset {RESET}
@@ -239,12 +237,12 @@ so that a program stopped by a reset can be examined (ASM 147-149,
 422-459), and then selects interrupt mode 1 itself (ASM 425).
 
 ```panel
-PC=0000
-I=0 R=0
-DI
-IM 0
-REST ?
-ROM IM1
+RESET: PC=0000
+RESET: I=0 R=0
+RESET: DI
+RESET: IM 0
+REST NOT SET
+ROM SETS IM 1
 ```
 
 ## Flags {FLAGS}
@@ -260,9 +258,9 @@ Four of them can be tested by conditional jumps, calls and returns: S,
 Z, P/V and C. H and N exist for DAA and are not tested directly.
 
 ```panel
-7 SZ-H
-3 -PNC
-CC SZPC
+F: SZ-H-PNC
+JP CC: S Z P C
+H N: FOR DAA
 ```
 
 ### Layout {LAYOUT}
@@ -280,14 +278,14 @@ To see F as a byte, push it: `PUSH AF` then `POP HL` leaves the flags
 in L.
 
 ```panel
-7 S
-6 Z
-5 -
-4 H
-3 -
-2 P/V
-1 N
-0 C
+BIT 7 S
+BIT 6 Z
+BIT 5 NO FLAG
+BIT 4 H
+BIT 3 NO FLAG
+BIT 2 P/V
+BIT 1 N
+BIT 0 C
 ```
 
 ### Sign {S}
@@ -302,10 +300,10 @@ and DEC, the CB rotates and shifts, ADC/SBC HL, DAA, NEG, RLD/RRD,
 accumulator rotates (RLCA...) keep it.
 
 ```panel
-S=BIT 7
-1=NEG
-P: S=0
-M: S=1
+S=RESULT BIT 7
+S=1 NEGATIVE
+JP P IF S=0
+JP M IF S=1
 ```
 
 ### Zero {Z}
@@ -329,13 +327,13 @@ LOOP:   ...
 ```
 
 ```panel
-1=ZERO
-Z NZ
-BIT 0=Z
-CPI HIT
-INI B=0
-DEC16 -
-INC16 -
+Z SET IF 0
+JP Z, JP NZ
+BIT: Z=1 IF 0
+CPI: Z IF SAME
+INI: Z IF B=0
+DEC BC: Z SAME
+INC BC: Z SAME
 ```
 
 ### Half carry {H}
@@ -347,13 +345,12 @@ correct a BCD result; nothing else reads it. AND sets it to 1; OR, XOR
 and the shifts clear it. There is no condition for it.
 
 ```panel
-3 TO 4
-HL: 11
-FOR DAA
-AND=1
-OR=0
-XOR=0
-NO CC
+H=CARRY BIT 3
+ADD HL: BIT 11
+H IS FOR DAA
+AND H=1
+OR XOR: H=0
+NO JP ON H
 ```
 
 ### Parity/overflow {P}
@@ -374,14 +371,14 @@ The conditions are **PE** (P/V=1, parity even or overflow) and **PO**
 (P/V=0).
 
 ```panel
-AND PAR
-1=EVEN
-ADD OFL
-7F+1: 1
-LDI: BC
-I: IFF2
-PE=1
-PO=0
+AND P=PARITY
+P=1 IF EVEN
+ADD P=OVERFLOW
+7F+01: P=1
+LDI P=BC NOT 0
+LD A,I: P=IFF2
+JP PE IF P=1
+JP PO IF P=0
 ```
 
 ### Subtract {N}
@@ -393,10 +390,10 @@ the logical operations and the rotates clear it. There is no condition
 for it.
 
 ```panel
-1=SUB
-0=ADD
-FOR DAA
-NO CC
+N=1 AFTER SUB
+N=0 AFTER ADD
+N IS FOR DAA
+NO JP ON N
 ```
 
 ### Carry {C}
@@ -410,14 +407,14 @@ count with INC/DEC while carrying with ADC. The conditions are **C** and
 **NC**.
 
 ```panel
-CARRY 7
-BORROW
-CP LESS
-AND=0
-SCF=1
-INC -
-DEC -
-C NC
+C=CARRY BIT 7
+SUB: C=BORROW
+CP C IF A LESS
+AND OR XOR C=0
+SCF C=1
+INC: C SAME
+DEC: C SAME
+JP C, JP NC
 ```
 
 ### Bits 5 and 3 {B5 B3}
@@ -427,9 +424,9 @@ copies of bits 5 and 3 of the result (with some odd exceptions), and
 programs should not depend on them. `POP AF` can set them to anything.
 
 ```panel
-BIT 5 3
-UNDOC
-NO USE
+F BITS 5 AND 3
+5 AND 3: UNDOC
+DO NOT USE 5 3
 ```
 
 ### Condition codes {CC}
@@ -452,14 +449,14 @@ JR has only the first four. After a compare, `C` means "below"
 (unsigned), `NC` "same or above", `Z` "equal".
 
 ```panel
-0 NZ
-1 Z
-2 NC
-3 C
-4 PO
-5 PE
-6 P
-7 M
+CC=0 NZ
+CC=1 Z
+CC=2 NC
+CC=3 C
+CC=4 PO
+CC=5 PE
+CC=6 P
+CC=7 M
 ```
 
 ## Encoding {DECODE}
@@ -483,10 +480,10 @@ The method is the one in Cristian Dinu's widely used "Decoding Z80
 Opcodes" note; the tables here are written out afresh.
 
 ```panel
-OCTAL
-X Y Z
-78=170
-LD A,B
+READ IN OCTAL
+OPCODE=X Y Z
+78 HEX=170 OCT
+170 IS LD A,B
 ```
 
 ### Fields {FIELDS}
@@ -504,10 +501,10 @@ operation or a condition. For example 21 hex is 00 100 001: x=0, z=1,
 q=0, p=2, which is `LD rp[2],nn`, that is `LD HL,nn`.
 
 ```panel
-X 7-6
-Y 5-3
-Z 2-0
-P=Y/2
+X=BITS 7-6
+Y=BITS 5-3
+Z=BITS 2-0
+P=BITS 5-4
 Q=BIT 3
 ```
 
@@ -518,10 +515,10 @@ and z; the 16-bit register-pair code, in p; the arithmetic and logic
 operation, in y; and the rotate or shift, in y of a CB-prefixed opcode.
 
 ```panel
-R: Y Z
-RP: P
-ALU: Y
-ROT: Y
+R CODE IN Y, Z
+RP CODE IN P
+ALU OP IN Y
+ROT IN CB Y
 ```
 
 #### r table {R}
@@ -536,14 +533,14 @@ Code 6 is the memory operand (HL), which is slower than a register. With
 a DD or FD prefix it becomes (IX+d) or (IY+d).
 
 ```panel
-0 B
-1 C
-2 D
-3 E
-4 H
-5 L
-6 (HL)
-7 A
+R=0 B
+R=1 C
+R=2 D
+R=3 E
+R=4 H
+R=5 L
+R=6 (HL)
+R=7 A
 ```
 
 #### rp tables {RP}
@@ -559,12 +556,11 @@ rp is used by the 16-bit loads, INC, DEC, ADD HL, ADC HL and SBC HL;
 rp2 by PUSH and POP, where AF takes SP's place.
 
 ```panel
-0 BC
-1 DE
-2 HL
-3 SP
-PUSH:AF
-POP: AF
+P=0 BC
+P=1 DE
+P=2 HL
+P=3 SP
+PUSH POP: 3=AF
 ```
 
 #### alu table {ALU}
@@ -580,14 +576,14 @@ It appears twice in the opcode map: with a register operand as
 E6, EE, F6, FE).
 
 ```panel
-0 ADD
-1 ADC
-2 SUB
-3 SBC
-4 AND
-5 XOR
-6 OR
-7 CP
+Y=0 ADD
+Y=1 ADC
+Y=2 SUB
+Y=3 SBC
+Y=4 AND
+Y=5 XOR
+Y=6 OR
+Y=7 CP
 ```
 
 #### rot table {ROT}
@@ -603,14 +599,14 @@ unprefixed opcodes 07, 0F, 17 and 1F are the short accumulator forms of
 the first four: RLCA, RRCA, RLA and RRA.
 
 ```panel
-0 RLC
-1 RRC
-2 RL
-3 RR
-4 SLA
-5 SRA
-6 UNDOC
-7 SRL
+Y=0 RLC
+Y=1 RRC
+Y=2 RL
+Y=3 RR
+Y=4 SLA
+Y=5 SRA
+Y=6 SLL UNDOC
+Y=7 SRL
 ```
 
 ### 00-3F {00-3F}
@@ -631,9 +627,9 @@ accumulator operations. By z:
 | 7 | by y: 0 RLCA, 1 RRCA, 2 RLA, 3 RRA, 4 DAA, 5 CPL, 6 SCF, 7 CCF |
 
 ```panel
-X=0
-Z FIRST
-THEN Y
+00-3F: X=0
+READ Z 1ST
+THEN Y OR P, Q
 ```
 
 #### z=0 {Z0}
@@ -642,14 +638,14 @@ z=0, by y: 0 NOP, 1 `EX AF,AF'`, 2 `DJNZ e`, 3 `JR e`, 4-7
 `JR cc[y-4],e`, the conditions NZ, Z, NC and C.
 
 ```panel
-0 NOP
-1 EX AF
-2 DJNZ
-3 JR
-4 JR NZ
-5 JR Z
-6 JR NC
-7 JR C
+Y=0 NOP
+Y=1 EX AF,AF'
+Y=2 DJNZ
+Y=3 JR
+Y=4 JR NZ
+Y=5 JR Z
+Y=6 JR NC
+Y=7 JR C
 ```
 
 #### z=1 to 6 {Z1-6}
@@ -658,14 +654,14 @@ z=1 to 6 are the loads, the 16-bit arithmetic and INC/DEC. In z=1, 2
 and 3, q picks between two instructions and p the register pair.
 
 ```panel
-1 LD RP
-1 ADD16
-2 LD ()
-3 INC16
-3 DEC16
-4 INC R
-5 DEC R
-6 LD N
+Z=1 LD RP,NN
+Z=1 ADD HL,RP
+Z=2 LD (ADDR)
+Z=3 INC RP
+Z=3 DEC RP
+Z=4 INC R
+Z=5 DEC R
+Z=6 LD R,N
 ```
 
 #### z=7 {Z7}
@@ -674,14 +670,14 @@ z=7 is the accumulator operations, by y: 0 RLCA, 1 RRCA, 2 RLA, 3 RRA,
 4 DAA, 5 CPL, 6 SCF, 7 CCF.
 
 ```panel
-0 RLCA
-1 RRCA
-2 RLA
-3 RRA
-4 DAA
-5 CPL
-6 SCF
-7 CCF
+Y=0 RLCA
+Y=1 RRCA
+Y=2 RLA
+Y=3 RRA
+Y=4 DAA
+Y=5 CPL
+Y=6 SCF
+Y=7 CCF
 ```
 
 ### 40-7F {40-7F}
@@ -691,11 +687,11 @@ between a register and (HL). The one exception is 76, which would be
 `LD (HL),(HL)` and is HALT instead.
 
 ```panel
-X=1
-LD Y,Z
-Y=DEST
-Z=FROM
-76 HALT
+40-7F: X=1
+X=1: LD Y,Z
+Y IS DEST
+Z IS SOURCE
+76 IS HALT
 ```
 
 ### 80-BF {80-BF}
@@ -732,9 +728,9 @@ x=3: returns, jumps, calls, the stack, and the prefixes. By z:
 | 7 | `RST y*8` |
 
 ```panel
-X=3
-Z FIRST
-THEN Y
+C0-FF: X=3
+READ Z 1ST
+THEN Y OR P, Q
 ```
 
 #### By z {BY Z}
@@ -743,14 +739,14 @@ x=3 by z: returns, jumps, calls, the stack, and the prefixes. z=1, 3
 and 5 each hold several instructions.
 
 ```panel
-0 RETCC
-1 POP
-2 JP CC
-3 JP
-4 CALL
-5 PUSH
-6 ALU N
-7 RST
+Z=0 RET CC
+Z=1 POP (Q=0)
+Z=2 JP CC,NN
+Z=3 JP (Y=0)
+Z=4 CALL CC,NN
+Z=5 PUSH (Q=0)
+Z=6 ALU N
+Z=7 RST
 ```
 
 #### z=1 {Z1}
@@ -760,10 +756,10 @@ z=1: with q=0, `POP rp2[p]`. With q=1, by p: 0 RET, 1 EXX, 2 `JP (HL)`,
 
 ```panel
 Q0 POP
-0 RET
-1 EXX
-2 JP(HL)
-3 SP,HL
+Q1 P0 RET
+Q1 P1 EXX
+Q1 P2 JP (HL)
+Q1 P3 LD SP,HL
 ```
 
 #### z=3 {Z3}
@@ -772,14 +768,14 @@ z=3, by y: 0 `JP nn`, 1 CB prefix, 2 `OUT (n),A`, 3 `IN A,(n)`,
 4 `EX (SP),HL`, 5 `EX DE,HL`, 6 DI, 7 EI.
 
 ```panel
-0 JP
-1 CB
-2 OUT
-3 IN
-4 EX(SP)
-5 EX DE
-6 DI
-7 EI
+Y=0 JP NN
+Y=1 CB PREFIX
+Y=2 OUT (N),A
+Y=3 IN A,(N)
+Y=4 EX (SP),HL
+Y=5 EX DE,HL
+Y=6 DI
+Y=7 EI
 ```
 
 #### z=5 {Z5}
@@ -789,10 +785,10 @@ z=5: with q=0, `PUSH rp2[p]`. With q=1, by p: 0 `CALL nn`, 1 DD prefix,
 
 ```panel
 Q0 PUSH
-0 CALL
-1 DD
-2 ED
-3 FD
+Q1 P0 CALL NN
+Q1 P1 DD (IX)
+Q1 P2 ED
+Q1 P3 FD (IY)
 ```
 
 ### CB prefix {CB}
@@ -809,14 +805,13 @@ After CB, the next byte is decoded with the same x/y/z fields:
 So `BIT 7,A` is CB 7F (01 111 111), and `SET 0,(HL)` is CB C6.
 
 ```panel
-X0 ROT
-X1 BIT
-X2 RES
-X3 SET
-Y=BIT
-Z=R
-CB 7F
-BIT 7,A
+CB X=0 ROTATE
+CB X=1 BIT
+CB X=2 RES
+CB X=3 SET
+CB: Y=BIT 0-7
+CB: Z IS REG
+CB 7F=BIT 7,A
 ```
 
 ### ED prefix {ED}
@@ -852,9 +847,9 @@ bytes and 20 T, against three bytes and 16 T for 22 and 2A. Assemblers
 use the short ones.
 
 ```panel
-NO 8080
-X=1
-X2 Y4-7
+ED: NOT 8080
+ED X=1: MOST
+ED X=2: LDIR
 ```
 
 #### x=1, z=0 to 3 {Z0-3}
@@ -864,12 +859,13 @@ and `ADC HL,rp[p]` with q=1, 3 `LD (nn),rp[p]` with q=0 and
 `LD rp[p],(nn)` with q=1. For IN and OUT, y=6 is undocumented.
 
 ```panel
-0 IN
-1 OUT
-2 SBC
-2 ADC
-3 LD ()
-NO Y6
+Z=0 IN R,(C)
+Z=1 OUT (C),R
+Z=2 Q0 SBC HL
+Z=2 Q1 ADC HL
+Z=3 LD (NN),RP
+Z=3 LD RP,(NN)
+Y=6 IN: UNDOC
 ```
 
 #### x=1, z=4 to 7 {Z4-7}
@@ -878,14 +874,24 @@ x=1, by z: 4 NEG, 5 RETN and RETI, 6 IM 0, IM 1 and IM 2, and 7, by y:
 0 `LD I,A`, 1 `LD R,A`, 2 `LD A,I`, 3 `LD A,R`, 4 RRD, 5 RLD.
 
 ```panel
-4 NEG
-5 RETN
-5 RETI
-6 IM
-7 LD I
-7 LD R
-7 RRD
-7 RLD
+Z=4 NEG
+Z=5 RETN, RETI
+Z=6 IM 0, 1, 2
+Z=7 LD I,A ETC
+```
+
+#### x=1, z=7 {Z7}
+
+x=1, z=7, by y: 0 `LD I,A`, 1 `LD R,A`, 2 `LD A,I`, 3 `LD A,R`, 4 RRD,
+5 RLD.
+
+```panel
+Y=0 LD I,A
+Y=1 LD R,A
+Y=2 LD A,I
+Y=3 LD A,R
+Y=4 RRD
+Y=5 RLD
 ```
 
 #### x=2, ED A0-BB {A0-BB}
@@ -894,14 +900,14 @@ For x=2, z=0-3 with y=4-7 are the block instructions: z picks LD, CP,
 IN or OUT, and y the direction and whether it repeats.
 
 ```panel
-Z0 LD
-Z1 CP
-Z2 IN
-Z3 OUT
-Y4 I
-Y5 D
-Y6 IR
-Y7 DR
+Z=0 LDI ETC
+Z=1 CPI ETC
+Z=2 INI ETC
+Z=3 OUTI ETC
+Y=4 INC ONCE
+Y=5 DEC ONCE
+Y=6 INC REPEAT
+Y=7 DEC REPEAT
 ```
 
 #### Long forms {LONG}
@@ -910,11 +916,13 @@ ED 63 and ED 6B are long forms of `LD (nn),HL` and `LD HL,(nn)`: four
 bytes and 20 T, against three bytes and 16 T for 22 and 2A.
 
 ```panel
-ED63=22
-ED6B=2A
-4B 20T
-22 16T
-2A 16T
+22 LD (NN),HL
+2A LD HL,(NN)
+22, 2A 3B 16T
+ED 63=LONG 22
+ED 6B=LONG 2A
+ED 63 4B 20T
+ED 6B 4B 20T
 ```
 
 ### DD and FD prefixes {DD FD}
@@ -939,14 +947,13 @@ they are not covered here. That table also has slips (it gives
 `LD HL,(nn)` as five bytes at ASM 7689), so check it before trusting it.
 
 ```panel
-DD=IX
-FD=IY
-HL=IX
-(IX+D)
-+4T
-DE,HL -
-EXX -
-ED -
+DD: HL IS IX
+FD: HL IS IY
+(HL) IS (IX+D)
+DD FD: +4T
+NO DD EX DE,HL
+NO DD ON EXX
+NO DD ON ED
 ```
 
 ### DD CB, FD CB {DDCB}
@@ -957,16 +964,30 @@ act on (HL) (z=6). `RLC (IX+5)` is DD CB 05 06; `SET 3,(IY-1)` is
 FD CB FF DE. These are four bytes long; BIT takes 20 T, the others 23 T.
 
 ```panel
-DD CB
-D 3RD
-OP LAST
-Z=6
-4B
-20T BIT
-23 ELSE
+DD CB D OP
+D IS 3RD BYTE
+OP IS 4TH BYTE
+OP=(HL) FORM
+DD CB: 4 BYTES
+DD CB BIT 20T
+DD CB REST 23T
 ```
 
-## 8-bit load {LD 8}
+## Load and exchange {LOAD}
+
+The loads, the stack operations, the exchanges and the block instructions
+copy or swap bytes between registers and memory. Only the block
+instructions, `LD A,I`, `LD A,R` and `POP AF` change a flag, and
+`EX AF,AF'` swaps in the other F.
+
+```panel
+LD: NO FLAGS
+EX: NO FLAGS
+LDIR: BC=COUNT
+LOW BYTE 1ST
+```
+
+### 8-bit load {LD 8}
 
 `LD dest,source` copies a byte. None of the 8-bit loads changes a flag,
 except `LD A,I` and `LD A,R`.
@@ -995,12 +1016,12 @@ except `LD A,I` and `LD A,R`.
 Here r and r' are register codes from the r table (B=0 ... L=5, A=7).
 
 ```panel
-FLAGS -
-NOT A,I
-NOT A,R
+LD: NO FLAGS
+LD A,I: FLAGS
+LD A,R: FLAGS
 ```
 
-### LD r,r' {R,R}
+#### LD r,r' {R,R}
 
 <!-- ops: 1.. -->
 
@@ -1009,14 +1030,14 @@ byte, 4 T. `LD A,B` is 78, `LD B,A` is 47, `LD H,L` is 65. Loading a
 register into itself (40, 49 ...) is legal and does nothing.
 
 ```panel
-40+8D+S
-1B 4T
-78 A,B
-47 B,A
-65 H,L
+LD R,R' 1B 4T
+40+8*DST+SRC
+LD A,B IS 78
+LD B,A IS 47
+LD H,L IS 65
 ```
 
-### LD r,n {R,N}
+#### LD r,n {R,N}
 
 <!-- ops: 0.6 -->
 
@@ -1030,17 +1051,17 @@ Loads a constant: opcode 06 + 8 x r, then the byte; two bytes, 7 T.
 flags; `LD A,0` (3E 00) does not.
 
 ```panel
-2B 7T
-06 B
-0E C
-16 D
-1E E
-26 H
-2E L
-3E A
+LD R,N 2B 7T
+LD B,N 06
+LD C,N 0E
+LD D,N 16
+LD E,N 1E
+LD H,N 26
+LD L,N 2E
+LD A,N 3E
 ```
 
-### Loads from memory {READ}
+#### Loads from memory {READ}
 
 <!-- ops: 1.6 -->
 
@@ -1055,15 +1076,15 @@ or from (IX+d) with DD 46+8r d (three bytes, 19 T; FD for IY).
 is overwritten. In `LD H,(IX+d)` (DD 66 d) H is H, not part of IX.
 
 ```panel
-46+8R
-1B 7T
-7E A
-DD OP D
-3B 19T
-FD: IY
+R,(HL) 1B 7T
+(HL): 46+8*R
+LD A,(HL) 7E
+(IX+D): 3B 19T
+IX: DD OP D
+IY: FD OP D
 ```
 
-### Stores to memory {STORE}
+#### Stores to memory {STORE}
 
 <!-- ops: 16. 066 -->
 
@@ -1079,17 +1100,17 @@ bytes, 19 T): the displacement comes before the constant.
 76 is not `LD (HL),(HL)` but HALT.
 
 ```panel
-70+R
-1B 7T
-36 N
-2B 10T
-DD OP D
-3B 19T
-DD36 DN
-4B 19T
+(HL),R 1B 7T
+(HL),R: 70+R
+LD (HL),N 36 N
+(HL),N 2B 10T
+(IX+D),R 19T
+IX: DD 70+R D
+IX: DD 36 D N
+(IX+D),N 19T
 ```
 
-### Through BC, DE, nn {A ONLY}
+#### Through BC, DE, nn {A ONLY}
 
 <!-- ops: 002 012 022 032 062 072 -->
 
@@ -1108,38 +1129,41 @@ To load another register from a fixed address, go through A, or point
 HL at it.
 
 ```panel
-A ONLY
-1B 7T
-NN 13T
+(BC): A ONLY
+(DE): A ONLY
+(BC) (DE) 7T
+LD A,(NN) 13T
 ```
 
-#### LD A,(BC), (DE), (nn) {GET}
+##### LD A,(BC), (DE), (nn) {GET}
 
 `LD A,(BC)` is 0A and `LD A,(DE)` 1A, one byte and 7 T each;
 `LD A,(nn)` is 3A nn, three bytes and 13 T.
 
 ```panel
-0A (BC)
-1A (DE)
-1B 7T
-3A (NN)
-3B 13T
+LD A,(BC) 0A
+LD A,(DE) 1A
+(BC) 1B 7T
+(DE) 1B 7T
+LD A,(NN) 3A
+(NN) 3B 13T
 ```
 
-#### LD (BC), (DE), (nn),A {PUT}
+##### LD (BC), (DE), (nn),A {PUT}
 
 `LD (BC),A` is 02 and `LD (DE),A` 12, one byte and 7 T each;
 `LD (nn),A` is 32 nn, three bytes and 13 T.
 
 ```panel
-02 (BC)
-12 (DE)
-1B 7T
-32 (NN)
-3B 13T
+LD (BC),A 02
+LD (DE),A 12
+(BC) 1B 7T
+(DE) 1B 7T
+LD (NN),A 32
+(NN) 3B 13T
 ```
 
-### I and R loads {I R}
+#### I and R loads {I R}
 
 <!-- ops: ed1[0123]7 -->
 
@@ -1169,38 +1193,40 @@ the copied P/V can read 0 even though interrupts were on; code that
 must be exact checks twice.
 
 ```panel
-9T
-LD A,I:
-P=IFF2
+LD A,I 9T
+LD I,A 9T
+LD A,I: P=IFF2
 ```
 
-#### LD A,I and LD A,R {GET}
+##### LD A,I and LD A,R {GET}
 
 `LD A,I` is ED 57 and `LD A,R` ED 5F, 9 T. S and Z are set by the
 value, H=0, N=0, P/V=IFF2 and C is kept.
 
 ```panel
-ED 57 I
-ED 5F R
-9T
-S Z SET
+LD A,I ED 57
+LD A,R ED 5F
+LD A,I 9T
+LD A,R 9T
+S Z FROM A
 H=0 N=0
-P=IFF2
-C -
+P/V=IFF2
+C SAME
 ```
 
-#### LD I,A and LD R,A {PUT}
+##### LD I,A and LD R,A {PUT}
 
 `LD I,A` is ED 47 and `LD R,A` ED 4F, 9 T. No flag changes.
 
 ```panel
-ED 47 I
-ED 4F R
-9T
-FLAGS -
+LD I,A ED 47
+LD R,A ED 4F
+LD I,A 9T
+LD R,A 9T
+NO FLAGS
 ```
 
-## 16-bit load {LD 16}
+### 16-bit load {LD 16}
 
 Loads and stack operations on register pairs and the index registers.
 None of them changes a flag, except `POP AF`, which loads F.
@@ -1225,12 +1251,12 @@ None of them changes a flag, except `POP AF`, which loads F.
 rp is BC, DE, HL, SP in that order; qq is BC, DE, HL, AF.
 
 ```panel
-FLAGS -
-POP: F
-LO 1ST
+LD: NO FLAGS
+POP AF LOADS F
+LOW BYTE 1ST
 ```
 
-### LD rp,nn {RP,NN}
+#### LD rp,nn {RP,NN}
 
 <!-- ops: 0[0246]1 -->
 
@@ -1239,17 +1265,17 @@ the constant low byte first; three bytes, 10 T. `LD IX,nn` is DD 21 nn
 (four bytes, 14 T), `LD IY,nn` FD 21 nn.
 
 ```panel
-01 BC
-11 DE
-21 HL
-31 SP
-3B 10T
-DD21 IX
-4B 14T
-LO 1ST
+LD BC,NN 01
+LD DE,NN 11
+LD HL,NN 21
+LD SP,NN 31
+LD RP 3B 10T
+LD IX,NN DD 21
+LD IX 4B 14T
+LOW BYTE 1ST
 ```
 
-### To and from (nn) {(NN)}
+#### To and from (nn) {(NN)}
 
 <!-- ops: 042 052 ed1.3 -->
 
@@ -1269,47 +1295,47 @@ HL has the short three-byte forms from the 8080; the others need a
 prefix. (ED 6B and ED 63 also do HL, in four bytes.)
 
 ```panel
-HL 16T
-ED 20T
-IX 20T
-NN=LO
+LD HL,(NN) 16T
+OTHER RP 20T
+IX IY 20T
+LOW BYTE AT NN
 ```
 
-#### Load from (nn) {LOAD}
+##### Load from (nn) {LOAD}
 
 A pair is loaded from a fixed address: HL with 2A nn in 16 T; BC, DE
 and SP with ED 4B, ED 5B and ED 7B, IX with DD 2A and IY with FD 2A, in
 20 T.
 
 ```panel
-2A HL
-16T
-ED4B BC
-ED5B DE
-ED7B SP
-DD2A IX
-FD2A IY
-20T
+LD HL,(NN) 2A
+LD HL,(NN) 16T
+BC,(NN) ED 4B
+DE,(NN) ED 5B
+SP,(NN) ED 7B
+IX,(NN) DD 2A
+IY,(NN) FD 2A
+ALL BUT HL 20T
 ```
 
-#### Store at (nn) {STORE}
+##### Store at (nn) {STORE}
 
 A pair is stored at a fixed address: HL with 22 nn in 16 T; BC, DE and
 SP with ED 43, ED 53 and ED 73, IX with DD 22 and IY with FD 22, in
 20 T.
 
 ```panel
-22 HL
-16T
-ED43 BC
-ED53 DE
-ED73 SP
-DD22 IX
-FD22 IY
-20T
+LD (NN),HL 22
+LD (NN),HL 16T
+(NN),BC ED 43
+(NN),DE ED 53
+(NN),SP ED 73
+(NN),IX DD 22
+(NN),IY FD 22
+ALL BUT HL 20T
 ```
 
-### LD SP,HL {SP,HL}
+#### LD SP,HL {SP,HL}
 
 <!-- ops: 371 -->
 
@@ -1318,17 +1344,16 @@ Copies HL into SP: F9, one byte, 6 T. `LD SP,IX` is DD F9 and
 again; `LD HL,0` then `ADD HL,SP` does it, or `LD (nn),SP`.
 
 ```panel
-F9
-1B 6T
-DDF9 IX
-FDF9 IY
-10T
-GET SP:
-LD HL,0
-ADD HL,SP
+LD SP,HL F9
+LD SP,HL 1B 6T
+LD SP,IX DD F9
+LD SP,IY FD F9
+LD SP,IX 10T
+NO LD HL,SP
+USE ADD HL,SP
 ```
 
-### PUSH {PUSH}
+#### PUSH {PUSH}
 
 <!-- ops: 3[0246]5 -->
 
@@ -1337,17 +1362,17 @@ address: C5 BC, D5 DE, E5 HL, F5 AF, one byte, 11 T. `PUSH IX` is DD E5
 and `PUSH IY` FD E5, 15 T.
 
 ```panel
-C5 BC
-D5 DE
-E5 HL
-F5 AF
-1B 11T
-DDE5 IX
-FDE5 IY
-15T
+PUSH BC C5
+PUSH DE D5
+PUSH HL E5
+PUSH AF F5
+PUSH 1B 11T
+PUSH IX DD E5
+PUSH IY FD E5
+PUSH IX 15T
 ```
 
-### POP {POP}
+#### POP {POP}
 
 <!-- ops: 3[0246]1 -->
 
@@ -1356,17 +1381,17 @@ E1 HL, F1 AF, one byte, 10 T. `POP IX` is DD E1 and `POP IY` FD E1, 14 T.
 `POP AF` sets every flag from the popped byte.
 
 ```panel
-C1 BC
-D1 DE
-E1 HL
-F1 AF
-1B 10T
-DDE1 IX
-14T
-F1 TO F
+POP BC C1
+POP DE D1
+POP HL E1
+POP AF F1
+POP 1B 10T
+POP IX DD E1
+POP IX 14T
+POP AF SETS F
 ```
 
-## Exchange {TRADE}
+### Exchange {TRADE}
 
 Exchanges swap two registers, or a register and the top of the stack,
 in one instruction. None changes a flag (EX AF,AF' brings in the other
@@ -1381,12 +1406,12 @@ F).
 | `EX (SP),IX` | DD E3 | 2 | 23 |
 
 ```panel
-1B 4T
-19T (SP)
-FLAGS -
+EX: 1B 4T
+EX (SP),HL 19T
+EX: NO FLAGS
 ```
 
-### EX DE,HL {DE,HL}
+#### EX DE,HL {DE,HL}
 
 <!-- ops: 353 -->
 
@@ -1395,13 +1420,13 @@ with the instructions that only take HL, and to move a result from HL to
 DE. A DD or FD prefix does not turn it into an IX form.
 
 ```panel
-EB
-1B 4T
-FLAGS -
-NO IX
+EX DE,HL EB
+EX DE,HL 1B 4T
+NO FLAGS
+EX DE,HL NO IX
 ```
 
-### EX AF,AF' {AF,AF'}
+#### EX AF,AF' {AF,AF'}
 
 <!-- ops: 010 -->
 
@@ -1410,12 +1435,12 @@ Registers, and note that the card's interrupt code uses AF' (ASM
 389-393).
 
 ```panel
-08
-1B 4T
-ISR AF'
+EX AF,AF' 08
+EX AF,AF' 4T
+ISR USES AF'
 ```
 
-### EXX {PAIRS}
+#### EXX {PAIRS}
 
 <!-- ops: 331 -->
 
@@ -1425,14 +1450,14 @@ interrupt code changes HL' (and AF') and v1.5 leaves BC' and DE' alone
 (ASM 389-393, 3836-3958).
 
 ```panel
-D9
-1B 4T
-3 PAIRS
-ISR HL'
-ISR AF'
+EXX D9
+EXX 1B 4T
+EXX: BC DE HL
+ISR USES HL'
+ISR USES AF'
 ```
 
-### EX (SP),HL {(SP)}
+#### EX (SP),HL {(SP)}
 
 <!-- ops: 343 -->
 
@@ -1444,16 +1469,16 @@ string placed straight after the CALL and then return past it (ASM
 2003-2006).
 
 ```panel
-E3
-1B 19T
-DDE3 IX
-FDE3 IY
-2B 23T
-SP -
-TOP=RET
+EX (SP),HL E3
+EX (SP),HL 19T
+(SP),IX DD E3
+(SP),IY FD E3
+EX (SP),IX 23T
+SP NOT CHANGED
+(SP)=RET ADDR
 ```
 
-## Block transfer and search {LDIR}
+### Block transfer and search {LDIR}
 
 Each of these moves or compares one byte and steps the pointers and the
 counter; the repeating forms loop until done. HL is the source pointer,
@@ -1477,15 +1502,13 @@ If BC is 0 at the start, a repeating form runs 65536 times, not zero.
 At 4 MHz, LDIR moves a byte every 5.25 us, about 190 KB a second.
 
 ```panel
-HL FROM
-DE TO
-BC CNT
-21T
-16T END
-0=65536
+LDIR HL SOURCE
+LDIR DE DEST
+LDIR BC COUNT
+BC=0 IS 65536
 ```
 
-### LDI and LDIR {LDI}
+#### LDI and LDIR {LDI}
 
 <!-- ops: ed2[46]0 -->
 
@@ -1508,17 +1531,17 @@ byte on:
 ```
 
 ```panel
-LDI
-ED A0
-LDIR
-ED B0
-HL+1
-DE+1
-BC-1
-P0 BC=0
+LDI ED A0
+LDIR ED B0
+LDI 16T
+LDIR 21/16T
+HL+1 DE+1 BC-1
+P/V=0 IF BC=0
+H=0 N=0
+S Z C SAME
 ```
 
-### LDD and LDDR {LDD}
+#### LDD and LDDR {LDD}
 
 <!-- ops: ed2[57]0 -->
 
@@ -1530,17 +1553,16 @@ destination is above the source, start at the top ends with LDDR; if it
 is below, use LDIR from the bottom.
 
 ```panel
-LDD
-ED A8
-LDDR
-ED B8
-ALL -1
-P0 BC=0
-DE HI:
-LDDR
+LDD ED A8
+LDDR ED B8
+LDD 16T
+LDDR 21/16T
+HL-1 DE-1 BC-1
+P/V=0 IF BC=0
+DE ABOVE: LDDR
 ```
 
-### CPI and CPIR {CPI}
+#### CPI and CPIR {CPI}
 
 <!-- ops: ed2[46]1 -->
 
@@ -1562,17 +1584,17 @@ was found, and HL points one past it.
 ```
 
 ```panel
-CPI
-ED A1
-CPIR
-ED B1
-A-(HL)
-HL+1
-BC-1
-Z=FOUND
+CPI ED A1
+CPIR ED B1
+CPI 16T
+CPIR 21/16T
+CPI: CP (HL)
+HL+1 BC-1
+Z=1 IF FOUND
+P/V=0 IF BC=0
 ```
 
-### CPD and CPDR {CPD}
+#### CPD and CPDR {CPD}
 
 <!-- ops: ed2[57]1 -->
 
@@ -1580,17 +1602,29 @@ CPD and CPDR search downward: as CPI and CPIR, but HL is decremented.
 After a successful CPDR, HL points one below the byte found.
 
 ```panel
-CPD
-ED A9
-CPDR
-ED B9
-A-(HL)
-HL-1
-BC-1
-Z=FOUND
+CPD ED A9
+CPDR ED B9
+CPD 16T
+CPDR 21/16T
+CPD: CP (HL)
+HL-1 BC-1
+Z=1 IF FOUND
+P/V=0 IF BC=0
 ```
 
-## 8-bit arithmetic and logic {ALU 8}
+## Arithmetic and logic {ALU}
+
+The 8-bit operations work on A and one operand. The 16-bit ones add and
+subtract on HL, IX and IY, and step any register pair up or down.
+
+```panel
+8 BIT: ON A
+16 BIT: ON HL
+ADD A,R 1B 4T
+ADD HL,RP 11T
+```
+
+### 8-bit arithmetic and logic {ALU 8}
 
 The eight ALU operations work on A and one operand, and leave the
 result in A (CP leaves A alone). INC and DEC work on any register or
@@ -1620,13 +1654,13 @@ The assembler is written `ADD A,B`, `ADC A,B` and `SBC A,B`, but just
 `SUB B`, `AND B`, `XOR B`, `OR B` and `CP B`.
 
 ```panel
-A=ANS
-CP: A -
-4T R
-7T N
+RESULT IN A
+CP: A SAME
+OP R: 1B 4T
+OP N: 2B 7T
 ```
 
-### Operand forms {ARGS}
+#### Operand forms {ARGS}
 
 Each operation has four forms. The register form is the base opcode
 plus the r code (B=0 ... L=5, A=7); (HL) is r=6. The constant form is
@@ -1641,16 +1675,16 @@ a separate opcode followed by the byte. The index form is DD or FD, the
 | (IX+d) | `ADD A,(IX+2)` DD 86 02 | 3 | 19 |
 
 ```panel
-BASE+R
-1B 4T
-N 2B 7T
-+6 (HL)
-1B 7T
-DD +6 D
-3B 19T
+OP R: BASE+R
+OP R: 1B 4T
+OP N: 2B 7T
+(HL): BASE+6
+(HL): 1B 7T
+DD BASE+6 D
+(IX+D) 3B 19T
 ```
 
-### ADD {ADD}
+#### ADD {ADD}
 
 <!-- ops: 20. 306 -->
 
@@ -1659,16 +1693,16 @@ bit 3, P/V is signed overflow (two positives giving a negative or two
 negatives a positive), N=0. `ADD A,A` doubles A, a one-byte shift left.
 
 ```panel
-80+R
-C6 N
-A=A+S
-C CARRY
-H BIT 3
-P=OFL
+ADD A,R 80+R
+ADD A,N C6 N
+ADD: A=A+S
+C=CARRY BIT 7
+H=CARRY BIT 3
+P/V=OVERFLOW
 N=0
 ```
 
-### ADC {ADC}
+#### ADC {ADC}
 
 <!-- ops: 21. 316 -->
 
@@ -1687,13 +1721,13 @@ on into the next byte of a longer number:
 ```
 
 ```panel
-88+R
-CE N
-A=A+S+C
-AS ADD
+ADC A,R 88+R
+ADC A,N CE N
+ADC: A=A+S+C
+FLAGS AS ADD
 ```
 
-### SUB {SUB}
+#### SUB {SUB}
 
 <!-- ops: 22. 326 -->
 
@@ -1702,17 +1736,17 @@ larger than A, unsigned), H on a borrow from bit 4, P/V on signed
 overflow, N=1. `SUB A` clears A and sets Z.
 
 ```panel
-90+R
-D6 N
-A=A-S
-C: LESS
-H BIT 4
-P=OFL
+SUB R 90+R
+SUB N D6 N
+SUB: A=A-S
+C=1 IF A LESS
+H=BORROW BIT 4
+P/V=OVERFLOW
 N=1
-SUB A=0
+SUB A: A=0 Z=1
 ```
 
-### SBC {SBC}
+#### SBC {SBC}
 
 <!-- ops: 23. 336 -->
 
@@ -1723,16 +1757,15 @@ the subtract counterpart of ADC, for the higher bytes of a long number.
 turn the carry into a mask.
 
 ```panel
-98+R
-DE N
-A=A-S-C
-AS SUB
-SBC A,A
-C0=00
-C1=FF
+SBC A,R 98+R
+SBC A,N DE N
+SBC: A=A-S-C
+FLAGS AS SUB
+C=0 SBC A,A=00
+C=1 SBC A,A=FF
 ```
 
-### AND {AND}
+#### AND {AND}
 
 <!-- ops: 24. 346 -->
 
@@ -1741,17 +1774,16 @@ C1=FF
 it while clearing C.
 
 ```panel
-A0+R
-E6 N
-H=1
-C=0
-N=0
-P=PAR
-AND A:
-TEST A
+AND R A0+R
+AND N E6 N
+AND H=1
+AND C=0
+AND N=0
+P/V=PARITY
+AND A TESTS A
 ```
 
-### XOR {XOR}
+#### XOR {XOR}
 
 <!-- ops: 25. 356 -->
 
@@ -1760,16 +1792,16 @@ parity. `XOR A` is the one-byte way to clear A (and C), and `XOR FF`
 inverts it, like CPL but setting the flags.
 
 ```panel
-A8+R
-EE N
-H=0
-C=0
-N=0
-P=PAR
-XOR A=0
+XOR R A8+R
+XOR N EE N
+XOR H=0
+XOR C=0
+XOR N=0
+P/V=PARITY
+XOR A: A=0 C=0
 ```
 
-### OR {OR}
+#### OR {OR}
 
 <!-- ops: 26. 366 -->
 
@@ -1778,17 +1810,16 @@ parity. `OR A` tests A as `AND A` does. To test whether a pair is zero,
 `LD A,B` then `OR C`.
 
 ```panel
-B0+R
-F6 N
-H=0
-C=0
-N=0
-P=PAR
-OR A:
-TEST A
+OR R B0+R
+OR N F6 N
+OR H=0
+OR C=0
+OR N=0
+P/V=PARITY
+OR A TESTS A
 ```
 
-### CP {CP}
+#### CP {CP}
 
 <!-- ops: 27. 376 -->
 
@@ -1805,29 +1836,28 @@ For signed bytes, A < s when S and P/V differ: S alone is wrong when the
 subtraction overflowed.
 
 ```panel
-B8+R
-FE N
-A -
-Z: SAME
-C: LESS
+CP R B8+R
+CP N FE N
+CP: A SAME
+Z=1 IF A=S
+C=1 IF A LESS
 N=1
-SIGNED:
-S XOR P
+SIGNED S XOR P
 ```
 
-### INC and DEC {INCDEC}
+#### INC and DEC {INCDEC}
 
 INC and DEC work on any register or memory byte: one byte and 4 T for a
 register, 11 T for (HL), three bytes and 23 T for (IX+d). C is kept.
 
 ```panel
-C -
-4T R
-11T (HL)
-23T IX
+INC DEC R 4T
+INC (HL) 11T
+INC (IX+D) 23T
+INC: C SAME
 ```
 
-#### INC {INC}
+##### INC {INC}
 
 <!-- ops: 0.4 -->
 
@@ -1844,17 +1874,16 @@ the value went from 7F to 80; Z=1 when it went from FF to 00; N=0.
 r opcodes: B 04, C 0C, D 14, E 1C, H 24, L 2C, A 3C.
 
 ```panel
-04+8R
-1B 4T
-34 (HL)
-1B 11T
-DD 34 D
-3B 23T
-C -
-P: 7F+1
+INC R 04+8*R
+INC R 1B 4T
+INC (HL) 34
+INC (HL) 11T
+DD 34 D 3B 23T
+C SAME
+P/V: 7F TO 80
 ```
 
-#### DEC {DEC}
+##### DEC {DEC}
 
 <!-- ops: 0.5 -->
 
@@ -1870,216 +1899,16 @@ P: 7F+1
 r opcodes: B 05, C 0D, D 15, E 1D, H 25, L 2D, A 3D.
 
 ```panel
-05+8R
-1B 4T
-35 (HL)
-1B 11T
-DD 35 D
-3B 23T
-C -
-P: 80-1
+DEC R 05+8*R
+DEC R 1B 4T
+DEC (HL) 35
+DEC (HL) 11T
+DD 35 D 3B 23T
+C SAME
+P/V: 80 TO 7F
 ```
 
-## General purpose and control {OTHER}
-
-Single-byte operations on A and the flags, and the instructions that
-control the CPU itself.
-
-| Instruction | Opcode | T | Does |
-|---|---|---|---|
-| DAA | 27 | 4 | decimal adjust A |
-| CPL | 2F | 4 | A = NOT A |
-| NEG | ED 44 | 8 | A = 0 - A |
-| CCF | 3F | 4 | C = NOT C |
-| SCF | 37 | 4 | C = 1 |
-| NOP | 00 | 4 | nothing |
-| HALT | 76 | 4 | wait for an interrupt |
-| DI | F3 | 4 | interrupts off |
-| EI | FB | 4 | interrupts on |
-| IM 0/1/2 | ED 46/56/5E | 8 | interrupt mode |
-
-```panel
-1B 4T
-NEG 8T
-IM 8T
-```
-
-### DAA {DAA}
-
-<!-- ops: 047 -->
-
-`DAA` corrects A after an addition or subtraction of two packed BCD
-bytes (two decimal digits per byte), so that A holds the decimal result.
-It uses N to know whether the last operation was an add or a subtract,
-and H and C to see which digits carried. C is set when the decimal
-result passed 99 (after a subtraction, when it borrowed), H is changed
-by the correction, P/V is parity, S and Z are set by the result, N is
-kept.
-
-```asm
-        LD      A,19h       ; BCD 19
-        ADD     A,23h       ; A = 3C
-        DAA                 ; A = 42h, BCD 42
-```
-
-```panel
-27
-4T
-BCD ADJ
-C: 99+
-P=PAR
-S Z SET
-N -
-```
-
-### CPL {CPL}
-
-<!-- ops: 057 -->
-
-`CPL` inverts every bit of A (ones' complement). H=1 and N=1; S, Z,
-P/V and C are kept.
-
-```panel
-2F
-4T
-A=NOT A
-H=1
-N=1
-REST -
-```
-
-### NEG {NEG}
-
-<!-- ops: ed104 -->
-
-`NEG` replaces A with 0 - A (two's complement). Flags as `SUB`: C=1
-unless A was 00, P/V=1 when A was 80 (which stays 80), N=1.
-
-```panel
-ED 44
-8T
-A=0-A
-C0 A=00
-P1 A=80
-N=1
-```
-
-### CCF {CCF}
-
-<!-- ops: 077 -->
-
-`CCF` complements the carry flag. H takes the old C, N=0; S, Z and
-P/V are kept.
-
-```panel
-3F
-4T
-C=NOT C
-H=OLD C
-N=0
-S Z P -
-```
-
-### SCF {SCF}
-
-<!-- ops: 067 -->
-
-`SCF` sets the carry flag: C=1, H=0, N=0; S, Z and P/V kept. To clear
-the carry, use `SCF` then `CCF`, or `OR A` (which also changes S, Z and
-P/V).
-
-```panel
-37
-4T
-C=1
-H=0
-N=0
-S Z P -
-C=0:
-OR A
-```
-
-### NOP {NOP}
-
-<!-- ops: 000 -->
-
-`NOP` (00) does nothing for 4 T-states, 1 us on this card. Zeroed
-memory is a run of NOPs, so a program that runs off its end into cleared
-RAM slides on through it. FF, the other common fill byte, is `RST 38`
-(see Call and return).
-
-```panel
-00
-4T
-1 US
-```
-
-### HALT {HALT}
-
-<!-- ops: 166 -->
-
-`HALT` (76) stops the CPU until an interrupt or a reset. While halted
-the CPU keeps fetching (and ignoring) NOPs, so memory is still refreshed
-and R still counts. When the interrupt comes, its return address is the
-instruction after the HALT. With interrupts disabled, only an NMI or a
-reset ends it.
-
-**On this card,** HALT is not a quiet wait: the timer interrupt looks at
-the instruction before its return address, and if it is a HALT the
-firmware stops the program and returns to the monitor, which reports
-`HALt` (ASM 3993-4004, 736). It does this only while a program is
-running (ASM 4274-4277), and not at all once the SD card's CP/M mode has
-set it aside (ASM 5052-5053). See Interrupts for more.
-
-```panel
-76
-4T
-STOPS
-INT: GO
-CARD:
-TO MON
-```
-
-### DI and EI {DI EI}
-
-<!-- ops: 3[67]3 -->
-
-`DI` (F3) clears both interrupt flip-flops; `EI` (FB) sets them. Neither
-changes a flag. EI takes effect only after the instruction that follows
-it, so `EI` then `RET` returns before any interrupt can be taken.
-
-**On this card,** the display refresh, keypad scan, the bit-banged
-serial receive and the 1 ms tick are all done by the interrupt code
-(ASM 3761-3782), so a long stretch with interrupts off freezes the
-display and loses keys and incoming serial characters.
-
-```panel
-F3 DI
-FB EI
-FLAGS -
-EI NEXT
-IN DI:
-NO LEDS
-NO KEYS
-```
-
-### IM 0, 1, 2 {IM}
-
-<!-- ops: ed1[0123]6 -->
-
-`IM 0` (ED 46), `IM 1` (ED 56) and `IM 2` (ED 5E), 8 T each, choose how
-the CPU answers a maskable interrupt; see Interrupts. The card's reset
-code selects IM 1 (ASM 425) and the firmware depends on it.
-
-```panel
-0 ED 46
-1 ED 56
-2 ED 5E
-8T
-CARD: 1
-```
-
-## 16-bit arithmetic {ALU 16}
+### 16-bit arithmetic {ALU 16}
 
 Adds and subtracts on HL (or IX, IY), and increments and decrements on
 any pair. INC and DEC on pairs change no flag at all.
@@ -2098,13 +1927,13 @@ any pair. INC and DEC on pairs change no flag at all.
 rp is BC, DE, HL, SP; for `ADD IX`, pp is BC, DE, IX, SP.
 
 ```panel
-11T ADD
-15T ADC
-6T INC
-INC F -
+ADD HL,RP 11T
+ADC HL,RP 15T
+INC RP 6T
+INC RP NO FLAG
 ```
 
-### ADD HL,rp {ADD HL}
+#### ADD HL,rp {ADD HL}
 
 <!-- ops: 0[1357]1 -->
 
@@ -2113,17 +1942,17 @@ bit 11), N=0 and C (carry from bit 15) change; S, Z and P/V are kept, so
 Z cannot test the result. `ADD HL,HL` shifts HL left one bit.
 
 ```panel
-09 BC
-19 DE
-29 HL
-39 SP
-1B 11T
-C H SET
-N=0
-S Z P -
+ADD HL,BC 09
+ADD HL,DE 19
+ADD HL,HL 29
+ADD HL,SP 39
+ADD HL 1B 11T
+C=CARRY BIT 15
+H=CARRY BIT 11
+S Z P/V SAME
 ```
 
-### ADC HL,rp {ADC HL}
+#### ADC HL,rp {ADC HL}
 
 <!-- ops: ed1[1357]2 -->
 
@@ -2131,17 +1960,17 @@ Adds a pair and the carry to HL: ED 4A BC, ED 5A DE, ED 6A HL, ED 7A
 SP; 15 T. All flags are set: S, Z, H, P/V (overflow), N=0, C.
 
 ```panel
-ED4A BC
-ED5A DE
-ED6A HL
-ED7A SP
-2B 15T
-ALL F
+ADC HL,BC ED4A
+ADC HL,DE ED5A
+ADC HL,HL ED6A
+ADC HL,SP ED7A
+ADC HL 2B 15T
+ALL FLAGS SET
 N=0
-P=OFL
+P/V=OVERFLOW
 ```
 
-### SBC HL,rp {SBC HL}
+#### SBC HL,rp {SBC HL}
 
 <!-- ops: ed1[0246]2 -->
 
@@ -2156,17 +1985,17 @@ carry, so clear C first:
 ```
 
 ```panel
-ED42 BC
-ED52 DE
-ED62 HL
-ED72 SP
-2B 15T
-ALL F
+SBC HL,BC ED42
+SBC HL,DE ED52
+SBC HL,HL ED62
+SBC HL,SP ED72
+SBC HL 2B 15T
+ALL FLAGS SET
 N=1
-C=0 1ST
+CLEAR C: OR A
 ```
 
-### ADD IX,pp {ADD IX}
+#### ADD IX,pp {ADD IX}
 
 <!-- ops: dd0[1357]1 fd0[1357]1 -->
 
@@ -2175,17 +2004,17 @@ as `ADD HL`. With FD it adds to IY, and FD 29 is `ADD IY,IY`. There is
 no ADC or SBC on IX or IY.
 
 ```panel
-DD09 BC
-DD19 DE
-DD29 IX
-DD39 SP
-2B 15T
-FD: IY
-NO ADC
-NO SBC
+ADD IX,BC DD09
+ADD IX,DE DD19
+ADD IX,IX DD29
+ADD IX,SP DD39
+ADD IX 2B 15T
+FD FOR ADD IY
+NO ADC IX
+NO SBC IX
 ```
 
-### INC rp {INC16}
+#### INC rp {INC16}
 
 <!-- ops: 0[0246]3 -->
 
@@ -2201,17 +2030,17 @@ LOOP:   ...
 ```
 
 ```panel
-03 BC
-13 DE
-23 HL
-33 SP
-6T
-DD23 IX
-10T
-FLAGS -
+INC BC 03
+INC DE 13
+INC HL 23
+INC SP 33
+INC RP 6T
+INC IX DD 23
+INC IX 10T
+NO FLAGS
 ```
 
-### DEC rp {DEC16}
+#### DEC rp {DEC16}
 
 <!-- ops: 0[1357]3 -->
 
@@ -2219,17 +2048,29 @@ Subtracts one from a pair: 0B BC, 1B DE, 2B HL, 3B SP; 6 T. `DEC IX`
 is DD 2B, 10 T. No flags change.
 
 ```panel
-0B BC
-1B DE
-2B HL
-3B SP
-6T
-DD2B IX
-10T
-FLAGS -
+DEC BC 0B
+DEC DE 1B
+DEC HL 2B
+DEC SP 3B
+DEC RP 6T
+DEC IX DD 2B
+DEC IX 10T
+NO FLAGS
 ```
 
-## Rotate and shift {SHIFT}
+## Rotate, shift and bit {BIT}
+
+The rotates and shifts move the bits of a byte along; BIT, SET and RES
+test, set and clear one bit. All of them take the CB prefix except the
+four short rotates of A, and RLD and RRD.
+
+```panel
+CB OP R 2B 8T
+RLCA 1B 4T
+BIT B,R IS CB
+```
+
+### Rotate and shift {SHIFT}
 
 Four short rotates work on A alone; the CB-prefixed group rotates or
 shifts any register or memory byte; RLD and RRD rotate four-bit digits
@@ -2247,24 +2088,25 @@ The CB op bases are RLC 00, RRC 08, RL 10, RR 18, SLA 20, SRA 28, SRL
 38. (CB 30-37 is the undocumented SLL, which shifts a 1 into bit 0.)
 
 ```panel
-A: 4T
-CB: 8T
-15T (HL)
-23T IX
+RLCA 4T
+CB OP R 8T
+CB OP (HL) 15T
+OP (IX+D) 23T
 ```
 
-### Accumulator rotates {ROT A}
+#### Accumulator rotates {ROT A}
 
 Four short rotates work on A alone: RLCA, RRCA, RLA and RRA, one byte
 and 4 T each. H=0 and N=0; S, Z and P/V are kept.
 
 ```panel
-1B 4T
+RLCA 1B 4T
+RLA 1B 4T
 H=0 N=0
-S Z P -
+S Z P/V SAME
 ```
 
-#### RLCA {RLCA}
+##### RLCA {RLCA}
 
 <!-- ops: 007 -->
 
@@ -2273,16 +2115,16 @@ and P/V kept, unlike `RLC A` (CB 07), which does the same to A in 8 T
 and sets them.
 
 ```panel
-07
-1B 4T
-LEFT
-7 TO C
-7 TO 0
+RLCA 07
+RLCA 1B 4T
+RLCA: A LEFT
+BIT 7 TO C
+BIT 7 TO BIT 0
 H=0 N=0
-S Z P -
+S Z P/V SAME
 ```
 
-#### RRCA {RRCA}
+##### RRCA {RRCA}
 
 <!-- ops: 017 -->
 
@@ -2290,16 +2132,16 @@ Rotates A right: bit 0 goes to both bit 7 and C. 0F, 4 T. Flags as
 RLCA. Four RRCAs swap the two digits of A.
 
 ```panel
-0F
-1B 4T
-RIGHT
-0 TO C
-0 TO 7
+RRCA 0F
+RRCA 1B 4T
+RRCA: A RIGHT
+BIT 0 TO C
+BIT 0 TO BIT 7
 H=0 N=0
-S Z P -
+S Z P/V SAME
 ```
 
-#### RLA {RLA}
+##### RLA {RLA}
 
 <!-- ops: 027 -->
 
@@ -2307,16 +2149,16 @@ Rotates A left through the carry: C goes into bit 0 and bit 7 into C,
 a nine-bit rotate. 17, 4 T. Flags as RLCA.
 
 ```panel
-17
-1B 4T
-LEFT
-C TO 0
-7 TO C
+RLA 17
+RLA 1B 4T
+RLA: A LEFT
+C TO BIT 0
+BIT 7 TO C
 H=0 N=0
-S Z P -
+S Z P/V SAME
 ```
 
-#### RRA {RRA}
+##### RRA {RRA}
 
 <!-- ops: 037 -->
 
@@ -2324,16 +2166,16 @@ Rotates A right through the carry: C goes into bit 7 and bit 0 into C.
 1F, 4 T. Flags as RLCA.
 
 ```panel
-1F
-1B 4T
-RIGHT
-C TO 7
-0 TO C
+RRA 1F
+RRA 1B 4T
+RRA: A RIGHT
+C TO BIT 7
+BIT 0 TO C
 H=0 N=0
-S Z P -
+S Z P/V SAME
 ```
 
-### CB forms {CB}
+#### CB forms {CB}
 
 The CB rotates and shifts take any of the eight r operands, (HL) being
 r=6, and set S, Z and P (parity) from the result, clear H and N, and put
@@ -2348,55 +2190,53 @@ the bit shifted out in C.
 In the index form the displacement comes before the last opcode byte.
 
 ```panel
-S Z SET
-P=PAR
+S Z BY RESULT
+P/V=PARITY
 H=0 N=0
-C=OUT
+C=BIT OUT
 ```
 
-#### Operand forms {ARGS}
+##### Operand forms {ARGS}
 
 A register takes two bytes and 8 T, (HL) two bytes and 15 T, and (IX+d)
 four bytes and 23 T. In the index form the displacement comes before
 the last opcode byte.
 
 ```panel
-OP+R
-2B 8T
-+6 (HL)
-2B 15T
-DD CB D
-OP+6
-4B 23T
+CB OP+R 2B 8T
+(HL): CB OP+6
+(HL): 2B 15T
+DD CB D OP+6
+(IX+D): 4B 23T
 ```
 
-#### RLC {RLC}
+##### RLC {RLC}
 
 <!-- ops: cb00. -->
 
 `RLC s` rotates left: bit 7 to C and to bit 0. CB 00+r.
 
 ```panel
-CB 00+R
-LEFT
-7 TO C
-7 TO 0
+RLC R CB 00+R
+RLC: LEFT
+BIT 7 TO C
+BIT 7 TO BIT 0
 ```
 
-#### RRC {RRC}
+##### RRC {RRC}
 
 <!-- ops: cb01. -->
 
 `RRC s` rotates right: bit 0 to C and to bit 7. CB 08+r.
 
 ```panel
-CB 08+R
-RIGHT
-0 TO C
-0 TO 7
+RRC R CB 08+R
+RRC: RIGHT
+BIT 0 TO C
+BIT 0 TO BIT 7
 ```
 
-#### RL {RL}
+##### RL {RL}
 
 <!-- ops: cb02. -->
 
@@ -2405,15 +2245,14 @@ CB 10+r. `SLA` on the low byte then `RL` on the high one shifts a
 16-bit value left.
 
 ```panel
-CB 10+R
-LEFT
-C TO 0
-7 TO C
-SLA LO
-RL HI
+RL R CB 10+R
+RL LEFT
+C TO BIT 0
+BIT 7 TO C
+16 BIT: SLA+RL
 ```
 
-#### RR {RR}
+##### RR {RR}
 
 <!-- ops: cb03. -->
 
@@ -2422,15 +2261,14 @@ CB 18+r. `SRL` on the high byte then `RR` on the low one shifts a
 16-bit value right.
 
 ```panel
-CB 18+R
-RIGHT
-C TO 7
-0 TO C
-SRL HI
-RR LO
+RR R CB 18+R
+RR: RIGHT
+C TO BIT 7
+BIT 0 TO C
+16 BIT: SRL+RR
 ```
 
-#### SLA {SLA}
+##### SLA {SLA}
 
 <!-- ops: cb04. -->
 
@@ -2438,14 +2276,14 @@ RR LO
 CB 20+r.
 
 ```panel
-CB 20+R
-LEFT
-7 TO C
+SLA R CB 20+R
+SLA: LEFT
+BIT 7 TO C
 BIT 0=0
-TIMES 2
+SLA: BYTE*2
 ```
 
-#### SRA {SRA}
+##### SRA {SRA}
 
 <!-- ops: cb05. -->
 
@@ -2453,14 +2291,14 @@ TIMES 2
 itself. It divides a signed byte by two, rounding down. CB 28+r.
 
 ```panel
-CB 28+R
-RIGHT
-0 TO C
-7 STAYS
-SIGN /2
+SRA R CB 28+R
+SRA: RIGHT
+BIT 0 TO C
+BIT 7 STAYS
+SIGNED BYTE/2
 ```
 
-#### SRL {SRL}
+##### SRL {SRL}
 
 <!-- ops: cb07. -->
 
@@ -2468,14 +2306,14 @@ SIGN /2
 unsigned byte by two. CB 38+r.
 
 ```panel
-CB 38+R
-RIGHT
-0 TO C
+SRL R CB 38+R
+SRL: RIGHT
+BIT 0 TO C
 BIT 7=0
-/2
+UNSIGNED/2
 ```
 
-### RLD {RLD}
+#### RLD {RLD}
 
 <!-- ops: ed157 -->
 
@@ -2488,16 +2326,16 @@ keypad digits into the word being entered (ASM 4426-4432) and RLD to
 shift typed hex digits into a buffer (ASM 5460).
 
 ```panel
-ED 6F
-2B 18T
-LO UP
-HI TO A
-A TO LO
-A HI -
-C -
+RLD ED 6F
+RLD 2B 18T
+RLD GOES LEFT
+(HL) HIGH TO A
+A LOW TO (HL)
+A HIGH SAME
+C SAME
 ```
 
-### RRD {RRD}
+#### RRD {RRD}
 
 <!-- ops: ed147 -->
 
@@ -2506,16 +2344,16 @@ low digit of A goes to the high digit of (HL), that high digit to the
 low digit of (HL), and the low digit of (HL) to A.
 
 ```panel
-ED 67
-2B 18T
-A TO HI
-HI DN
-LO TO A
-A HI -
-C -
+RRD ED 67
+RRD 2B 18T
+RRD GOES RIGHT
+A LOW TO (HL)
+(HL) LOW TO A
+A HIGH SAME
+C SAME
 ```
 
-## Bit operations {BITS}
+### Bit operations {BITS}
 
 Test, set or clear one bit, b = 0 to 7, of a register or memory byte.
 
@@ -2526,12 +2364,12 @@ Test, set or clear one bit, b = 0 to 7, of a register or memory byte.
 | `SET b,s` | CB C0+8b+r, 8 T | CB C6+8b, 15 T | DD CB d C6+8b, 23 T |
 
 ```panel
-CB 2B
-OP+8B+R
-8T R
+BIT B,R 2B 8T
+CB OP+8*B+R
+B IS BIT 0-7
 ```
 
-### BIT {BIT}
+#### BIT {BIT}
 
 <!-- ops: cb1.. -->
 
@@ -2545,32 +2383,30 @@ P/V are officially undefined. The operand is not changed.
 ```
 
 ```panel
-CB 40
-+8B+R
-2B 8T
-12T (HL)
-20T IX
-0: Z=1
+BIT B,R 2B 8T
+CB 40+8*B+R
+BIT B,(HL) 12T
+BIT (IX+D) 20T
+Z=1 IF BIT=0
 H=1 N=0
-C -
+C SAME
 ```
 
-### SET {SET}
+#### SET {SET}
 
 <!-- ops: cb3.. -->
 
 `SET b,s` sets a bit to 1. No flag changes.
 
 ```panel
-CB C0
-+8B+R
-2B 8T
-15T (HL)
-23T IX
-FLAGS -
+SET B,R 2B 8T
+CB C0+8*B+R
+SET B,(HL) 15T
+SET (IX+D) 23T
+SET: NO FLAGS
 ```
 
-### RES {RES}
+#### RES {RES}
 
 <!-- ops: cb2.. -->
 
@@ -2579,15 +2415,26 @@ uses `SET 0,(HL)` and `RES 0,(HL)` on its interrupt nesting flag (ASM
 3947, 4025).
 
 ```panel
-CB 80
-+8B+R
-2B 8T
-15T (HL)
-23T IX
-FLAGS -
+RES B,R 2B 8T
+CB 80+8*B+R
+RES B,(HL) 15T
+RES (IX+D) 23T
+RES: NO FLAGS
 ```
 
-## Jumps {JP JR}
+## Jump, call and return {BRANCH}
+
+A jump loads PC with a new address; a call pushes the return address
+first, and a return pops it. None of them changes a flag.
+
+```panel
+JP NN 3B 10T
+CALL NN 3B 17T
+RET 1B 10T
+NO FLAGS
+```
+
+### Jumps {JP JR}
 
 No jump changes a flag. Conditional jumps test one of the condition
 codes (see Flags, CC).
@@ -2603,12 +2450,12 @@ codes (see Flags, CC).
 | `JP (IX)` | DD E9 | 2 | 8 |
 
 ```panel
-FLAGS -
-JP 10T
-JR 12T
+JP: NO FLAGS
+JP NN 3B 10T
+JR E 2B 12T
 ```
 
-### JP nn {JP}
+#### JP nn {JP}
 
 <!-- ops: 303 -->
 
@@ -2618,12 +2465,12 @@ the code around it changes size, but code that uses it cannot simply be
 copied to another address.
 
 ```panel
-C3 NN
-3B 10T
-LO 1ST
+JP NN: C3 NN
+JP NN 3B 10T
+LOW BYTE 1ST
 ```
 
-### JP cc,nn {JP CC}
+#### JP cc,nn {JP CC}
 
 <!-- ops: 3.2 -->
 
@@ -2632,28 +2479,28 @@ C2 + 8 x cc: NZ C2, Z CA, NC D2, C DA, PO E2, PE EA, P F2, M FA. Only JP
 can test P/V and S; JR has just the first four conditions.
 
 ```panel
-C2+8CC
-8 CC
-3B 10T
+JP CC: C2+8*CC
+JP CC 3B 10T
+JP CC: ANY CC
 ```
 
-#### Opcodes {CODES}
+##### Opcodes {CODES}
 
 `JP cc,nn` by condition: NZ C2, Z CA, NC D2, C DA, PO E2, PE EA, P F2,
 M FA.
 
 ```panel
-C2 NZ
-CA Z
-D2 NC
-DA C
-E2 PO
-EA PE
-F2 P
-FA M
+JP NZ C2
+JP Z CA
+JP NC D2
+JP C DA
+JP PO E2
+JP PE EA
+JP P F2
+JP M FA
 ```
 
-### JR e {JR}
+#### JR e {JR}
 
 <!-- ops: 030 -->
 
@@ -2663,12 +2510,12 @@ and the jump is a byte shorter than JP, but it is two T-states slower
 and reaches only about 128 bytes either way.
 
 ```panel
-18 E
-2B 12T
-RELOC
+JR E: 18 E
+JR E 2B 12T
+JR IS RELATIVE
 ```
 
-### JR cc,e {JR CC}
+#### JR cc,e {JR CC}
 
 <!-- ops: 0[4567]0 -->
 
@@ -2677,16 +2524,16 @@ Relative jump on NZ (20), Z (28), NC (30) or C (38): 12 T when it jumps,
 faster than JP; for one usually taken, JP is.
 
 ```panel
-20 NZ
-28 Z
-30 NC
-38 C
-2B
-12T GO
-7T NOT
+JR NZ 20
+JR Z 28
+JR NC 30
+JR C 38
+JR CC 2B
+JR CC TRUE 12T
+JR CC FALSE 7T
 ```
 
-### DJNZ {DJNZ}
+#### DJNZ {DJNZ}
 
 <!-- ops: 020 -->
 
@@ -2700,16 +2547,16 @@ loop and starts it from the outer count, so it runs 256 + 255 + ... + 1
 times, about 32,900 passes of 13 T, close to 107 ms (ASM 2116-2126).
 
 ```panel
-10 E
-2B
-B=B-1
-13T GO
-8T NOT
-FLAGS -
-0=256
+DJNZ E: 10 E
+DJNZ 2B
+DJNZ: B=B-1
+DJNZ LOOP 13T
+DJNZ LAST 8T
+DJNZ: NO FLAGS
+B=0 IS 256
 ```
 
-### JP (HL) {JP(HL)}
+#### JP (HL) {JP(HL)}
 
 <!-- ops: 351 -->
 
@@ -2720,16 +2567,16 @@ entry and NMI entry both end with `JP (HL)` to an address read from RAM
 (ASM 389-393, 406-409).
 
 ```panel
-E9
-1B 4T
-PC=HL
-NO READ
-DDE9 IX
-FDE9 IY
-2B 8T
+JP (HL) E9
+JP (HL) 1B 4T
+JP (HL): PC=HL
+NO MEMORY READ
+JP (IX) DD E9
+JP (IY) FD E9
+JP (IX) 2B 8T
 ```
 
-### Offsets {OFFSET}
+#### Offsets {OFFSET}
 
 The offset of JR and DJNZ is a signed byte added to the address of the
 next instruction, which is the jump's own address plus 2. So it reaches
@@ -2747,14 +2594,14 @@ a byte.
 | 80 | jump - 126 |
 
 ```panel
-TO-AT-2
-00 NEXT
-FE SELF
-7F +129
-80 -126
+E=TARGET-JR-2
+E=00: NEXT OP
+E=FE: ITSELF
+E=7F: JR+129
+E=80: JR-126
 ```
 
-## Call and return {CALLS}
+### Call and return {CALLS}
 
 CALL pushes the address of the next instruction and jumps; RET pops it
 back into PC. RST is a one-byte CALL to a fixed address. None changes a
@@ -2771,12 +2618,13 @@ flag.
 | `RST p` | C7+p | 1 | 11 |
 
 ```panel
-FLAGS -
-CALL 3B
-RET 1B
+CALL NN 3B 17T
+RET 1B 10T
+RST P 1B 11T
+NO FLAGS
 ```
 
-### CALL nn {CALL}
+#### CALL nn {CALL}
 
 <!-- ops: 315 -->
 
@@ -2786,13 +2634,13 @@ byte after the CALL, and jumps to nn. The subroutine ends with RET. A
 the stack and 17 T.
 
 ```panel
-CD NN
-3B 17T
-LO 1ST
-PUSH PC
+CALL NN: CD NN
+CALL NN 3B 17T
+LOW BYTE 1ST
+PUSHES NEXT PC
 ```
 
-### CALL cc,nn {CALLCC}
+#### CALL cc,nn {CALLCC}
 
 <!-- ops: 3.4 -->
 
@@ -2800,29 +2648,29 @@ Calls when the condition holds: C4 + 8 x cc, so NZ C4, Z CC, NC D4,
 C DC, PO E4, PE EC, P F4, M FC. 17 T when it calls, 10 when it does not.
 
 ```panel
-C4+8CC
-3B
-17T GO
-10T NOT
+CALL: C4+8*CC
+CALL CC 3B
+CALL TRUE 17T
+CALL FALSE 10T
 ```
 
-#### Opcodes {CODES}
+##### Opcodes {CODES}
 
 `CALL cc,nn` by condition: NZ C4, Z CC, NC D4, C DC, PO E4, PE EC, P F4,
 M FC.
 
 ```panel
-C4 NZ
-CC Z
-D4 NC
-DC C
-E4 PO
-EC PE
-F4 P
-FC M
+CALL NZ C4
+CALL Z CC
+CALL NC D4
+CALL C DC
+CALL PO E4
+CALL PE EC
+CALL P F4
+CALL M FC
 ```
 
-### RET {RET}
+#### RET {RET}
 
 <!-- ops: 311 -->
 
@@ -2830,12 +2678,12 @@ FC M
 with RET cc instead of jumping to its end.
 
 ```panel
-C9
-1B 10T
-POP PC
+RET C9
+RET 1B 10T
+RET: POP PC
 ```
 
-### RET cc {RET CC}
+#### RET cc {RET CC}
 
 <!-- ops: 3.0 -->
 
@@ -2843,29 +2691,29 @@ Returns when the condition holds: C0 + 8 x cc, so NZ C0, Z C8, NC D0,
 C D8, PO E0, PE E8, P F0, M F8. 11 T when it returns, 5 when it does not.
 
 ```panel
-C0+8CC
-1B
-11T GO
-5T NOT
+RET: C0+8*CC
+RET CC 1B
+RET TRUE 11T
+RET FALSE 5T
 ```
 
-#### Opcodes {CODES}
+##### Opcodes {CODES}
 
 `RET cc` by condition: NZ C0, Z C8, NC D0, C D8, PO E0, PE E8, P F0,
 M F8.
 
 ```panel
-C0 NZ
-C8 Z
-D0 NC
-D8 C
-E0 PO
-E8 PE
-F0 P
-F8 M
+RET NZ C0
+RET Z C8
+RET NC D0
+RET C D8
+RET PO E0
+RET PE E8
+RET P F0
+RET M F8
 ```
 
-### RETI {RETI}
+#### RETI {RETI}
 
 <!-- ops: ed115 -->
 
@@ -2876,13 +2724,13 @@ so the handler runs `EI` just before it, as the card's does (ASM
 7003-7005).
 
 ```panel
-ED 4D
-2B 14T
-INT END
-EI 1ST
+RETI ED 4D
+RETI 2B 14T
+RETI ENDS INT
+EI BEFORE RETI
 ```
 
-### RETN {RETN}
+#### RETN {RETN}
 
 <!-- ops: ed105 -->
 
@@ -2891,13 +2739,13 @@ IFF2 back to IFF1, so interrupts are enabled again if they were enabled
 when the NMI came.
 
 ```panel
-ED 45
-2B 14T
-NMI END
+RETN ED 45
+RETN 2B 14T
+RETN ENDS NMI
 IFF1=IFF2
 ```
 
-### RST p {RST}
+#### RST p {RST}
 
 <!-- ops: 3.7 -->
 
@@ -2926,45 +2774,58 @@ Under CP/M the bottom page is RAM and holds CP/M's own vectors; see the
 CP/M domain.
 
 ```panel
-C7+P
-1B 11T
-IM1=38
+RST P: C7+P
+RST P 1B 11T
+IM 1: RST 38
 ```
 
-#### Opcodes {CODES}
+##### Opcodes {CODES}
 
 `RST p` by address: 00 is C7, 08 CF, 10 D7, 18 DF, 20 E7, 28 EF, 30 F7
 and 38 FF.
 
 ```panel
-C7 00
-CF 08
-D7 10
-DF 18
-E7 20
-EF 28
-F7 30
-FF 38
+RST 00 C7
+RST 08 CF
+RST 10 D7
+RST 18 DF
+RST 20 E7
+RST 28 EF
+RST 30 F7
+RST 38 FF
 ```
 
-#### On this card {CARD}
+##### On this card {CARD}
 
 In ROM, `RST 0` enters the monitor through the reset code (ASM
 359-362), `RST 08` to `RST 30` are each a bare `RET` (ASM 364-380), and
 `RST 38` enters the interrupt code (ASM 389-393).
 
 ```panel
-00 MON
-08 RET
-10 RET
-18 RET
-20 RET
-28 RET
-30 RET
-38 INT
+RST 00 MONITOR
+RST 08 RET
+RST 10 RET
+RST 18 RET
+RST 20 RET
+RST 28 RET
+RST 30 RET
+RST 38 INT
 ```
 
-## Input and output {IN OUT}
+## Input, output and control {IO CTL}
+
+IN and OUT reach the I/O ports. The general-purpose instructions adjust
+A and the carry flag, and the control instructions stop the CPU and
+manage interrupts.
+
+```panel
+IN A,(N) 11T
+OUT (N),A 11T
+DI F3
+EI FB
+```
+
+### Input and output {IN OUT}
 
 The Z80 has 256 I/O ports, separate from memory, reached by IN and OUT.
 During an I/O cycle the port number is on the low eight address lines,
@@ -2988,13 +2849,13 @@ are at C0-CF (ASM 324-343); the Machine domain has them all.
 | `OUTD` / `OTDR` | ED AB / ED BB | 2 | 16 / 21,16 |
 
 ```panel
-11T (N)
-12T (C)
-40-5F
-ALL 40
+IN A,(N) 11T
+OUT (N),A 11T
+IN R,(C) 12T
+PORT 40-5F=40
 ```
 
-### IN A,(n) {IN N}
+#### IN A,(n) {IN N}
 
 <!-- ops: 333 -->
 
@@ -3002,13 +2863,13 @@ ALL 40
 the only fixed-port input, and it works with A only.
 
 ```panel
-DB N
-2B 11T
-FLAGS -
-A ONLY
+IN A,(N): DB N
+IN A,(N) 11T
+NO FLAGS
+ONLY INTO A
 ```
 
-### IN r,(C) {IN C}
+#### IN r,(C) {IN C}
 
 <!-- ops: ed1.0 -->
 
@@ -3023,16 +2884,16 @@ ED 70 reads the port and sets the flags without keeping the byte; it is
 undocumented, written `IN F,(C)` or `IN (C)`.
 
 ```panel
-ED40+8R
-2B 12T
-ED 78 A
-S Z SET
-P=PAR
+IN R,(C) 12T
+IN: ED 40+8*R
+IN A,(C) ED 78
+S Z FROM BYTE
+P/V=PARITY
 H=0 N=0
-C -
+C SAME
 ```
 
-### INI and INIR {INI}
+#### INI and INIR {INI}
 
 <!-- ops: ed2[46]2 -->
 
@@ -3042,17 +2903,17 @@ the last; with B=0 it reads 256 bytes. Z=1 when B has reached zero,
 N=1; the other flags are officially undefined.
 
 ```panel
-INI
-ED A2
-INIR
-ED B2
-21/16T
-HL+1
-B-1
-Z1 B=0
+INI ED A2
+INIR ED B2
+INI 16T
+INIR 21/16T
+PORT C TO (HL)
+HL+1 B-1
+Z=1 IF B=0
+B=0 IS 256
 ```
 
-### IND and INDR {IND}
+#### IND and INDR {IND}
 
 <!-- ops: ed2[57]2 -->
 
@@ -3060,17 +2921,16 @@ Z1 B=0
 decremented. Timing and flags as INI.
 
 ```panel
-IND
-ED AA
-INDR
-ED BA
-21/16T
-HL-1
-B-1
-Z1 B=0
+IND ED AA
+INDR ED BA
+IND 16T
+INDR 21/16T
+PORT C TO (HL)
+HL-1 B-1
+Z=1 IF B=0
 ```
 
-### OUT (n),A {OUT N}
+#### OUT (n),A {OUT N}
 
 <!-- ops: 323 -->
 
@@ -3081,14 +2941,14 @@ steps the display to its next digit (ASM 250), so a program should
 leave port 40 to the firmware while interrupts are running.
 
 ```panel
-D3 N
-2B 11T
-FLAGS -
-OUT 40:
-INT CLR
+OUT (N),A: D3
+OUT (N),A 11T
+NO FLAGS
+OUT 40 CLR INT
+40 STEPS DIGIT
 ```
 
-### OUT (C),r {OUT C}
+#### OUT (C),r {OUT C}
 
 <!-- ops: ed1.1 -->
 
@@ -3097,13 +2957,13 @@ ED 41, C ED 49, D ED 51, E ED 59, H ED 61, L ED 69, A ED 79; 12 T. No
 flag changes. ED 71 (undocumented) writes 0 on most Z80s.
 
 ```panel
-ED41+8R
-2B 12T
-ED 79 A
-FLAGS -
+OUT (C),R 12T
+OUT: ED 41+8*R
+OUT (C),A ED79
+NO FLAGS
 ```
 
-### OUTI and OTIR {OUTI}
+#### OUTI and OTIR {OUTI}
 
 <!-- ops: ed2[46]3 -->
 
@@ -3113,17 +2973,17 @@ adds one to HL. `OTIR` (ED B3) repeats until B is zero, 21 T a byte and
 during the write is the new B. Z=1 when B has reached zero, N=1.
 
 ```panel
-OUTI
-ED A3
-OTIR
-ED B3
-21/16T
-B-1 1ST
-HL+1
-Z1 B=0
+OUTI ED A3
+OTIR ED B3
+OUTI 16T
+OTIR 21/16T
+(HL) TO PORT C
+B-1 BEFORE OUT
+OUTI: HL+1
+Z=1 IF B=0
 ```
 
-### OUTD and OTDR {OUTD}
+#### OUTD and OTDR {OUTD}
 
 <!-- ops: ed2[57]3 -->
 
@@ -3131,14 +2991,208 @@ Z1 B=0
 decremented. Timing and flags as OUTI.
 
 ```panel
-OUTD
-ED AB
-OTDR
-ED BB
-21/16T
-B-1 1ST
-HL-1
-Z1 B=0
+OUTD ED AB
+OTDR ED BB
+OUTD 16T
+OTDR 21/16T
+(HL) TO PORT C
+B-1 BEFORE OUT
+OUTD: HL-1
+Z=1 IF B=0
+```
+
+### General purpose and control {OTHER}
+
+Single-byte operations on A and the flags, and the instructions that
+control the CPU itself.
+
+| Instruction | Opcode | T | Does |
+|---|---|---|---|
+| DAA | 27 | 4 | decimal adjust A |
+| CPL | 2F | 4 | A = NOT A |
+| NEG | ED 44 | 8 | A = 0 - A |
+| CCF | 3F | 4 | C = NOT C |
+| SCF | 37 | 4 | C = 1 |
+| NOP | 00 | 4 | nothing |
+| HALT | 76 | 4 | wait for an interrupt |
+| DI | F3 | 4 | interrupts off |
+| EI | FB | 4 | interrupts on |
+| IM 0/1/2 | ED 46/56/5E | 8 | interrupt mode |
+
+```panel
+MOST ARE 1B 4T
+NEG 8T
+IM N 8T
+```
+
+#### DAA {DAA}
+
+<!-- ops: 047 -->
+
+`DAA` corrects A after an addition or subtraction of two packed BCD
+bytes (two decimal digits per byte), so that A holds the decimal result.
+It uses N to know whether the last operation was an add or a subtract,
+and H and C to see which digits carried. C is set when the decimal
+result passed 99 (after a subtraction, when it borrowed), H is changed
+by the correction, P/V is parity, S and Z are set by the result, N is
+kept.
+
+```asm
+        LD      A,19h       ; BCD 19
+        ADD     A,23h       ; A = 3C
+        DAA                 ; A = 42h, BCD 42
+```
+
+```panel
+DAA 27
+DAA 4T
+BCD ADJUST A
+C=1 PAST 99
+P/V=PARITY
+S Z BY RESULT
+N SAME
+```
+
+#### CPL {CPL}
+
+<!-- ops: 057 -->
+
+`CPL` inverts every bit of A (ones' complement). H=1 and N=1; S, Z,
+P/V and C are kept.
+
+```panel
+CPL 2F
+CPL 4T
+CPL: A=NOT A
+H=1 N=1
+S Z P/V C SAME
+```
+
+#### NEG {NEG}
+
+<!-- ops: ed104 -->
+
+`NEG` replaces A with 0 - A (two's complement). Flags as `SUB`: C=1
+unless A was 00, P/V=1 when A was 80 (which stays 80), N=1.
+
+```panel
+NEG ED 44
+NEG 8T
+NEG: A=0-A
+C=1 UNLESS A=0
+P/V=1 IF A=80
+N=1
+```
+
+#### CCF {CCF}
+
+<!-- ops: 077 -->
+
+`CCF` complements the carry flag. H takes the old C, N=0; S, Z and
+P/V are kept.
+
+```panel
+CCF 3F
+CCF 4T
+CCF: C=NOT C
+H=OLD C
+N=0
+S Z P/V SAME
+```
+
+#### SCF {SCF}
+
+<!-- ops: 067 -->
+
+`SCF` sets the carry flag: C=1, H=0, N=0; S, Z and P/V kept. To clear
+the carry, use `SCF` then `CCF`, or `OR A` (which also changes S, Z and
+P/V).
+
+```panel
+SCF 37
+SCF 4T
+SCF C=1
+H=0 N=0
+S Z P/V SAME
+C=0: USE OR A
+```
+
+#### NOP {NOP}
+
+<!-- ops: 000 -->
+
+`NOP` (00) does nothing for 4 T-states, 1 us on this card. Zeroed
+memory is a run of NOPs, so a program that runs off its end into cleared
+RAM slides on through it. FF, the other common fill byte, is `RST 38`
+(see Call and return).
+
+```panel
+NOP 00
+NOP 4T
+NOP 1US
+```
+
+#### HALT {HALT}
+
+<!-- ops: 166 -->
+
+`HALT` (76) stops the CPU until an interrupt or a reset. While halted
+the CPU keeps fetching (and ignoring) NOPs, so memory is still refreshed
+and R still counts. When the interrupt comes, its return address is the
+instruction after the HALT. With interrupts disabled, only an NMI or a
+reset ends it.
+
+**On this card,** HALT is not a quiet wait: the timer interrupt looks at
+the instruction before its return address, and if it is a HALT the
+firmware stops the program and returns to the monitor, which reports
+`HALt` (ASM 3993-4004, 736). It does this only while a program is
+running (ASM 4274-4277), and not at all once the SD card's CP/M mode has
+set it aside (ASM 5052-5053). See Interrupts for more.
+
+```panel
+HALT 76
+HALT 4T
+HALT STOPS CPU
+INT ENDS HALT
+CARD: MONITOR
+```
+
+#### DI and EI {DI EI}
+
+<!-- ops: 3[67]3 -->
+
+`DI` (F3) clears both interrupt flip-flops; `EI` (FB) sets them. Neither
+changes a flag. EI takes effect only after the instruction that follows
+it, so `EI` then `RET` returns before any interrupt can be taken.
+
+**On this card,** the display refresh, keypad scan, the bit-banged
+serial receive and the 1 ms tick are all done by the interrupt code
+(ASM 3761-3782), so a long stretch with interrupts off freezes the
+display and loses keys and incoming serial characters.
+
+```panel
+DI F3
+EI FB
+DI EI NO FLAGS
+EI AFTER 1 OP
+DI: NO DISPLAY
+DI: KEYS LOST
+```
+
+#### IM 0, 1, 2 {IM}
+
+<!-- ops: ed1[0123]6 -->
+
+`IM 0` (ED 46), `IM 1` (ED 56) and `IM 2` (ED 5E), 8 T each, choose how
+the CPU answers a maskable interrupt; see Interrupts. The card's reset
+code selects IM 1 (ASM 425) and the firmware depends on it.
+
+```panel
+IM 0 ED 46
+IM 1 ED 56
+IM 2 ED 5E
+IM N 8T
+CARD USES IM 1
 ```
 
 ## Interrupts {INTS}
@@ -3163,9 +3217,9 @@ mode 1.
 | RETN | = IFF2 | kept |
 
 ```panel
-IM 1
-INT: 38
-NMI: 66
+CARD USES IM 1
+INT TO 0038
+NMI TO 0066
 ```
 
 ### IFF1 and IFF2 {IFF}
@@ -3179,12 +3233,13 @@ When /INT is accepted both are cleared, so a handler runs with
 interrupts off until it executes EI.
 
 ```panel
-EI=1 1
-DI=0 0
-INT 0 0
-NMI 0 -
-LD A,I
-P=IFF2
+EI: IFF1,2=1
+DI: IFF1,2=0
+INT: IFF1,2=0
+NMI: IFF1=0
+NMI: IFF2 SAME
+RETN IFF1=IFF2
+LD A,I: P=IFF2
 ```
 
 ### The EI delay {EI}
@@ -3200,9 +3255,9 @@ come between the two swaps, because the EXX is the instruction
 following EI.
 
 ```panel
-DELAY 1
-EI RETI
-IS SAFE
+EI AFTER 1 OP
+EI RETI: SAFE
+EI EXX: NO INT
 ```
 
 ### NMI {NMI}
@@ -3218,13 +3273,13 @@ firmware marks as unused (ASM 7349). That word is cleared at start-up
 monitor. A handler installed in NMI_VEC must `POP HL` before its RETN.
 
 ```panel
-0066
-11T
-IFF1=0
-RETN
-BY FFDC
-0=RESET
-POP HL
+NMI TO 0066
+NMI 11T
+NMI: IFF1=0
+NMI ENDS: RETN
+VECTOR AT FFDC
+FFDC=0: RESET
+POP HL, RETN
 ```
 
 ### Interrupt modes {IM}
@@ -3234,9 +3289,9 @@ interrupt. Mode 0 is the default after a reset; the card's reset code
 selects mode 1 (ASM 425).
 
 ```panel
-0 RESET
-1 CARD
-2 TABLE
+IM 0 AT RESET
+IM 1 ON CARD
+IM 2 USES I
 ```
 
 #### Mode 0 {IM 0}
@@ -3247,10 +3302,10 @@ executes it. It is almost always an RST, which takes 13 T with the two
 extra wait states of the acknowledge. This is the 8080's scheme.
 
 ```panel
-ED 46
-BUS=OP
-RST 13T
-AS 8080
+IM 0 ED 46
+OP FROM BUS
+IM 0 RST 13T
+AS THE 8080
 ```
 
 #### Mode 1 {IM 1}
@@ -3264,11 +3319,11 @@ comments describe an interrupt as an RST 38 with two extra wait cycles
 (ASM 386).
 
 ```panel
-ED 56
-RST 38
-TO 0038
-13T
-ON CARD
+IM 1 ED 56
+IM 1: RST 38
+INT TO 0038
+IM 1 INT 13T
+CARD USES IM 1
 ```
 
 #### Mode 2 {IM 2}
@@ -3287,13 +3342,13 @@ the acknowledge, and the firmware's handling depends on mode 1, so a
 program should leave the mode alone.
 
 ```panel
-ED 5E
-I=HI
-BUS=LO
-WORD=PC
-19T
-128 VEC
-CARD NO
+IM 2 ED 5E
+I=HIGH BYTE
+BUS=LOW BYTE
+PC=(I*256+BUS)
+IM 2 INT 19T
+128 VECTORS
+NOT ON CARD
 ```
 
 ### Returning {RETURN}
@@ -3314,10 +3369,9 @@ HANDLER:
 ```
 
 ```panel
-INT:
-EI RETI
-NMI:
-RETN
+INT: EI, RETI
+NMI: RETN
+RETN IFF1=IFF2
 ```
 
 ### HALT {HALT}
@@ -3334,13 +3388,13 @@ panel is in run mode (ASM 4274-4277) and not in SD card mode (ASM
 a timer tick (ASM 4614-4616).
 
 ```panel
-76
-INT: GO
-NMI: GO
-PIN LO
-TO MON
-IN RUN
-NOT SD
+HALT 76
+INT ENDS HALT
+NMI ENDS HALT
+HALT PIN LOW
+CARD: MONITOR
+IF IN RUN MODE
+NOT IN SD MODE
 ```
 
 ### The card's handler {CARD}
@@ -3366,13 +3420,13 @@ and the falling edge of a start bit on the bit-banged serial input (ASM
    registers back, and ends `EI`, `RETI` (ASM 6999-7005).
 
 ```panel
-0038
-ALT SET
-BY FFCE
-4096T
-RX EDGE
-USER:
-FFB0
+INT TO 0038
+ISR ON ALT SET
+VECTOR AT FFCE
+TIMER 4096T
+RX START BIT
+USER HOOK FFB0
+ENDS EI, RETI
 ```
 
 ### Entry timing {ENTRY}
@@ -3395,13 +3449,13 @@ comments allow 10 T for (ASM 383-388). The single-step code counts the
 same steps (ASM 4618-4624).
 
 ```panel
-13 INT
-4 EX AF
-4 EXX
-16 LD
-4 JP
-41T SUM
-+10 OP
+INT ACCEPT 13T
+EX AF,AF' 4T
+EXX 4T
+LD HL,(NN) 16T
+JP (HL) 4T
+TOTAL 41T
+ADD 10T FOR OP
 ```
 
 ### Rules for programs {RULES}
@@ -3425,13 +3479,13 @@ What a program must respect while the firmware's interrupts are on:
 - **HALT stops the program** in the monitor, as above.
 
 ```panel
-IM 1
-0038 -
-NO ALT
-SP FREE
-TINY DI
-40: NO
-NO HALT
+STAY IN IM 1
+0038 STAYS
+DO NOT USE ALT
+SP NEEDS ROOM
+KEEP DI SHORT
+NO OUT TO 40
+HALT: MONITOR
 ```
 
 ## Clock and timing {CYCLES}
@@ -3440,10 +3494,10 @@ The card runs the Z80 at 4 MHz (ASM 67): one T-state is 250 ns, a
 microsecond is 4 T, and a millisecond 4000 T.
 
 ```panel
-4 MHZ
-T=250NS
-US=4T
-MS=4000
+4 MHZ CLOCK
+1T IS 250 NS
+1 US IS 4T
+1 MS IS 4000T
 ```
 
 ### T-states and cycles {STATES}
@@ -3466,12 +3520,12 @@ are slower. Some instructions add internal cycles. For example,
 R goes up by one on every M1, including the M1 of each prefix byte.
 
 ```panel
-M1 4T
-MEM 3T
-IO 4T
-INT 6T
-PRE +4T
-R+1 M1
+M1 FETCH 4T
+MEM CYCLE 3T
+IO CYCLE 4T
+INT CYCLE 6T
+PREFIX +4T
+R+1 EACH M1
 ```
 
 ### Speed {SPEED}
@@ -3491,13 +3545,11 @@ against the ideal 416.7 (ASM 3598, 3609).
 
 ```panel
 NOP 1US
-CALL RET
-27T
-LDIR
-21T
-9600:
-104US
-TX 418T
+LD A,(HL) 7T
+CALL+RET 27T
+LDIR BYTE 21T
+9600 BIT 104US
+TX LOOP 418T
 ```
 
 ### Interrupt budget {BUDGET}
@@ -3514,11 +3566,11 @@ with jitter. Code that must be exact runs with interrupts off, and pays
 for it as Rules says.
 
 ```panel
-4096T
-1024 US
-ISR 515
-13 PCT
-JITTER
+TIMER 4096T
+TIMER 1024 US
+ISR ABOUT 515T
+ISR 13 PERCENT
+TIMING JITTERS
 ```
 
 ### Counting cycles {COUNT}
@@ -3540,11 +3592,10 @@ WAIT:   DEC     A           ; 4
 ```
 
 ```panel
-ADD T
-DEC A
-JR NZ
-16T
-LAST -5
-A=212:
-3387T
+ADD UP EACH T
+DEC A 4T
+JR NZ 12T
+LOOP PASS 16T
+LAST PASS -5T
+A=212: 3387T
 ```
