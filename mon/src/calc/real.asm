@@ -13,7 +13,7 @@
 ;
 ; The file that includes this one defines:
 ;	FA FB (6 each), FPR (5), FE16 (2), FERR (1), FT1-FT4 (4 each),
-;	FT5 (4), FK (2), FFLG (1), FDEXP (1), FDIG (10), FDEG (1)
+;	FT5 (4), FK (2), FFLG (1), FDEXP (1), FDIG (10), FDEG (1), FND (1)
 ;======================================================================
 
 ;----------------------------------------------------------------------
@@ -1159,7 +1159,11 @@ FACOS		CALL	FASIN
 ; FA in decimal at DE, ended by a 0: seven digits at most, the 0s at the
 ; end dropped.  From 0.001 up to 9999999 it is written out; outside that
 ; as d.dddEnn.  FA is lost.
-FOUT		LD	A,(FA+4)
+FOUT		LD	A,7
+; The same rounded to A digits, 1 to 7, for a number that is written
+; d.dddEnn.
+FOUTN		LD	(FND),A
+		LD	A,(FA+4)
 		OR	A
 		JR	NZ,FOUT1
 		LD	A,'0'
@@ -1175,6 +1179,9 @@ FOUT1		LD	A,(FA+5)
 		XOR	A
 		LD	(FA+5),A
 FOUT2		PUSH	DE
+		LD	A,(FND)
+		CP	7
+		JR	NZ,FOUTF
 		LD	A,(FA+4)	;a whole number under 2 to the 32: all of it
 		CP	127+32
 		JR	NC,FOUTF
@@ -1204,7 +1211,7 @@ FOUTI1		INC	B
 		JP	FOUTZ
 FOUTF		XOR	A
 		LD	(FDEXP),A
-FOUT3		LD	HL,F_1E7	;down to under 10 000 000
+FOUT3		CALL	FP10N		;down to under 10 to the digits wanted
 		CALL	FLDB
 		CALL	FCMPM
 		JR	C,FOUT4
@@ -1213,7 +1220,11 @@ FOUT3		LD	HL,F_1E7	;down to under 10 000 000
 		LD	HL,FDEXP
 		INC	(HL)
 		JR	FOUT3
-FOUT4		LD	HL,F_1E6	;up to 1 000 000 or over
+FOUT4		CALL	FP10N		;up to a tenth of that or over
+		DEC	HL
+		DEC	HL
+		DEC	HL
+		DEC	HL
 		CALL	FLDB
 		CALL	FCMPM
 		JR	NC,FOUT5
@@ -1222,22 +1233,55 @@ FOUT4		LD	HL,F_1E6	;up to 1 000 000 or over
 		LD	HL,FDEXP
 		DEC	(HL)
 		JR	FOUT4
-FOUT5		LD	HL,F_HALF
+FOUT5		LD	A,(FND)		;fewer than seven digits: half a unit of
+		CP	7		;the seventh goes on first, so that what
+		JR	Z,FOUT5A	;shows agrees with the seven: 1.4999999
+		LD	HL,FT1		;is 1.5, and so 2
+		CALL	FSTA
+		LD	A,(FND)
+		LD	E,A
+		LD	A,7
+		SUB	E
+		ADD	A,A
+		ADD	A,A
+		LD	E,A
+		LD	D,0
+		LD	HL,F_P10
+		ADD	HL,DE
+		PUSH	HL
+		LD	HL,F_HALF
+		CALL	FLDA
+		POP	HL
+		CALL	FDIVM
+		LD	HL,FT1
 		CALL	FADDM
-		CALL	FFIX		;a whole number: seven digits, or 10 000 000
-		CALL	FDIGS
-		LD	HL,FDIG+3
-		LD	A,(FDIG+2)
+FOUT5A		LD	HL,F_HALF
+		CALL	FADDM
+		CALL	FFIX		;a whole number of that many digits, or
+		CALL	FDIGS		;one more when it rounded up
+		LD	A,(FND)
+		LD	E,A
+		LD	A,9
+		SUB	E
+		LD	E,A
+		LD	D,0
+		LD	HL,FDIG
+		ADD	HL,DE		;the digit before them
+		LD	A,(HL)
 		CP	'0'
-		JR	Z,FOUT9
-		DEC	HL		;it rounded up to 10 000 000
-		LD	A,(FDEXP)
+		JR	NZ,FOUT8
+		INC	HL
+		JR	FOUT9
+FOUT8		LD	A,(FDEXP)
 		INC	A
 		LD	(FDEXP),A
-FOUT9		LD	(FK),HL		;the seven digits
-		LD	DE,6
+FOUT9		LD	(FK),HL		;the digits
+		LD	A,(FND)
+		LD	C,A		;how many, without the 0s at the end
+		DEC	A
+		LD	E,A
+		LD	D,0
 		ADD	HL,DE
-		LD	C,7		;how many, without the 0s at the end
 FOUT10		LD	A,(HL)
 		CP	'0'
 		JR	NZ,FOUT11
@@ -1248,8 +1292,11 @@ FOUT10		LD	A,(HL)
 		JR	NZ,FOUT10
 FOUT11		POP	DE
 		LD	HL,(FK)
+		LD	A,(FND)
+		DEC	A
+		LD	B,A
 		LD	A,(FDEXP)
-		ADD	A,6		;the first digit's power of ten
+		ADD	A,B		;the first digit's power of ten
 		LD	(FDEXP),A
 		CP	7
 		JR	C,FOUTP
@@ -1335,6 +1382,16 @@ FOUTC		LD	A,(HL)
 		INC	DE
 		DEC	C
 		JR	NZ,FOUTC
+		RET
+
+; HL = 10 to the FND, a real.
+FP10N		LD	A,(FND)
+		ADD	A,A
+		ADD	A,A
+		LD	E,A
+		LD	D,0
+		LD	HL,F_P10
+		ADD	HL,DE
 		RET
 
 ; FDIG = the ten digits of FA's mantissa, a 32-bit whole number.
@@ -1610,6 +1667,15 @@ P_ATAN		DB	7
 		DB	0CDH,0CCH,04CH,03EH
 		DB	0ABH,0AAH,0AAH,0BEH
 		DB	000H,000H,080H,03FH
+; Powers of ten as reals, 1 to 10 000 000.
+F_P10		DB	000H,000H,080H,03FH
+		DB	000H,000H,020H,041H
+		DB	000H,000H,0C8H,042H
+		DB	000H,000H,07AH,044H
+		DB	000H,040H,01CH,046H
+		DB	000H,050H,0C3H,047H
+		DB	000H,024H,074H,049H
+		DB	080H,096H,018H,04BH
 ; Powers of ten, four bytes each, for the digits.
 FPW10		DB	000H,0CAH,09AH,03BH
 		DB	000H,0E1H,0F5H,005H

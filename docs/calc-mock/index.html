@@ -594,7 +594,9 @@ function lineText(l, x = C.x, page = C.page) {
     case 'r': return r(x);
     case 'b': return 'b' + (page * 4).toString(16).toUpperCase() + ' ' + ((x >> (page * 4)) & 15).toString(2).padStart(4, '0');
     case 'F': return 'F' + [[FS, 'S'], [FZ, 'Z'], [FH, 'h'], [FP, 'P'], [FN, 'n'], [FC, 'C']].map(([b, ch]) => C.f & b ? ch : '-').join('');
-    case 'c': { const b = x & 0xFF; return r(b in CTRL ? CTRL[b] : b < 32 ? '^' + String.fromCharCode(64 + b) : b > 127 ? '--' : "'" + String.fromCharCode(b) + "'"); }
+    case 'c': { const b = x & 0xFF;                     // the low byte's code, and its character
+      const ch = b in CTRL ? CTRL[b] : b < 32 ? '^' + String.fromCharCode(64 + b) : b > 127 ? '--' : "'" + String.fromCharCode(b) + "'";
+      return 'c' + h2(b) + ch.padStart(4); }
     case 'i': return 'i ' + insText(x);
     case 'q': { if (w !== 16) return 'q    --';
       const v = signedW(x) / 256, neg = v < 0, a = Math.abs(v), ip = Math.floor(a);
@@ -658,7 +660,7 @@ function digit(k) {
     if (k <= 9) b += k;
     else if (k === 0xF) { if (b.includes('.') || b.includes('E')) return say('no hEY', 500); b += '.'; }
     else if (k === 0xE) {
-      if (b.includes('E')) b = b.replace(/E(-?)/, (m, sg) => sg ? 'E' : 'E-');          // in the exponent: its sign
+      if (b.includes('E')) { const neg = /E-/.test(b); b = b.replace(/E-?/, neg ? 'E' : 'E-'); if (neg) b = flipE(b); }   // in the exponent: E goes round the signs
       else if (prevE) { if (!/[0-9]/.test(b)) return say('no hEY', 500); b = flipE(b) + 'E'; }   // E twice: the exponent
       else { b = flipE(b); lastE = true; }                                              // E: the sign
     }
@@ -680,6 +682,7 @@ function digit(k) {
     if (!t || t.exp) return say('no hEY', 500);
     t.exp = 1; t.mant = C.x; lastE = true; return;
   }
+  if (l === 'F' && k === 0xC) return doOp(OPS.CCF);    // the flags' line: C flips the carry
   if (l === 'b' && (k === 4 || k === 6)) {             // the binary line's cursor: 4 and 6 move it, typing or not
     if (k === 4 && C.page < pages() - 1) C.page++;
     if (k === 6 && C.page > 0) C.page--;
@@ -690,6 +693,7 @@ function digit(k) {
   if (!C.typing) { startTyping('w', l); C.lname.w = l; }
   const m = mask();
   if (l === 'o') {
+    if (C.typing.buf.length >= (C.size === 16 ? 6 : 3)) return say('too biG', 500);   // three digits a byte, and no more
     const s = (C.typing.buf + k).slice(-(C.size === 16 ? 6 : 3));
     C.typing.buf = s; const v = octValue(s); if (v !== null) C.x = v;
     return;
@@ -698,7 +702,7 @@ function digit(k) {
     const t = C.typing, neg = t.neg, mag = neg ? (-C.x) & m : C.x, max = l === 'd' ? top() - 1 : m;
     if (t.exp === 2) return say('Err', 500);
     const v = t.exp ? t.mant * 10 ** k : mag * 10 + k;
-    if (v > max) return say('Err', 500);
+    if (v > max + (neg ? 1 : 0)) return say('too biG', 500);   // a negative goes one further
     if (t.exp) t.exp = 2;
     C.x = neg ? (-v) & m : v; return;
   }

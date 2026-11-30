@@ -214,7 +214,7 @@ are not digits, so they do the rest:
 | F | the decimal point. On `u` and `d` the digits typed so far become a real's and the typing goes on on the `r` line: `1 2 F 5` is 12.5 |
 | E | the sign: of the number being typed, or of one already there (as `nEG`) |
 | E E | twice running, the exponent instead: `1 F 5 E E 3` is 1.5E3. On `d` it is a power of ten, one digit: `5 E E 2` is 500 |
-| E in the exponent | the exponent's sign: `1 F 5 E E E 3` is 1.5E-3 |
+| E in the exponent | goes round the signs: the exponent's (`1 F 5 E E E 3` is 1.5E-3), then the number's (-1.5E3), then both, then neither |
 | E after E E, on `d` | the number's sign again, a power of ten having none: `3 E E E 4` is -30000 |
 
 So the sign needs no key of its own: E means "the sign of the part I am
@@ -233,11 +233,25 @@ does in 16 bits; on the `r` line it is a real, and fits. The display has
 no decimal point, so the font's `.`, a low bar, is the point. **A real
 shows every digit it has, and F+4 / F+6 slide them**: `r3.1415`, then
 `r.14159`, on to `r415927`. The letter stays put, and so does the
-exponent, at the right: `r1.2E-5`, `r.23E-5`. Nothing is rounded to fit.
+exponent, at the right: `r1.2E-5`, `r.23E-5`. When the digits don't fit
+beside the exponent, the line first shows the number **rounded to what
+fits**, so that what shows is true: 1.602177E-19 is `r 2E-19`, and the
+first slide starts on its digits, `r1.E-19`, `r.6E-19`.
 At either end the slide just stops, as the panel's do.
 
-**A digit on a line that takes none** (`FLAGS`, `CHAr`, `FiXEd`) starts
-a number on the line last typed on, so there is no going back first.
+**A digit on a line that takes none** (`FLAGS`, `CHAr`) starts a number
+on the line last typed on, so there is no going back first. On `FLAGS`,
+C flips the carry. `CHAr` shows the low byte's code beside its
+character, `c41 'A'`.
+
+**Fixed point is typed in decimal**: on the `q` line, at 16 bits, a
+number is typed as a real is (F the point, E the sign) and becomes 8.8
+fixed point when it ends: `1 F 5` is 0180, shown `q1.5000`. Outside
+-128 to 127.996 it is `too biG`.
+
+**Octal** takes three digits a byte and no more; a seventh says `too
+biG`, and so does a byte over 377 at Enter. The signed line takes
+-32768 (and -128): the sign has to be there before the last digit.
 
 **Why not**: a key that means nothing where it is says `no hEY`, and a
 number that does not fit says `too biG`. `Err` is left for sums that

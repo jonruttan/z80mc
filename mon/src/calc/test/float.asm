@@ -31,6 +31,7 @@
 		JP	FACOS
 		JP	FOUT
 		JP	FIN
+		JP	FOUTN
 
 		INCLUDE	"../real.asm"
 
@@ -50,6 +51,7 @@ FFLG		DS	1
 FDEXP		DS	1
 FDIG		DS	10
 FDEG		DS	1
+FND		DS	1
 FBUF		DS	24
 ARG1		DS	4
 ARG2		DS	4

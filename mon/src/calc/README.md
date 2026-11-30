@@ -71,8 +71,16 @@ On `dEC`, `SiGnEd` and `rEAL` the keys A to F are not digits:
 | E in the exponent | its sign: `1 F 5 E E E 3` is 1.5E-3 |
 
 `dEC` has no sign, so one E there is the power of ten: `1 E 4` is 10000.
-On `HEX` they are all digits. A digit on `FLAGS`, `CHAr` or `FiXEd`
-starts a number on the line last typed on.
+On `HEX` they are all digits. In the exponent E goes round the signs:
+the exponent's, the number's, both, neither.
+
+On `FiXEd`, at 16 bits, a number is typed the same way and becomes 8.8
+fixed point: `1 F 5` is 0180. On `FLAGS` C flips the carry. A digit on
+`FLAGS` or `CHAr` starts a number on the line last typed on. `CHAr`
+shows the low byte's code and its character, `c41 'A'`.
+
+A real too long to show beside its exponent is first shown rounded to
+what fits (`r 2E-19`); F+6 then slides over every digit.
 
 ## Binary
 

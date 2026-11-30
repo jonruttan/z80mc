@@ -264,6 +264,8 @@ PRESS		LD	A,(CLRARM)	;was the last key F+B clearing X?
 		LD	(CLRPREV),A
 		XOR	A
 		LD	(CLRARM),A
+		XOR	A
+		LD	(QWANT),A
 		LD	A,(ELAST)	;was the last key an E, for the sign?
 		LD	(EPREV),A
 		XOR	A
@@ -410,6 +412,7 @@ UNDO1		CALL	RESTORE
 
 DROPTYP		XOR	A
 		LD	(CTYP),A
+		LD	(QTYP),A
 		CALL	RESTORE
 		LD	HL,S_CANCEL
 		JP	SAYQ
@@ -657,7 +660,25 @@ DIGIT		CALL	ELINE
 		CP	6
 		JP	Z,PAGEDN
 		LD	A,L_B
-DIGITA
+DIGITA		CP	L_F		;the flags' line: C flips the carry
+		JR	NZ,DIGITB
+		LD	A,B
+		CP	0CH
+		LD	A,L_F
+		JR	NZ,DIGITB
+		LD	HL,I_CCF
+		JP	DOITEM
+DIGITB		CP	L_Q		;8.8 fixed point is typed as a real, and
+		JR	NZ,DIGITC	;becomes a word when it ends
+		LD	C,A
+		LD	A,(CSIZE)
+		CP	8
+		LD	A,C
+		JR	Z,DIGITC
+		LD	A,1
+		LD	(QWANT),A
+		JP	RDIGIT
+DIGITC
 		CP	L_U		;the decimal lines: A B C D are the sums,
 		JR	Z,DIGIT00	;E the sign and the power of ten, F the
 		CP	L_D		;point
@@ -711,6 +732,11 @@ DIGIT02		LD	A,B
 		JP	C,TOOBIG
 DIGMAX		PUSH	HL
 		CALL	DECMAX		;HL = the most
+		LD	A,(DNEG)	;a negative goes one further
+		OR	A
+		JR	Z,DIGMAX1
+		INC	HL
+DIGMAX1
 		POP	DE
 		OR	A
 		SBC	HL,DE		;the most less this
@@ -875,7 +901,17 @@ BJOIN1		SLA	E
 		RET
 
 ; Octal: the digits are kept as typed, three to a byte.
-DIGOCT		LD	A,B
+DIGOCT		LD	A,(CSIZE)	;three digits a byte, and no more
+		CP	8
+		LD	C,3
+		JR	Z,DIGOCT1
+		LD	C,6
+DIGOCT1		LD	A,(ODIG)
+		CP	C
+		JP	NC,TOOBIG
+		INC	A
+		LD	(ODIG),A
+		LD	A,B
 		LD	(DIGSAVE),A
 		LD	HL,COBUF+1
 		LD	DE,COBUF
@@ -921,6 +957,8 @@ START2		LD	A,(CLINE)
 		LD	(CTYP),A
 		XOR	A
 		LD	(CPAGE),A	;a new number: the cursor at its right
+		LD	(ODIG),A
+		LD	(QTYP),A
 		LD	(DNEG),A
 		LD	(DEXP),A
 		LD	HL,COBUF
@@ -980,11 +1018,22 @@ BITMASK1	RET	Z
 ENDTYP		LD	A,(CTYP)
 		OR	A
 		RET	Z
+		CP	L_R+1
+		JR	NZ,ENDTYP0
+		LD	A,(QTYP)	;typed on the q line: the real becomes
+		OR	A		;8.8 fixed point
+		JR	Z,ENDTYP1
+		CALL	QCONV
+		JR	C,ENDTYPB
+		XOR	A
+		LD	(QTYP),A
+		JR	ENDTYP1
+ENDTYP0
 		CP	L_O+1
 		JR	NZ,ENDTYP1
 		CALL	OCTVAL
 		JR	NC,ENDTYP1
-		CALL	ERR
+ENDTYPB		CALL	TOOBIG
 		SCF
 		RET
 ENDTYP1		XOR	A
@@ -1029,7 +1078,12 @@ RUBHEX1		SRL	H
 		RR	L
 		DJNZ	RUBHEX1
 		JR	SETX
-RUBOCT		LD	HL,COBUF+4
+RUBOCT		LD	A,(ODIG)
+		OR	A
+		JR	Z,RUBOCT1
+		DEC	A
+		LD	(ODIG),A
+RUBOCT1		LD	HL,COBUF+4
 		LD	DE,COBUF+5
 		LD	BC,5
 		LDDR
@@ -1702,6 +1756,8 @@ RDIG01		LD	A,L_R+1
 		XOR	A
 		LD	(RBUF),A
 		LD	(RSGN),A
+		LD	A,(QWANT)
+		LD	(QTYP),A
 		POP	BC
 RDIG1		CALL	RSCAN
 		LD	A,B
@@ -1754,9 +1810,14 @@ RDIG5		LD	A,D		;E again: the sign back, and the exponent
 		POP	HL
 		LD	A,'E'
 		JR	RDIGP
-RDIG6		LD	HL,RSGN
-		LD	A,(HL)
+RDIG6		LD	HL,RSGN		;in the exponent E goes round the signs:
+		LD	A,(HL)		;the exponent's, then the number's too
 		XOR	2
+		LD	(HL),A
+		AND	2
+		JR	NZ,RPARSE
+		LD	A,(HL)
+		XOR	1
 		LD	(HL),A
 ; RTXT = the text as it reads, and its value into X.
 RPARSE		CALL	RTEXT
@@ -1770,6 +1831,45 @@ RPARSE		CALL	RTEXT
 		CALL	RDROP		;too big: the key is not taken
 		CALL	RPARSE
 		JP	TOOBIG
+
+; X, a real typed on the q line, times 256 and rounded: a word.  CY when
+; it does not fit.
+QCONV		LD	HL,CST+1
+		CALL	FLDA
+		LD	A,(FA+4)
+		OR	A
+		JR	Z,QCONV1
+		ADD	A,8
+		JR	C,QCONVX
+		LD	(FA+4),A
+QCONV1		CALL	FNEAR
+		CALL	FFIX
+		RET	C
+		LD	HL,(FA+2)
+		LD	A,H
+		OR	L
+		JR	NZ,QCONVX
+		LD	HL,(FA)
+		LD	A,(FA+5)
+		OR	A
+		JR	NZ,QCONV2
+		BIT	7,H
+		JR	NZ,QCONVX
+		JR	QCONV3
+QCONV2		LD	DE,8001H
+		OR	A
+		SBC	HL,DE
+		JR	NC,QCONVX
+		ADD	HL,DE
+		EX	DE,HL
+		LD	HL,0
+		OR	A
+		SBC	HL,DE
+QCONV3		CALL	SETX
+		OR	A
+		RET
+QCONVX		SCF
+		RET
 
 ; Rub out the last key.
 RRUB		CALL	RDROP
@@ -3166,8 +3266,62 @@ DLR2		LD	HL,CST+1
 		CALL	FLDA
 		LD	DE,RTXT
 		CALL	FOUT
+		LD	HL,RTXT		;B = the digits before an E, C = the E
+		LD	BC,0		;and after
+DLR2A		LD	A,(HL)
+		OR	A
+		JR	Z,DLR2C
+		CP	'E'
+		JR	Z,DLR2B
+		INC	HL
+		INC	B
+		JR	DLR2A
+DLR2B		LD	A,(HL)
+		OR	A
+		JR	Z,DLR2C
+		INC	HL
+		INC	C
+		JR	DLR2B
+DLR2C		LD	A,C
+		OR	A
+		JR	Z,DLR2Z
+		LD	A,6
+		SUB	C
+		CP	B
+		JR	NC,DLR2Z	;the digits fit beside the exponent
+		LD	E,A
+		LD	A,(CSLIDE)
+		OR	A
+		JR	NZ,DLR2S
+		LD	A,(RTXT)	;they don't: first it is shown rounded to
+		CP	'-'		;what fits, so that what shows is true
+		LD	A,E
+		JR	NZ,DLR2D
+		DEC	A
+DLR2D		DEC	A
+		JR	NZ,DLR2E
+		INC	A
+DLR2E		PUSH	AF
+		LD	HL,CST+1
+		CALL	FLDA
+		POP	AF
+		LD	DE,RTXT
+		CALL	FOUTN
+		JR	DLR2Z
+DLR2S		DEC	A		;slid: every digit, a place on
+		LD	(CSLIDE),A
 		LD	C,1
-DLR3		LD	A,'r'
+		LD	A,'r'
+		CALL	WINDOW
+		LD	HL,CSLIDE
+		INC	(HL)
+		RET
+DLR2Z		LD	C,1
+DLR3		LD	A,(QTYP)	;a fixed point number being typed says q
+		OR	A
+		LD	A,'r'
+		JP	Z,WINDOW
+		LD	A,'q'
 		JP	WINDOW
 
 DLH		LD	A,(CST)
@@ -3398,7 +3552,11 @@ DLC5		EX	DE,HL
 DLC9		XOR	A
 		LD	(DE),A
 		LD	A,'c'
-		JP	LABELRJ
+		CALL	LABELRJ
+		CALL	GETX		;and its code beside it
+		LD	A,L
+		LD	DE,TXT+1
+		JP	HEX2
 
 CTRLTAB		DB	00H,"nuL",08H,"bS ",09H,"tAb",0AH,"LF ",0DH,"Cr "
 		DB	1BH,"ESC",20H,"SP ",7FH,"dEL",0FFH
@@ -3959,7 +4117,7 @@ M_CARRY		DB	6
 		ITM	K_OP,O_CP,H_CP,"CP    "
 		ITM	K_OP,O_DAA,H_DAA,"dAA   "
 		ITM	K_OP,O_SCF,H_SCF,"SCF   "
-		ITM	K_OP,O_CCF,H_CCF,"CCF   "
+I_CCF		ITM	K_OP,O_CCF,H_CCF,"CCF   "
 
 M_BLOC		DB	2
 		ITM	K_OP,O_SUM,H_SUM,"SuM   "
@@ -4195,11 +4353,11 @@ HL_H		DB	"h  HEX",0,"tYPE 0-F",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_U		DB	"u  unSiGnEd",0,"tYPE 0-9",0,"E tEnS 1E4",0,"F Point: rEAL",0,"A Add b Sub",0,"C Prod d div",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_D		DB	"d  SiGnEd",0,"tYPE 0-9",0,"E SiGn",0,"EE tEnS 1EE4",0,"F Point: rEAL",0,"A Add b Sub",0,"C Prod d div",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_B		DB	"b  binArY",0,"tYPE 0 1",0,"4 6 MoVE to",0,"A nibbLE",0,"bitS Go in",0,"tHErE",0,"F4 rub out",0,"F8 F2 bASE",0,"d MorE HELP",0,0
-HL_R		DB	"r  rEAL",0,"0-9 F Point",0,"E SiGn",0,"EE EXPonEnt",0,"tHEn E itS SiGn",0,"A Add b Sub",0,"C Prod d div",0,"F4 F6 SLidE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_R		DB	"r  rEAL",0,"0-9 F Point",0,"E SiGn",0,"EE EXPonEnt",0,"tHEn E turnS",0,"tHE SiGnS",0,"A Add b Sub",0,"C Prod d div",0,"F4 F6 SLidE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_O		DB	"o  oCtAL",0,"bYtE bY bYtE",0,"377 377",0,"F8 F2 bASE",0,"d MorE HELP",0,0
-HL_F		DB	"F  FLAGS",0,"S 2 h P n C",0,"F8 F2 bASE",0,"d MorE HELP",0,0
-HL_C		DB	"C  CHAr",0,"LoU bYtE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
-HL_Q		DB	"q  8.8 FiXEd",0,"16 bit onLY",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_F		DB	"F  FLAGS",0,"S 2 h P n C",0,"C FLiPS CArrY",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_C		DB	"C  CHAr",0,"LoU bYtE",0,"itS CodE And",0,"CHArACtEr",0,"F8 F2 bASE",0,"d MorE HELP",0,0
+HL_Q		DB	"q  8.8 FiXEd",0,"16 bit onLY",0,"tYPE 0-9",0,"F Point E SiGn",0,"1 F 5 iS 0180",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 
 H_ARITH		DB	"AritHnEtiC",0,"6 GoES in",0,0
 H_LOGIC		DB	"LoGiC",0,"6 GoES in",0,0
@@ -4459,6 +4617,10 @@ TREEOK		DS	1		;the tree has been opened: it opens where it was left
 CTLINE		DS	1		;the line a word was last typed on
 ELAST		DS	1		;this key was E, the sign
 EPREV		DS	1		;the last key was
+ODIG		DS	1		;octal digits typed
+QWANT		DS	1		;this key is on the q line
+QTYP		DS	1		;the real being typed is to be 8.8 fixed point
+FND		DS	1		;real.asm's: digits wanted
 DSGNF		DS	1		;a signed division's signs
 DNEG		DS	1		;the signed number being typed is negative
 DEXP		DS	1		;its power of ten: 1 E typed, 2 the digit too

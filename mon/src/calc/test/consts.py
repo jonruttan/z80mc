@@ -27,6 +27,7 @@ poly('P_EXP', [1/math.factorial(k) for k in range(8, -1, -1)], 'e to the r, in r
 poly('P_SIN', [1/362880, -1/5040, 1/120, -1/6, 1.0], 'sin r / r, in r squared')
 poly('P_COS', [-1/3628800, 1/40320, -1/720, 1/24, -0.5, 1.0], 'cos r, in r squared')
 poly('P_ATAN', [1/13, -1/11, 1/9, -1/7, 1/5, -1/3, 1.0], 'atan x / x, in x squared')
+out.append('; Powers of ten as reals, 1 to 10 000 000.\nF_P10\t\t' + '\n\t\t'.join(R(10.0 ** k) for k in range(8)))
 out.append('; Powers of ten, four bytes each, for the digits.')
 out.append('FPW10\t\t' + '\n\t\t'.join('DB\t' + ','.join('0%02XH' % b for b in struct.pack('<I', 10**k)) for k in range(9, -1, -1)))
 print('\n'.join(out))

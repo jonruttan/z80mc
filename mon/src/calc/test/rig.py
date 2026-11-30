@@ -3,8 +3,8 @@
 import struct
 from z80sim import Z80
 
-NAMES = ['FLDA', 'FLDB', 'FSTA', 'FADD', 'FSUB', 'FMUL', 'FDIV', 'FCMP', 'FINT', 'FLT16', 'FSQRT', 'FLN', 'FLOG', 'FEXP', 'FALOG', 'FPOW', 'FFACT', 'FFRAC', 'FREM', 'FSIN', 'FCOS', 'FTAN', 'FATAN', 'FASIN', 'FACOS', 'FOUT', 'FIN']
-VARS = [('FA', 6), ('FB', 6), ('FPR', 5), ('FE16', 2), ('FERR', 1), ('FT1', 4), ('FT2', 4), ('FT3', 4), ('FT4', 4), ('FT5', 4), ('FK', 2), ('FFLG', 1), ('FDEXP', 1), ('FDIG', 10), ('FDEG', 1), ('FBUF', 24), ('ARG1', 4), ('ARG2', 4), ('RES', 4)]
+NAMES = ['FLDA', 'FLDB', 'FSTA', 'FADD', 'FSUB', 'FMUL', 'FDIV', 'FCMP', 'FINT', 'FLT16', 'FSQRT', 'FLN', 'FLOG', 'FEXP', 'FALOG', 'FPOW', 'FFACT', 'FFRAC', 'FREM', 'FSIN', 'FCOS', 'FTAN', 'FATAN', 'FASIN', 'FACOS', 'FOUT', 'FIN', 'FOUTN']
+VARS = [('FA', 6), ('FB', 6), ('FPR', 5), ('FE16', 2), ('FERR', 1), ('FT1', 4), ('FT2', 4), ('FT3', 4), ('FT4', 4), ('FT5', 4), ('FK', 2), ('FFLG', 1), ('FDEXP', 1), ('FDIG', 10), ('FDEG', 1), ('FND', 1), ('FBUF', 24), ('ARG1', 4), ('ARG2', 4), ('RES', 4)]
 
 sy = {n: 0x8000 + 3 * i for i, n in enumerate(NAMES)}
 a = 0xC000
