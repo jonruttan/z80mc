@@ -1,0 +1,53 @@
+# calc
+
+The programmer's calculator of [docs/calc.md](../../../docs/calc.md), on
+its own: the keypad and the seven digits, run from the v1.5 monitor. It
+takes the keys and the display from the firmware (`VLED_UPDATE` with
+A = 0) and draws every digit itself.
+
+So far it has the words: a 16-deep stack of 8 or 16 bit numbers, the
+tree of operations with the Z80's own flags, the eight word lines, undo,
+again, recording, LooK and help. The reals, the scientific functions and
+the instruction line come next.
+
+## Build
+
+    asmx -e -w -C Z80 -o calc.hex calc.asm
+
+## Run
+
+On the card, or in x-z80mc: send `calc.hex` with the monitor's `H`, then
+`G8000`.
+
+    x -l z80mc -- -B resources/roms/v15/ZMCV15.HEX
+
+F+E goes back to the monitor, and `G8000` again comes back to the same
+stack.
+
+## Keys
+
+Plain keys are digits in the line's base. F+keys are the commands:
+
+| Keys | |
+|---|---|
+| F+D | enter |
+| F+5 | the tree of operations: 8 / 2 up and down, 6 or D in, 4 or B out, D does it |
+| F+8 / F+2 | the base: `HEX` `dEC` `SiGnEd` `bin` `oct` `FLAGS` `CHAr` `FiXEd`, round and round. Also `F+5 > bASE` |
+| F+4 / F+6 | the binary line's nibble to the left / right. While typing, F+4 rubs out |
+| F+A | again: the last operation, or the recording |
+| F+C | swap X and Y |
+| F+3 | undo (8 are kept) |
+| F+B | clear: drops a number being typed, else clears X; twice running, clears the stack |
+| F+7 | help on what is in front of you (plain 7 in the tree) |
+| F+9 | record keys; F+9 again stops, F+A plays |
+| F+E | back to the monitor |
+
+There is no cursor here, so memory goes by addresses on the stack:
+`PEEh > bYtE` and `PAir` read at X, `Put bY` and `Put PA` write X at Y.
+
+## The serial line
+
+The display is also printed on the serial line each time it changes,
+and the terminal's keys work: `0`-`9` `a`-`f` are the keys, `/` then a
+key is F+key, Return is F+D, the arrows are F+8 F+2 F+4 F+6, Backspace
+is F+4, Esc is F+B and `?` is help.
