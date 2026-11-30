@@ -4449,14 +4449,14 @@ H_BLOC		DB	"A bLoCh oF",0,"nEnorY",0,0
 H_DBL		DB	"doubLE",0,"uidth",0,0
 H_CONV		DB	"ConVErSionS",0,0
 H_HELP		DB	"HoU to uSE",0,"ALL oF it",0,0
-HT_START	DB	"CALC iS rPn",0,"tYPE A nuMbEr",0,"F+d EntEr",0,"tYPE AnotHEr",0
-		DB	"F+5 trEE",0,"2 d d: Add",0,"or on dEC: A",0,"AnSuEr in X",0,"F+7 HELP on",0
+HT_START	DB	"CALC iS rPn",0,"tYPE A nuMbEr",0,"Fd EntEr",0,"tYPE AnotHEr",0
+		DB	"F5 trEE",0,"2 d d: Add",0,"or on dEC: A",0,"AnSuEr in X",0,"F7 HELP on",0
 		DB	"AnYtHinG",0
 		DB	0
-HT_KEYS		DB	"PLAin: diGitS",0,"F+d EntEr",0,"F+5 trEE oF oPS",0,"F+A AGAin",0
-		DB	"F+3 undo",0,"F+b CLEAr X",0,"tuiCE: ALL",0,"F+8 F+2 bASE",0
-		DB	"F+4 F+6 SLidE",0,"F+4 rub out",0,"F+7 HELP",0,"F+9 rECord",0
-		DB	"F+E Monitor",0
+HT_KEYS		DB	"PLAin: diGitS",0,"Fd EntEr",0,"F5 trEE oF oPS",0,"FA AGAin",0
+		DB	"F3 undo",0,"Fb CLEAr X",0,"tuiCE: ALL",0,"F8 F2 bASE",0
+		DB	"F4 F6 SLidE",0,"F4 rub out",0,"F7 HELP",0,"F9 rECord",0
+		DB	"FE Monitor",0
 		DB	0
 HT_TYPE		DB	"HEX 0-F",0,"bin 0 1 4 6",0,"oct 0-7",0,"dEC SiGnEd rEAL:",0
 		DB	"0-9",0,"F Point",0,"E SiGn",0,"EE tEnS 1EE4",0
@@ -4464,7 +4464,7 @@ HT_TYPE		DB	"HEX 0-F",0,"bin 0 1 4 6",0,"oct 0-7",0,"dEC SiGnEd rEAL:",0
 		DB	"C Prod d div",0,"F Point on dEC",0,"MAhES A rEAL",0,"on FLAGS CHAr",0
 		DB	"FiXEd A diGit",0,"GoES to tHE",0,"LASt bASE",0
 		DB	0
-HT_BASE		DB	"F+8 F+2 turn",0,"HEX dEC SiGnEd",0,"bin oct rEAL",0,"FLAGS CHAr",0
+HT_BASE		DB	"F8 F2 turn",0,"HEX dEC SiGnEd",0,"bin oct rEAL",0,"FLAGS CHAr",0
 		DB	"inSt FiXEd 8.8",0,"LEFt LEttEr",0,"nAMES it",0,"bin: 4 6 MoVE",0
 		DB	"nEXt nibbLE",0,"or trEE: bASE",0
 		DB	0
@@ -4472,11 +4472,11 @@ HT_STAC		DB	"16 nuMbErS",0,"X iS SHoun",0,"Y bELou it",0,"EntEr LiFtS",0
 		DB	"oPS tAhE Y X",0,"trEE: StAC",0,"LooK SEES ALL",0,"SuAP droP roLL",0
 		DB	"LASt: X bEForE",0,"CLr CLEAr",0
 		DB	0
-HT_TREE		DB	"F+5 oPEnS it",0,"uHErE You",0,"LEFt it",0,"8 2 uP doun",0
+HT_TREE		DB	"F5 oPEnS it",0,"uHErE You",0,"LEFt it",0,"8 2 uP doun",0
 		DB	"6 or d in",0,"4 or b out",0,"d or 5 doES",0,"7 HELP on it",0
 		DB	"F LEAVES",0
 		DB	0
-HT_REAL		DB	"r LinE: rEAL",0,"7 diGitS",0,"F+4 F+6 SLidE",0,"uord And rEAL",0
+HT_REAL		DB	"r LinE: rEAL",0,"7 diGitS",0,"F4 F6 SLidE",0,"uord And rEAL",0
 		DB	"MAhE A rEAL",0,"trEE: SCi",0,"ConSt Conv",0,"SEt: AnGLE",0
 		DB	"dEG or rAd",0,"Conv: int",0,"bACh to uord",0
 		DB	0
@@ -4484,8 +4484,8 @@ HT_FLAG		DB	"LAMP 4 CArrY",0,"LAMP 3 ZEro",0,"F LinE ALL",0,"S Z H P n C",0
 		DB	"tHE Z80 itSELF",0,"SEtS tHEM",0,"trEE: CArrY",0,"AdC SbC CP",0
 		DB	"SCF CCF",0
 		DB	0
-HT_REC		DB	"F+9 StArtS",0,"hEYS ArE hEPt",0,"F+9 StoPS",0,"F+A PLAYS",0
-		DB	"64 hEYS",0,"F+3 undoES",0
+HT_REC		DB	"F9 StArtS",0,"hEYS ArE hEPt",0,"F9 StoPS",0,"FA PLAYS",0
+		DB	"64 hEYS",0,"F3 undoES",0
 		DB	0
 H_SCI		DB	"SCiEnCE",0,"on rEALS",0,0
 H_SIN		DB	"SinE oF X",0,"SEt AnGLE",0,0
