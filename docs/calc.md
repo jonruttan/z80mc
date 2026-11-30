@@ -73,7 +73,7 @@ SDCC and most Z80 C compilers use for `float`.
   otherwise unsigned. `Conv > int` turns a real into a word, toward 0,
   and says `Err` if the result doesn't fit.
 - Word-only operations (logic, shifts, bits, carry, block, double) on a
-  real say `not rEAL`. The scientific functions take a word as a real.
+  real say `no rEAL`. The scientific functions take a word as a real.
 
 ## What it computes
 
@@ -121,7 +121,7 @@ Under `SCi`. They work on reals. A word is taken as a real.
 ```
 Sin CoS tAn ASin ACoS AtAn      angles in the set unit (SEt > AnGLE: dEG, rAd)
 root SQuArE rECiP rAiSE         sqrt x, x², 1/x, y to the x
-Ln Log  E to  10 to             ln, log10, e^x, 10^x
+Ln LoG  E to  10 to             ln, log10, e^x, 10^x
 FACt FrAC                       x!, the part after the point
 ```
 
@@ -135,10 +135,10 @@ Under `ConSt`. Each pushes its value.
 | | |
 |---|---|
 | MAtH | Pi, E, root 2, Ln 2, PHi |
-| PHYS | C Light (m/s), GrAv (g, m/s²), E Chg (C) |
-| CArd | CLoC 4000000, tiCS 1.024 (ms per timer tick), bAud 9600, LEd FFE0, Anbar FFE7, tPA 0100, bdoS 0005, FrEE (the editor's first free page) |
+| PHYS | C LiGt (light, m/s), GrAv (g, m/s²), E CHG (the electron's charge, C) |
+| CArd | CLoC 4000000, tiC MS 1.024 (ms per timer tick), bAud 9600, LEd FFE0, AnbAr FFE7, tiCS FFF0, tPA 0100, bdoS 0005 |
 
-Single precision rounds the big ones. `C Light` is 299792448, not
+Single precision rounds the big ones. `C LiGt` is 299792448, not
 299792458, and its help says so.
 
 **Every number in HELP is a constant too.** In HELP, D or 5 on a line of
@@ -185,7 +185,7 @@ A word has ten lines:
 |---|---|---|---|
 | h hex | `h  3E05` | `h    F6` | 0-F |
 | u unsigned | `u 15877` | `u   246` | 0-9 |
-| d signed | `d 15877` | `d   -10` | 0-9, then nEG |
+| d signed | `d 15877` | `d   -10` | 0-9, C the sign |
 | b binary, a nibble at a time | `bC 0011` | `b4 1111` | 0 and 1 |
 | o octal, byte by byte | `o076005` | `o   366` | 0-7 |
 | r as a real | `r 15877` | `r   246` | a real: starts a new number |
@@ -204,6 +204,10 @@ A real has three:
 
 `u` and `d` are printf's `%u` and `%d`. The sign of `d` sits against the
 digits: `d    -1`, `d-32768`.
+
+**Typing a negative number**: on the `d` line, C is the sign, as it is
+for a real: `1 2 3 C` is -123, and C again is 123. On either line, C on
+a number already there changes its sign, as `nEG` does.
 
 **Typing a real**: on the hex keypad, A-F aren't digits in decimal, so
 three of them do the rest. D is the decimal point, E starts the
@@ -322,7 +326,7 @@ Each list opens on its first item, and a setting on its current value.
 -LoGiC   And or Xor CPL
 -SHiFt   SLA SrA SrL rLC rrC rL rr
 -bit     bit SEt rES onES LEAd tAiL LEFt riGht FLiP hiLo nibS SiGn
--SCi     Sin CoS tAn ASin ACoS AtAn root SQuArE rECiP rAiSE Ln Log E to 10 to FACt FrAC
+-SCi     Sin CoS tAn ASin ACoS AtAn root SQuArE rECiP rAiSE Ln LoG E to 10 to FACt FrAC
 -ConSt   MAtH > ...   PHYS > ...   CArd > ...
 -Conv    int rEAL   AnGLE >  tEMP >  LEn >  tiME >  bCd >  iEEE >
 -CArrY   AdC SbC CP dAA SCF CCF
@@ -519,6 +523,25 @@ wanted:
 | constants | 4 bytes each, about 12 | 50 |
 | conversions | factors, and BCD | 100 |
 | the tree, real half | about 40 items | 360 |
+
+**As built**, in `mon/src/calc/real.asm`: 3.1 KB, the constants
+included. A real is unpacked into a 32-bit mantissa, eight bits more
+than it keeps, with the exponent and sign beside it; a result is rounded
+once, when it is stored.
+
+| | how | bytes |
+|---|---|---|
+| load, store, add, subtract, multiply, divide, compare, whole part | shift and add over 32 bits; restoring division | 840 |
+| root | Newton's rule from half the exponent, 5 rounds | |
+| Ln, LoG | x = m 2^k, z = (m-1)/(m+1), a series in z² | |
+| E to, 10 to, rAiSE | x = k ln 2 + r, ln 2 taken away in two parts, a series in r. A whole power is multiplied out, so 2 to the 10 is 1024 exactly | |
+| Sin CoS tAn | the nearest multiple of a right angle taken away, then a series. In degrees that is done in degrees, where it is exact: sin 180 is 0, cos 90 is 0 and tan 90 is `Err` | |
+| AtAn ASin ACoS | two reductions, then a series | 1370 for all of these |
+| decimal out and in | 7 digits, or every digit of a whole number; in, the digits make a whole number that is multiplied or divided once by a power of ten | 660 |
+| constants | | 270 |
+
+Against a PC's own single precision the functions are within 3 units in
+the last place, most within 1, over 400 random arguments each.
 
 The firmware's BASIC is Dave Dunfield's integer BASIC, so there is no
 floating point in ROM to borrow. Others' published routines (Andre

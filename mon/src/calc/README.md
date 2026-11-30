@@ -5,10 +5,11 @@ its own: the keypad and the seven digits, run from the v1.5 monitor. It
 takes the keys and the display from the firmware (`VLED_UPDATE` with
 A = 0) and draws every digit itself.
 
-So far it has the words: a 16-deep stack of 8 or 16 bit numbers, the
-tree of operations with the Z80's own flags, the eight word lines, undo,
-again, recording, LooK and help. The reals, the scientific functions and
-the instruction line come next.
+It has a 16-deep stack that holds words (8 or 16 bits) and reals (IEEE
+754 single precision) side by side, the tree of operations with the
+Z80's own flags, the scientific functions, constants and conversions,
+undo, again, recording, LooK and help. `real.asm` is the floating
+point, written here. The instruction line comes next.
 
 ## Build
 
@@ -38,8 +39,8 @@ several keys, as in the panel. F+keys are the commands:
 |---|---|
 | F+D | enter |
 | F+5 | the tree of operations: 8 / 2 up and down, 6 or D in, 4 or B out, D does it |
-| F+8 / F+2 | the base: `HEX` `dEC` `SiGnEd` `bin` `oct` `FLAGS` `CHAr` `FiXEd`, round and round. Also `F+5 > bASE` |
-| F+4 / F+6 | the binary line's nibble to the left / right. While typing, F+4 rubs out |
+| F+8 / F+2 | the base: `HEX` `dEC` `SiGnEd` `bin` `oct` `rEAL` `FLAGS` `CHAr` `FiXEd`, round and round. Also `F+5 > bASE`. A real has `rEAL`, `HEX` (its four bytes) and `FLAGS` |
+| F+4 / F+6 | slide a real's digits; the binary line's nibble to the left / right. While typing, F+4 rubs out |
 | F+A | again: the last operation, or the recording |
 | F+C | nothing yet: it switches view across the app. Swap is `F+5 > StAC > SuAP` |
 | F+3 | undo (8 are kept) |
@@ -47,6 +48,21 @@ several keys, as in the panel. F+keys are the commands:
 | F+7 | help on what is in front of you (plain 7 in the tree). In help: 2 / 8 lines, 6 / 4 slide a window (with F, one character), 4 at the start, 5 or B back, F leaves |
 | F+9 | record keys; F+9 again stops, F+A plays |
 | F+E | back to the monitor |
+
+## Signs
+
+On the `d` line (`SiGnEd`) C is the sign: `1 2 3 C` is -123. C on a
+number already there, on the `d` or the `r` line, changes its sign.
+
+## Reals
+
+Go to the `r` line (`rEAL`) and type: 0-9, D for the point, E for the
+exponent, C for the sign (the exponent's once E is typed). `1 D 5 E C 3`
+is 1.5E-3. A word on the `r` line shows as it counts, and the first
+digit starts a real. A word that meets a real in `Add`, `Sub`, `Prod`,
+`div`, `rESt` or `CP` becomes one; the logic and shift operations say
+`no rEAL`. `F+5 > SCi` has the functions, `ConSt` the constants and
+`Conv` the conversions; `SEt > AnGLE` chooses degrees or radians.
 
 There is no cursor here, so memory goes by addresses on the stack:
 `PEEh > bYtE` and `PAir` read at X, `Put bY` and `Put PA` write X at Y.

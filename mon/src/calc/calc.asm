@@ -16,7 +16,7 @@
 ;	F+7	help on what is shown		F+9	record keys (F+A plays)
 ;	F+B	drop the number typed; else clear X; twice, clear all
 ; F+E (the firmware's soft reset) goes back to the monitor.
-; Lines: h u d b o F c q.  On b, 0 and 1 are the digits.
+; Lines: h u d b o r F c q; a real has r h F.  On b, 0 and 1 are the digits.
 ;
 ; The serial line works too: 0-9 a-f are the keys, / then a key is F+key,
 ; Enter F+D, Esc F+B, Backspace F+4, ? help, the arrows F+8 F+2 F+6 F+4.
@@ -64,10 +64,11 @@ L_U		EQU	1
 L_D		EQU	2
 L_B		EQU	3
 L_O		EQU	4
-L_F		EQU	5
-L_C		EQU	6
-L_Q		EQU	7
-NLINES		EQU	8
+L_R		EQU	5
+L_F		EQU	6
+L_C		EQU	7
+L_Q		EQU	8
+NLINES		EQU	9
 
 ; The flags.
 F_S		EQU	80H
@@ -77,8 +78,9 @@ F_P		EQU	04H
 F_N		EQU	02H
 F_C		EQU	01H
 
-; The stack: DEPTH places of E_LEN bytes: a type (0, a word), the word,
-; and two bytes kept for reals.  Places below the last number are 0.
+; The stack: DEPTH places of E_LEN bytes: a type, then the number.  Type
+; 0 is a word, in two bytes; type 1 is a real, IEEE 754 single precision,
+; in four.  Places below the last number are 0.
 DEPTH		EQU	16
 E_LEN		EQU	5
 ; What undo keeps: the stack, its count, L, the flags and the size,
@@ -91,6 +93,9 @@ REC_MAX		EQU	64
 K_OP		EQU	0		;where: an operation
 K_SUB		EQU	1		;where: a list
 K_FN		EQU	2		;where: a routine, run as it is
+K_R1		EQU	3		;where: a routine on reals: X in FA, and out
+K_R2		EQU	4		;where: the same, Y in FA and X in FB
+K_RC		EQU	5		;where: a real, which is pushed
 ITEM_LEN	EQU	11
 TDEPTH_MAX	EQU	4
 
@@ -130,7 +135,7 @@ START0		XOR	A
 		SBC	HL,DE
 		JR	Z,WARM
 		LD	HL,CST		;a cold start: an empty stack
-		LD	BC,SNAPLEN+3
+		LD	BC,SNAPLEN+4
 CLR1		LD	(HL),0
 		INC	HL
 		DEC	BC
@@ -139,6 +144,8 @@ CLR1		LD	(HL),0
 		JR	NZ,CLR1
 		LD	A,16
 		LD	(CSIZE),A
+		LD	A,L_R
+		LD	(RLINE),A
 		LD	HL,MAGIC_V
 		LD	(MAGIC),HL
 WARM		LD	HL,VARS		;everything else starts afresh
@@ -256,6 +263,14 @@ PRESS		LD	A,(CLRARM)	;was the last key F+B clearing X?
 		LD	(CLRPREV),A
 		XOR	A
 		LD	(CLRARM),A
+		LD	A,C		;any key but a slide: the number from its start
+		CP	94H
+		JR	Z,PRESSA
+		CP	96H
+		JR	Z,PRESSA
+		XOR	A
+		LD	(CSLIDE),A
+PRESSA
 		LD	A,C
 		AND	0FH
 		LD	B,A
@@ -332,8 +347,12 @@ CCMDS		DW	ERR,ERR,LDOWN,UNDO,LEFT,OPENTREE,RIGHT,OPENHELP
 ENTER		CALL	ENDTYP
 		RET	C
 		CALL	SNAP
-		CALL	GETX
+		LD	HL,0
 		CALL	PUSHW
+		LD	HL,CST+E_LEN	;the place whole, a word or a real
+		LD	DE,CST
+		LD	BC,E_LEN
+		LDIR
 		XOR	A
 		LD	(CLIFT),A
 		RET
@@ -407,18 +426,22 @@ BACK		LD	A,(CTYP)
 
 ; F+2 and F+8: the next base and the last, round and round.  The line
 ; says its name as it comes.
-LDOWN		LD	A,(CLINE)
-		INC	A
+LDOWN		CALL	ELINE
+LDOWN1		INC	A
 		CP	NLINES
-		JR	C,SETLINE
+		JR	C,LDOWN2
 		XOR	A
+LDOWN2		CALL	LINEOK
+		JR	NZ,LDOWN1
 		JR	SETLINE
 
-LUP		LD	A,(CLINE)
-		OR	A
-		JR	NZ,LUP1
+LUP		CALL	ELINE
+LUP1		OR	A
+		JR	NZ,LUP2
 		LD	A,NLINES
-LUP1		DEC	A
+LUP2		DEC	A
+		CALL	LINEOK
+		JR	NZ,LUP1
 
 ; Line A, and its name for a moment.
 SETLINE		PUSH	AF
@@ -426,8 +449,17 @@ SETLINE		PUSH	AF
 		POP	BC
 		RET	C
 		LD	A,B
-		LD	(CLINE),A
-		LD	E,A		;seven bytes a name
+		CALL	LINEOK
+		JP	NZ,ERR
+		LD	C,A
+		LD	A,(CST)
+		OR	A
+		LD	A,C
+		JR	Z,SETLINE1
+		LD	(RLINE),A
+		JR	SETLINE2
+SETLINE1	LD	(CLINE),A
+SETLINE2	LD	E,A		;seven bytes a name
 		ADD	A,A
 		ADD	A,A
 		ADD	A,A
@@ -436,6 +468,28 @@ SETLINE		PUSH	AF
 		CALL	ADDA
 		LD	DE,450
 		JP	SAY
+
+; A = the line shown.  A word and a real each remember their own; a
+; real has only r, h and F.
+ELINE		LD	A,(CST)
+		OR	A
+		LD	A,(CLINE)
+		RET	Z
+		LD	A,(RLINE)
+		RET
+
+; Z when line A can show X.  A is kept.
+LINEOK		LD	B,A
+		LD	A,(CST)
+		OR	A
+		LD	A,B
+		RET	Z
+		CP	L_R
+		RET	Z
+		CP	L_H
+		RET	Z
+		CP	L_F
+		RET
 
 SETL0		XOR	A
 		JR	SETLINE
@@ -453,6 +507,8 @@ SETL6		LD	A,6
 		JR	SETLINE
 SETL7		LD	A,7
 		JR	SETLINE
+SETL8		LD	A,8
+		JR	SETLINE
 
 SAYEND		RET			;nothing further that way: it just stops
 
@@ -460,9 +516,9 @@ SAYEND		RET			;nothing further that way: it just stops
 LEFT		LD	A,(CTYP)
 		OR	A
 		JP	NZ,RUBOUT
-		LD	A,(CLINE)
+		CALL	ELINE
 		CP	L_B
-		JR	NZ,SAYEND
+		JR	NZ,LEFTS
 		CALL	NPAGES
 		LD	B,A
 		LD	A,(CPAGE)
@@ -475,14 +531,28 @@ LEFT		LD	A,(CTYP)
 RIGHT		LD	A,(CTYP)
 		OR	A
 		RET	NZ
-		LD	A,(CLINE)
+		CALL	ELINE
 		CP	L_B
-		JR	NZ,SAYEND
+		JR	NZ,RIGHTS
 		LD	A,(CPAGE)
 		OR	A
 		JR	Z,SAYEND
 		DEC	A
 		LD	(CPAGE),A
+		RET
+
+; A real slides; the line stops it at its end.
+LEFTS		LD	A,(CSLIDE)
+		OR	A
+		RET	Z
+		DEC	A
+		LD	(CSLIDE),A
+		RET
+RIGHTS		LD	A,(CST)
+		OR	A
+		RET	Z
+		LD	HL,CSLIDE
+		INC	(HL)
 		RET
 
 ; A = the binary line's pages: 4, or 2 in 8 bits.
@@ -517,7 +587,16 @@ OPENTREE	CALL	ENDTYP
 ; Typing.  The first digit starts a number: it is pushed, or written
 ; over X after Enter.  B = the digit.
 
-DIGIT		LD	A,(CLINE)
+DIGIT		CALL	ELINE
+		CP	L_R
+		JP	Z,RDIGIT
+		CP	L_D		;on the signed line C is the sign
+		JR	NZ,DIGIT0
+		LD	A,B
+		CP	0CH
+		JR	Z,DSIGN
+		LD	A,L_D
+DIGIT0
 		LD	HL,BASES
 		CALL	ADDA
 		LD	A,B
@@ -533,8 +612,10 @@ DIGIT		LD	A,(CLINE)
 		JR	Z,DIGBIN
 		CP	L_O
 		JR	Z,DIGOCT
-; Decimal: too big is refused.
+; Decimal: too big is refused.  A number made negative by C is worked
+; on without its sign.
 		CALL	GETX
+		CALL	DMAG
 		CALL	MUL10
 		OR	A
 		JP	NZ,ERR
@@ -549,7 +630,30 @@ DIGIT		LD	A,(CLINE)
 		SBC	HL,DE		;the most less this
 		EX	DE,HL
 		JP	C,ERR
+DSETX		CALL	DMAG
 		JP	SETX
+
+; C on the signed line: the number being typed changes sign; a number
+; already there is negated, as nEG does.
+DSIGN		LD	A,(CTYP)
+		OR	A
+		JR	NZ,DSIGN1
+CHS		LD	HL,I_NEG
+		JP	DOITEM
+DSIGN1		CALL	GETX
+		CALL	NEGHL
+		CALL	SETX
+		LD	HL,DNEG
+		LD	A,(HL)
+		XOR	1
+		LD	(HL),A
+		RET
+
+; HL without its sign, or with it again, while a negative is typed.
+DMAG		LD	A,(DNEG)
+		OR	A
+		RET	Z
+		JP	NEGHL
 
 ; Hex: the top digit falls off, as in the panel's Ad prompt.
 DIGHEX		CALL	GETX
@@ -606,6 +710,8 @@ DECMAX8		LD	HL,0FFH
 		RET
 
 STARTTYP	PUSH	BC
+		CALL	ELINE		;a word starts on the line shown, even
+		LD	(CLINE),A	;a real's h line
 		CALL	SNAP
 		LD	HL,0
 		LD	A,(CLIFT)
@@ -617,6 +723,8 @@ START1		CALL	SETX
 START2		LD	A,(CLINE)
 		INC	A
 		LD	(CTYP),A
+		XOR	A
+		LD	(DNEG),A
 		LD	HL,COBUF
 		LD	B,6
 START3		LD	(HL),0
@@ -688,7 +796,10 @@ ENDTYP1		XOR	A
 		OR	A		;NC
 		RET
 
-RUBOUT		LD	A,(CLINE)
+RUBOUT		LD	A,(CTYP)
+		CP	L_R+1
+		JP	Z,RRUB
+		LD	A,(CLINE)
 		CP	L_H
 		JR	Z,RUBHEX
 		CP	L_O
@@ -700,9 +811,10 @@ RUBOUT		LD	A,(CLINE)
 		RR	L
 		JR	SETX
 RUBDEC		CALL	GETX		;decimal: divide by 10
+		CALL	DMAG
 		LD	BC,10
 		CALL	DIV16
-		JR	SETX
+		JP	DSETX
 RUBHEX		CALL	GETX
 		LD	B,4
 RUBHEX1		SRL	H
@@ -776,6 +888,36 @@ SETW1		POP	DE
 		RET
 SETX		XOR	A
 		JR	SETW
+
+; X = FA, a real.
+SETXR		LD	HL,CST
+		LD	(HL),1
+		INC	HL
+		CALL	FSTA
+		LD	A,(CDEPTH)
+		OR	A
+		RET	NZ
+		INC	A
+		LD	(CDEPTH),A
+		RET
+
+; Push FA, a real.
+PUSHR		LD	HL,0
+		CALL	PUSHW
+		JR	SETXR
+
+; FA = place A as a real.  A word is read without a sign, so an address
+; stays an address.
+GETR		CALL	ENTRY
+		LD	A,(HL)
+		INC	HL
+		OR	A
+		JP	NZ,FLDA
+		LD	E,(HL)
+		INC	HL
+		LD	D,(HL)
+		EX	DE,HL
+		JP	FLT16
 
 ; Push the word HL.  When the stack is full the bottom one falls off.
 PUSHW		PUSH	HL
@@ -882,14 +1024,27 @@ UNDOSL1		RET	Z
 
 DOITEM		LD	(CURITEM),HL
 		LD	A,(HL)
-		CP	K_FN
-		JR	NZ,DOOP
 		INC	HL
 		LD	E,(HL)
 		INC	HL
 		LD	D,(HL)
+		CP	K_FN
+		JR	NZ,DOITEM1
 		EX	DE,HL
 		JP	(HL)
+DOITEM1		CP	K_OP
+		JR	Z,DOOP
+		LD	(RFN),DE
+		CP	K_R1
+		JP	Z,DOR1
+		CP	K_R2
+		JP	Z,DOR2
+		CALL	ROPEN		;a real, pushed
+		RET	C
+		LD	HL,(RFN)
+		CALL	FLDA
+		CALL	PUSHR
+		JP	DOFIN
 
 DOOP		CALL	ENDTYP
 		RET	C
@@ -900,7 +1055,22 @@ DOOP		CALL	ENDTYP
 		LD	D,(HL)
 		PUSH	DE
 		POP	IX		;the operation
-		XOR	A
+		LD	A,(IX+0)	;does it take a real?
+		CP	C0
+		JR	NC,DOOPW
+		LD	B,A
+		LD	A,(CST)
+		LD	C,A
+		LD	A,B
+		CP	C1
+		JR	Z,DOOPT
+		LD	A,(CST+E_LEN)
+		OR	C
+		LD	C,A
+DOOPT		LD	A,C
+		OR	A
+		JP	NZ,DOOPR
+DOOPW		XOR	A
 		LD	(OPERR),A
 		LD	(NOLIFT),A
 		CALL	SNAP
@@ -984,6 +1154,468 @@ SAYITEM		LD	DE,5
 		JP	SAY
 
 JPHL		JP	(HL)
+
+;----------------------------------------------------------------------
+; Reals.  A word that meets a real becomes one.
+
+; An operation met a real: RTAB says what does it for reals, if anything.
+DOOPR		PUSH	IX
+		POP	DE
+		LD	HL,RTAB
+DOOPR1		LD	C,(HL)
+		INC	HL
+		LD	B,(HL)
+		INC	HL
+		LD	A,B
+		OR	C
+		JR	Z,DOOPRN
+		LD	A,C
+		CP	E
+		JR	NZ,DOOPR2
+		LD	A,B
+		CP	D
+		JR	Z,DOOPR3
+DOOPR2		INC	HL
+		INC	HL
+		INC	HL
+		JR	DOOPR1
+DOOPR3		LD	E,(HL)
+		INC	HL
+		LD	D,(HL)
+		INC	HL
+		LD	A,(HL)
+		LD	(RFN),DE
+		CP	2
+		JR	Z,DOR2
+		JR	C,DOR1
+		CALL	ROPEN		;CP: Y against X, only the flags change
+		XOR	A
+		CALL	GETR
+		CALL	FCPAB
+		LD	A,1
+		CALL	GETR
+		CALL	FCMP
+		LD	B,0
+		JR	NZ,DOOPR4
+		LD	B,F_Z
+		JR	DOOPR5
+DOOPR4		JR	NC,DOOPR5
+		LD	B,F_S+F_C
+DOOPR5		LD	A,B
+		LD	(CF),A
+		JP	DOFIN
+DOOPRN		XOR	A
+		LD	(PLAYING),A
+		LD	HL,S_NOTR
+		LD	DE,700
+		JP	SAY
+
+; One real in and out; or Y and X in, and one out.
+DOR1		CALL	ROPEN
+		RET	C
+		XOR	A
+		CALL	GETR
+		CALL	RCALL
+		JR	RSTORE
+DOR2		CALL	ROPEN
+		RET	C
+		XOR	A
+		CALL	GETR
+		CALL	FCPAB
+		LD	A,1
+		CALL	GETR
+		CALL	RCALL
+		CALL	POP1
+RSTORE		CALL	SETXR
+		LD	A,(FERR)
+		OR	A
+		JR	Z,RSTORE1
+		CALL	RESTORE
+		JP	ERR
+RSTORE1		LD	A,(FA+4)	;Z and S from what came out
+		OR	A
+		LD	B,F_Z
+		JR	Z,RSTORE2
+		LD	A,(FA+5)
+		AND	F_S
+		LD	B,A
+RSTORE2		LD	A,B
+		LD	(CF),A
+		JP	DOFIN
+
+RCALL		LD	HL,(RFN)
+		JP	(HL)
+
+; Before a real operation: the number typed ends, undo gets its copy,
+; and X is kept for L.  CY when the number typed is no good.
+ROPEN		CALL	ENDTYP
+		RET	C
+		XOR	A
+		LD	(FERR),A
+		LD	(NOLIFT),A
+		LD	(OPERR),A
+		CALL	SNAP
+		LD	HL,CST
+		LD	DE,TMPL
+		LD	BC,E_LEN
+		LDIR
+		OR	A
+		RET
+
+; What the word operations do when a real is there: the operation, the
+; routine, and 1 (X), 2 (Y and X) or 3 (compare).
+RTAB		DW	O_ADD,FADD
+		DB	2
+		DW	O_SUB,FSUB
+		DB	2
+		DW	O_PROD,FMUL
+		DB	2
+		DW	O_DIV,FDIV
+		DB	2
+		DW	O_REST,FREM
+		DB	2
+		DW	O_NEG,FNEG
+		DB	1
+		DW	O_ABS,RABS
+		DB	1
+		DW	O_CP,0
+		DB	3
+		DW	0
+
+RABS		XOR	A
+		LD	(FA+5),A
+		RET
+
+; Angles in the unit set.  In degrees the sines take them as they are,
+; so that sin 180 is 0.
+SETDEG		LD	A,(CANG)
+		XOR	1
+		LD	(FDEG),A
+		RET
+RSIN		CALL	SETDEG
+		JP	FSIN
+RCOS		CALL	SETDEG
+		JP	FCOS
+RTAN		CALL	SETDEG
+		JP	FTAN
+RASIN		CALL	FASIN
+		JR	FROMRAD
+RACOS		CALL	FACOS
+		JR	FROMRAD
+RATAN		CALL	FATAN
+FROMRAD		LD	A,(CANG)
+		OR	A
+		RET	NZ
+R_R2D		LD	HL,F_R2D
+		JP	FMULM
+R_D2R		LD	HL,F_D2R
+		JP	FMULM
+
+RSQR		CALL	FCPAB
+		JP	FMUL
+RRECIP		CALL	FCPAB
+		LD	HL,F_ONE
+		CALL	FLDA
+		JP	FDIV
+
+; The conversions that are one sum.
+R_C2F		LD	HL,RC_1P8
+		CALL	FMULM
+		LD	HL,RC_32
+		JP	FADDM
+R_F2C		LD	HL,RC_32
+		CALL	FSUBM
+		LD	HL,RC_1P8
+		JP	FDIVM
+R_IN2CM		LD	HL,RC_2P54
+		JP	FMULM
+R_CM2IN		LD	HL,RC_2P54
+		JP	FDIVM
+R_T2US		LD	HL,RC_QTR	;T states at 4 MHz
+		JP	FMULM
+R_US2T		LD	HL,RC_QTR
+		JP	FDIVM
+R_BAUD		CALL	FCPAB		;microseconds a bit
+		LD	HL,F_1E6
+		CALL	FLDA
+		JP	FDIV
+
+; Conv > int: a real to a word, toward 0; no good if it does not fit.
+XINT		LD	A,(CST)
+		OR	A
+		RET	Z
+		LD	HL,CST+1
+		CALL	FLDA
+		CALL	FINT
+		CALL	FFIX
+		JR	C,XFAIL
+		LD	HL,(FA+2)
+		LD	A,H
+		OR	L
+		JR	NZ,XFAIL
+		LD	HL,(FA)
+		LD	A,(FA+5)
+		OR	A
+		JR	Z,XINT1
+		LD	DE,8001H	;down to -32768
+		OR	A
+		SBC	HL,DE
+		JR	NC,XFAIL
+		ADD	HL,DE
+		EX	DE,HL
+		LD	HL,0
+		OR	A
+		SBC	HL,DE
+		LD	A,(CSIZE)
+		CP	8
+		JR	NZ,XINT3
+		LD	A,H		;8 bits: down to -128
+		INC	A
+		JR	NZ,XINT0
+		BIT	7,L
+		JR	NZ,XINT3
+XINT0		LD	A,H
+		OR	L
+		JR	NZ,XFAIL
+		JR	XINT3
+XINT1		LD	A,(CSIZE)
+		CP	8
+		JR	NZ,XINT3
+		LD	A,H
+		OR	A
+		JR	NZ,XFAIL
+XINT3		CALL	MASKHL
+		JP	SETX
+XFAIL		LD	A,1
+		LD	(OPERR),A
+		RET
+
+; Conv > rEAL: a word to a real.  On the d line it has its sign.
+XREAL		LD	A,(CST)
+		OR	A
+		RET	NZ
+		CALL	GETX
+		LD	A,(CLINE)
+		CP	L_D
+		JR	NZ,XREAL1
+		CALL	SIGNED
+		JR	Z,XREAL1
+		CALL	NEGHL
+		CALL	FLT16
+		LD	A,80H
+		LD	(FA+5),A
+		JP	SETXR
+XREAL1		CALL	FLT16
+		JP	SETXR
+
+; Conv > iEEE > bitS: a real's four bytes as two words, the high in X.
+XBITS		LD	A,(CST)
+		OR	A
+		JR	Z,XFAIL
+		LD	A,(CSIZE)
+		CP	8
+		JR	Z,XFAIL
+		LD	HL,(CST+3)
+		PUSH	HL
+		LD	HL,(CST+1)
+		CALL	SETX
+		POP	HL
+		JP	PUSHW
+
+; Conv > iEEE > FLoAt: back again.
+XFLOAT		LD	A,(CST)
+		LD	HL,CST+E_LEN
+		OR	(HL)
+		JR	NZ,XFAIL
+		LD	A,(CSIZE)
+		CP	8
+		JR	Z,XFAIL
+		CALL	GETX
+		LD	A,H		;an infinity is not a number here
+		ADD	A,A
+		CP	0FEH
+		JR	C,XFLOAT1
+		BIT	7,L
+		JR	NZ,XFAIL
+XFLOAT1		PUSH	HL
+		CALL	GETY
+		PUSH	HL
+		CALL	POP1
+		POP	DE
+		POP	BC
+		LD	HL,CST
+		LD	(HL),1
+		INC	HL
+		LD	(HL),E
+		INC	HL
+		LD	(HL),D
+		INC	HL
+		LD	(HL),C
+		INC	HL
+		LD	(HL),B
+		RET
+
+SETDEGS		XOR	A
+		JR	SETANG
+SETRADS		LD	A,1
+SETANG		LD	(CANG),A
+		LD	HL,(CURITEM)
+		JP	SAYITEM
+
+;----------------------------------------------------------------------
+; Typing a real.  The keys are kept as text in RBUF: digits, a point,
+; an E and the exponent's digits; RSGN holds the two signs.  Each key
+; reads the text again and puts its value in X.  B = the key.
+
+RDIGIT		LD	A,(CTYP)
+		OR	A
+		JR	NZ,RDIG1
+		LD	A,B		;a number starts with a digit or the point;
+		CP	10		;C changes the sign of the one there
+		JR	C,RDIG0
+		CP	0CH
+		JP	Z,CHS
+		CP	0DH
+		JP	NZ,ERR
+RDIG0		PUSH	BC
+		CALL	SNAP
+		CALL	FZERO
+		LD	A,(CLIFT)
+		OR	A
+		JR	Z,RDIG00
+		CALL	PUSHR
+		JR	RDIG01
+RDIG00		CALL	SETXR
+RDIG01		LD	A,L_R+1
+		LD	(CTYP),A
+		LD	A,L_R
+		LD	(RLINE),A
+		XOR	A
+		LD	(RBUF),A
+		LD	(RSGN),A
+		POP	BC
+RDIG1		CALL	RSCAN
+		LD	A,B
+		CP	10
+		JR	NC,RDIG3
+		BIT	1,C
+		JR	NZ,RDIG2
+		LD	A,D		;nine digits at most
+		CP	9
+		JP	NC,ERR
+		JR	RDIGA
+RDIG2		LD	A,E		;and two in the exponent
+		CP	2
+		JP	NC,ERR
+RDIGA		LD	A,B
+		ADD	A,'0'
+RDIGP		LD	(HL),A
+		INC	HL
+		LD	(HL),0
+		JR	RPARSE
+RDIG3		CP	0DH		;D, the point
+		JR	NZ,RDIG4
+		LD	A,C
+		AND	3
+		JP	NZ,ERR
+		LD	A,'.'
+		JR	RDIGP
+RDIG4		CP	0EH		;E, the exponent
+		JR	NZ,RDIG5
+		BIT	1,C
+		JP	NZ,ERR
+		LD	A,D
+		OR	A
+		JP	Z,ERR
+		LD	A,'E'
+		JR	RDIGP
+RDIG5		CP	0CH		;C, the sign: the exponent's once it is there
+		JP	NZ,ERR
+		LD	A,1
+		BIT	1,C
+		JR	Z,RDIG6
+		INC	A
+RDIG6		LD	HL,RSGN
+		XOR	(HL)
+		LD	(HL),A
+; RTXT = the text as it reads, and its value into X.
+RPARSE		CALL	RTEXT
+		LD	HL,RTXT
+		XOR	A
+		LD	(FERR),A
+		CALL	FIN
+		LD	A,(FERR)
+		OR	A
+		JP	Z,SETXR
+		CALL	RDROP		;too big: the key is not taken
+		CALL	RPARSE
+		JP	ERR
+
+; Rub out the last key.
+RRUB		CALL	RDROP
+		JR	RPARSE
+RDROP		LD	A,(RBUF)
+		OR	A
+		RET	Z
+		CALL	RSCAN
+		DEC	HL
+		LD	A,(HL)
+		LD	(HL),0
+		CP	'E'
+		RET	NZ
+		LD	HL,RSGN
+		RES	1,(HL)
+		RET
+
+; RBUF looked over: C bit 0 a point, bit 1 an E; D the digits before the
+; E and E those after; HL at its end.  B is kept.
+RSCAN		LD	HL,RBUF
+		LD	C,0
+		LD	D,C
+		LD	E,C
+RSCAN1		LD	A,(HL)
+		OR	A
+		RET	Z
+		CP	'.'
+		JR	NZ,RSCAN2
+		SET	0,C
+		JR	RSCAN4
+RSCAN2		CP	'E'
+		JR	NZ,RSCAN3
+		SET	1,C
+		JR	RSCAN4
+RSCAN3		BIT	1,C
+		JR	NZ,RSCAN3A
+		INC	D
+		JR	RSCAN4
+RSCAN3A		INC	E
+RSCAN4		INC	HL
+		JR	RSCAN1
+
+; RTXT = RBUF with its signs.
+RTEXT		LD	HL,RBUF
+		LD	DE,RTXT
+		LD	A,(RSGN)
+		RRA
+		JR	NC,RTEXT1
+		LD	A,'-'
+		LD	(DE),A
+		INC	DE
+RTEXT1		LD	A,(HL)
+		LD	(DE),A
+		OR	A
+		RET	Z
+		INC	HL
+		INC	DE
+		CP	'E'
+		JR	NZ,RTEXT1
+		LD	A,(RSGN)
+		AND	2
+		JR	Z,RTEXT1
+		LD	A,'-'
+		LD	(DE),A
+		INC	DE
+		JR	RTEXT1
 
 ; The Z80 does it: A or HL is loaded, the flags put back, the routine
 ; for the size run, and the flags kept.  HL = Y (or X), DE = X.
@@ -1649,8 +2281,13 @@ XROLL1		ADD	HL,DE
 		POP	BC
 		RET
 
-XLAST		LD	HL,(CL+1)
-		JP	PUSHW
+XLAST		LD	HL,0
+		CALL	PUSHW
+		LD	HL,CL
+		LD	DE,CST
+		LD	BC,E_LEN
+		LDIR
+		RET
 
 XCLR		LD	HL,0
 		CALL	SETX
@@ -1694,14 +2331,23 @@ SETSIZE		LD	HL,CSIZE
 		LD	A,(CSIZE)
 		CP	8
 		JR	NZ,SETSIZE2
-		LD	HL,CST+2	;8 bits: every high byte is 0
+		LD	HL,CST		;8 bits: every word's high byte is 0
 		LD	B,DEPTH
-SETSIZE1	LD	(HL),0
-		LD	DE,E_LEN
+SETSIZE1	LD	A,(HL)
+		OR	A
+		JR	NZ,SETSIZE3
+		INC	HL
+		INC	HL
+		LD	(HL),A
+		DEC	HL
+		DEC	HL
+SETSIZE3	LD	DE,E_LEN
 		ADD	HL,DE
 		DJNZ	SETSIZE1
-		LD	HL,CL+2
-		LD	(HL),0
+		LD	A,(CL)
+		OR	A
+		JR	NZ,SETSIZE2
+		LD	(CL+2),A
 SETSIZE2	LD	HL,(CURITEM)
 		JP	SAYITEM
 
@@ -1792,8 +2438,17 @@ MIN		CALL	ITEM
 		OR	A
 		SBC	HL,DE
 		POP	HL
+		JR	NZ,MIN0
+		CALL	ELINE
+		LD	(HL),A
+		RET
+MIN0		PUSH	HL
+		LD	HL,M_ANG
+		OR	A
+		SBC	HL,DE
+		POP	HL
 		JR	NZ,MIN1
-		LD	A,(CLINE)
+		LD	A,(CANG)
 		LD	(HL),A
 		RET
 MIN1		LD	A,E
@@ -1836,7 +2491,7 @@ MDO		CALL	ITEM
 
 LOOKKEY		LD	A,B
 		CP	7
-		JR	Z,LOOKHELP
+		JP	Z,LOOKHELP
 		CP	2
 		JR	Z,LOOKDN
 		CP	8
@@ -1869,8 +2524,16 @@ LOOKUP		LD	A,(CLOOK)
 LOOKTAKE	CALL	MCLOSE
 		CALL	SNAP
 		LD	A,(CLOOK)
-		CALL	GETW
+		CALL	ENTRY
+		LD	DE,TMPR
+		LD	BC,E_LEN
+		LDIR
+		LD	HL,0
 		CALL	PUSHW
+		LD	HL,TMPR
+		LD	DE,CST
+		LD	BC,E_LEN
+		LDIR
 		LD	A,1
 		LD	(CLIFT),A
 		LD	HL,S_PICK
@@ -1880,7 +2543,7 @@ LOOKTAKE	CALL	MCLOSE
 ; Help: lines of text, 8/2 from one to the next, 4/6 to slide a long one;
 ; B, 7 or F comes back.  HLPP = the lines, each ending in 0, then a 0.
 
-OPENHELP	LD	A,(CLINE)
+OPENHELP	CALL	ELINE
 		ADD	A,A
 		LD	HL,LINEHELP
 		CALL	ADDA
@@ -2104,12 +2767,12 @@ DRAWCALC	LD	A,(CTYP)
 		JR	Z,DRAWC1
 		LD	HL,ANN
 		SET	AN_TYPE,(HL)
-DRAWC1		LD	A,(CLINE)
+DRAWC1		CALL	ELINE
 		LD	HL,LINEDRAW
 		CALL	JUMPTAB
 		RET
 
-LINEDRAW	DW	DLH,DLU,DLD,DLB,DLO,DLF,DLC,DLQ
+LINEDRAW	DW	DLH,DLU,DLD,DLB,DLO,DLR,DLF,DLC,DLQ
 
 ; The label, then NUMBUF (up to 0) at the right of the other six.
 LABELRJ		LD	(TXT),A
@@ -2133,7 +2796,121 @@ RJ4		DEC	HL
 		DJNZ	RJ4
 		RET
 
-DLH		CALL	GETX
+; The label A, then RTXT in the six places after it.  More than six
+; slide by CSLIDE, which is stopped at the end; with C not 0 an E and
+; what follows it stay at the right, and the digits slide beside them.
+WINDOW		LD	(TXT),A
+		LD	HL,RTXT
+		LD	B,0		;the digits
+WIN1		LD	A,(HL)
+		OR	A
+		JR	Z,WIN2
+		CP	'E'
+		JR	NZ,WIN1A
+		LD	A,C
+		OR	A
+		JR	NZ,WIN2
+WIN1A		INC	HL
+		INC	B
+		JR	WIN1
+WIN2		PUSH	HL		;what stays at the right
+		LD	C,0
+WIN3		LD	A,(HL)
+		OR	A
+		JR	Z,WIN4
+		INC	HL
+		INC	C
+		JR	WIN3
+WIN4		LD	A,6
+		SUB	C
+		LD	E,A		;room for the digits
+		LD	(WR),A
+		LD	A,B
+		SUB	E
+		JR	NC,WIN5
+		XOR	A
+WIN5		LD	D,A		;the furthest slide
+		LD	A,(CSLIDE)
+		CP	D
+		JR	C,WIN6
+		LD	A,D
+		LD	(CSLIDE),A
+WIN6		LD	(WS),A
+		LD	A,B
+		CP	E
+		JR	C,WIN7
+		LD	A,E
+WIN7		LD	B,A		;how many digits show
+		OR	A
+		JR	Z,WIN9
+		LD	A,(WR)
+		SUB	B
+		INC	A
+		LD	HL,TXT
+		CALL	ADDA
+		EX	DE,HL
+		LD	A,(WS)
+		LD	HL,RTXT
+		CALL	ADDA
+WIN8		LD	A,(HL)
+		LD	(DE),A
+		INC	HL
+		INC	DE
+		DJNZ	WIN8
+WIN9		LD	A,(WR)
+		INC	A
+		LD	HL,TXT
+		CALL	ADDA
+		EX	DE,HL
+		POP	HL
+WIN10		LD	A,(HL)
+		OR	A
+		RET	Z
+		LD	(DE),A
+		INC	HL
+		INC	DE
+		JR	WIN10
+
+; r: a real, every digit of it; or a word as it counts, ready for a
+; real to be typed.
+DLR		LD	A,(CST)
+		OR	A
+		JR	NZ,DLR1
+		CALL	GETX
+		LD	DE,NUMBUF
+		CALL	UDEC
+		LD	A,'r'
+		JP	LABELRJ
+DLR1		LD	A,(CTYP)
+		OR	A
+		JR	Z,DLR2
+		CALL	RTEXT		;typing: the last six typed
+		LD	A,255
+		LD	(CSLIDE),A
+		LD	C,0
+		JR	DLR3
+DLR2		LD	HL,CST+1
+		CALL	FLDA
+		LD	DE,RTXT
+		CALL	FOUT
+		LD	C,1
+DLR3		LD	A,'r'
+		JP	WINDOW
+
+DLH		LD	A,(CST)
+		OR	A
+		JR	Z,DLHW
+		LD	HL,(CST+3)	;a real: its four bytes
+		LD	DE,RTXT
+		CALL	HEX4
+		LD	HL,(CST+1)
+		CALL	HEX4
+		XOR	A
+		LD	(DE),A
+		LD	C,A
+		LD	A,'h'
+		JP	WINDOW
+DLHW		CALL	GETX
 		LD	DE,NUMBUF
 		LD	A,(CSIZE)
 		CP	8
@@ -2145,13 +2922,13 @@ DLH1		LD	A,L
 DLH2		XOR	A
 		LD	(DE),A
 		LD	A,'h'
-		JR	LABELRJ
+		JP	LABELRJ
 
 DLU		CALL	GETX
 		LD	DE,NUMBUF
 		CALL	UDEC
 		LD	A,'u'
-		JR	LABELRJ
+		JP	LABELRJ
 
 DLD		CALL	GETX
 		LD	DE,NUMBUF
@@ -2163,7 +2940,7 @@ DLD		CALL	GETX
 		INC	DE
 DLD1		CALL	UDEC
 		LD	A,'d'
-		JR	LABELRJ
+		JP	LABELRJ
 
 ; HL = -HL, at the size.
 NEGHL		PUSH	DE
@@ -2430,6 +3207,26 @@ DRAWLOOK	LD	HL,ANN
 		LD	A,(CLOOK)
 		CALL	HEXDIG
 		LD	A,(CLOOK)
+		CALL	ENTRY
+		LD	A,(HL)
+		OR	A
+		JR	Z,DRAWLK0
+		INC	HL		;a real: as much as fits
+		CALL	FLDA
+		LD	DE,RTXT
+		CALL	FOUT
+		LD	HL,RTXT
+		LD	DE,TXT+2
+		LD	B,5
+DRAWLKR		LD	A,(HL)
+		OR	A
+		RET	Z
+		LD	(DE),A
+		INC	HL
+		INC	DE
+		DJNZ	DRAWLKR
+		RET
+DRAWLK0		LD	A,(CLOOK)
 		CALL	GETW
 		LD	A,(CSIZE)
 		CP	8
@@ -2785,7 +3582,7 @@ HEXDIG		AND	0FH
 		INC	DE
 		RET
 
-BASES		DB	16,10,10,2,8,0,0,0	;each line's digits; 0: none
+BASES		DB	16,10,10,2,8,0,0,0,0	;each line's digits; 0: none
 
 ;----------------------------------------------------------------------
 ; The tree.  An item: type, where, help, six characters.
@@ -2797,12 +3594,13 @@ ITM		MACRO	t,w,h,n
 		DB	n
 		ENDM
 
-M_TOP		DB	13
+M_TOP		DB	14
 		ITM	K_SUB,M_BASE,H_BASE,"bASE  "
 		ITM	K_SUB,M_ARITH,H_ARITH,"AritH "
 		ITM	K_SUB,M_LOGIC,H_LOGIC,"LoGiC "
 		ITM	K_SUB,M_SHIFT,H_SHIFT,"SHiFt "
 		ITM	K_SUB,M_BIT,H_BIT,"bit   "
+		ITM	K_SUB,M_SCI,H_SCI,"SCi   "
 		ITM	K_SUB,M_CARRY,H_CARRY,"CArrY "
 		ITM	K_SUB,M_BLOC,H_BLOC,"bLoc  "
 		ITM	K_SUB,M_DBL,H_DBL,"dbL   "
@@ -2818,7 +3616,7 @@ M_ARITH		DB	10
 		ITM	K_OP,O_PROD,H_PROD,"Prod  "
 		ITM	K_OP,O_DIV,H_DIV,"div   "
 		ITM	K_OP,O_REST,H_REST,"rESt  "
-		ITM	K_OP,O_NEG,H_NEG,"nEG   "
+I_NEG		ITM	K_OP,O_NEG,H_NEG,"nEG   "
 		ITM	K_OP,O_ABS,H_ABS,"AbS   "
 		ITM	K_OP,O_INC,H_INC,"inC   "
 		ITM	K_OP,O_DEC,H_DEC,"dEC   "
@@ -2870,17 +3668,92 @@ M_DBL		DB	3
 		ITM	K_OP,O_DDIV,H_DDIV,"d div "
 		ITM	K_OP,O_DREST,H_DREST,"d rESt"
 
-M_CONV		DB	2
+M_SCI		DB	16
+		ITM	K_R1,RSIN,H_SIN,"Sin   "
+		ITM	K_R1,RCOS,H_COS,"CoS   "
+		ITM	K_R1,RTAN,H_TAN,"tAn   "
+		ITM	K_R1,RASIN,H_ASIN,"ASin  "
+		ITM	K_R1,RACOS,H_ACOS,"ACoS  "
+		ITM	K_R1,RATAN,H_ATAN,"AtAn  "
+		ITM	K_R1,FSQRT,H_ROOT,"root  "
+		ITM	K_R1,RSQR,H_SQR,"SQuArE"
+		ITM	K_R1,RRECIP,H_RECIP,"rECiP "
+		ITM	K_R2,FPOW,H_RAISE,"rAiSE "
+		ITM	K_R1,FLN,H_LN,"Ln    "
+		ITM	K_R1,FLOG,H_LOG,"LoG   "
+		ITM	K_R1,FEXP,H_ETO,"E to  "
+		ITM	K_R1,FALOG,H_10TO,"10 to "
+		ITM	K_R1,FFACT,H_FACT,"FACt  "
+		ITM	K_R1,FFRAC,H_FRAC,"FrAC  "
+
+M_CONV		DB	8
+		ITM	K_OP,O_INT,H_INT,"int   "
+		ITM	K_OP,O_REAL,H_REAL,"rEAL  "
+		ITM	K_SUB,M_CANG,H_CANG,"AnGLE "
+		ITM	K_SUB,M_CTEMP,H_CTEMP,"tEMP  "
+		ITM	K_SUB,M_CLEN,H_CLEN,"LEn   "
+		ITM	K_SUB,M_CTIME,H_CTIME,"tiME  "
+		ITM	K_SUB,M_CBCD,H_CBCD,"bCd   "
+		ITM	K_SUB,M_CIEEE,H_CIEEE,"iEEE  "
+
+M_CANG		DB	2
+		ITM	K_R1,R_D2R,H_D2R,"to rAd"
+		ITM	K_R1,R_R2D,H_R2D,"to dEG"
+M_CTEMP		DB	2
+		ITM	K_R1,R_C2F,H_C2F,"C to F"
+		ITM	K_R1,R_F2C,H_F2C,"F to C"
+M_CLEN		DB	2
+		ITM	K_R1,R_IN2CM,H_IN2CM,"in Cm "
+		ITM	K_R1,R_CM2IN,H_CM2IN,"Cm in "
+M_CTIME		DB	3
+		ITM	K_R1,R_T2US,H_T2US,"t uS  "
+		ITM	K_R1,R_US2T,H_US2T,"uS t  "
+		ITM	K_R1,R_BAUD,H_BAUDUS,"bAud  "
+M_CBCD		DB	2
 		ITM	K_OP,O_TOBCD,H_TOBCD,"to bCd"
 		ITM	K_OP,O_FROMBCD,H_FROMBCD,"bCd to"
+M_CIEEE		DB	2
+		ITM	K_OP,O_BITS,H_BITS,"bitS  "
+		ITM	K_OP,O_FLOAT,H_FLOAT,"FLoAt "
 
-M_CONST		DB	6
+M_CONST		DB	3
+		ITM	K_SUB,M_KMATH,H_KMATH,"MAtH  "
+		ITM	K_SUB,M_KPHYS,H_KPHYS,"PHYS  "
+		ITM	K_SUB,M_KCARD,H_CONST,"CArd  "
+
+M_KMATH		DB	5
+		ITM	K_RC,F_PI,H_KPI,"Pi    "
+		ITM	K_RC,RC_E,H_KE,"E     "
+		ITM	K_RC,RC_RT2,H_KRT2,"root 2"
+		ITM	K_RC,F_LN2,H_KLN2,"Ln 2  "
+		ITM	K_RC,RC_PHI,H_KPHI,"PHi   "
+M_KPHYS		DB	3
+		ITM	K_RC,RC_C,H_KC,"C LiGt"
+		ITM	K_RC,RC_G,H_KG,"GrAv  "
+		ITM	K_RC,RC_Q,H_KQ,"E CHG "
+M_KCARD		DB	8
+		ITM	K_RC,RC_CLOC,H_KCLOC,"CLoC  "
+		ITM	K_RC,RC_TICMS,H_KTICMS,"tiC MS"
+		ITM	K_OP,O_KBAUD,H_KBAUD,"bAud  "
 		ITM	K_OP,O_KLED,H_KLED,"LEd   "
 		ITM	K_OP,O_KANBAR,H_KANBAR,"AnbAr "
 		ITM	K_OP,O_KTICS,H_KTICS,"tiCS  "
 		ITM	K_OP,O_KTPA,H_KTPA,"tPA   "
 		ITM	K_OP,O_KBDOS,H_KBDOS,"bdoS  "
-		ITM	K_OP,O_KBAUD,H_KBAUD,"bAud  "
+
+; Reals the lists above push, and the conversions use.
+RC_E		DB	054H,0F8H,02DH,040H
+RC_RT2		DB	0F3H,004H,0B5H,03FH
+RC_PHI		DB	0BDH,01BH,0CFH,03FH
+RC_C		DB	0C2H,0F3H,08EH,04DH
+RC_G		DB	00AH,0E8H,01CH,041H
+RC_Q		DB	0D1H,026H,03DH,020H
+RC_CLOC		DB	000H,024H,074H,04AH
+RC_TICMS	DB	06FH,012H,083H,03FH
+RC_1P8		DB	066H,066H,0E6H,03FH
+RC_32		DB	000H,000H,000H,042H
+RC_2P54		DB	05CH,08FH,022H,040H
+RC_QTR		DB	000H,000H,080H,03EH
 
 M_STAC		DB	7
 		ITM	K_FN,XLOOK,H_LOOK,"LooK  "
@@ -2897,15 +3770,16 @@ M_MEM		DB	4
 		ITM	K_OP,O_POKE,H_POKE,"Put bY"
 		ITM	K_OP,O_POKEW,H_POKEW,"Put PA"
 
-M_BASE		DB	8
+M_BASE		DB	9
 		ITM	K_FN,SETL0,HL_H,"HEX   "
 		ITM	K_FN,SETL1,HL_U,"dEC   "
 		ITM	K_FN,SETL2,HL_D,"SiGnEd"
 		ITM	K_FN,SETL3,HL_B,"bin   "
 		ITM	K_FN,SETL4,HL_O,"oct   "
-		ITM	K_FN,SETL5,HL_F,"FLAGS "
-		ITM	K_FN,SETL6,HL_C,"CHAr  "
-		ITM	K_FN,SETL7,HL_Q,"FiXEd "
+		ITM	K_FN,SETL5,HL_R,"rEAL  "
+		ITM	K_FN,SETL6,HL_F,"FLAGS "
+		ITM	K_FN,SETL7,HL_C,"CHAr  "
+		ITM	K_FN,SETL8,HL_Q,"FiXEd "
 
 ; The lines' names, seven bytes each, in the lines' order.
 LNAMES		DB	"HEX",0,0,0,0
@@ -2913,12 +3787,18 @@ LNAMES		DB	"HEX",0,0,0,0
 		DB	"SiGnEd",0
 		DB	"bin",0,0,0,0
 		DB	"oct",0,0,0,0
+		DB	"rEAL",0,0,0
 		DB	"FLAGS",0,0
 		DB	"CHAr",0,0,0
 		DB	"FiXEd",0,0
 
-M_SET		DB	1
+M_SET		DB	2
 		ITM	K_SUB,M_SIZE,H_SIZE,"SizE  "
+		ITM	K_SUB,M_ANG,H_ANG,"AnGLE "
+
+M_ANG		DB	2
+		ITM	K_FN,SETDEGS,H_ANG,"dEG   "
+		ITM	K_FN,SETRADS,H_ANG,"rAd   "
 
 M_SIZE		DB	2
 		ITM	K_FN,SET16,H_SIZE,"16 bit"
@@ -2983,6 +3863,10 @@ O_DPROD		OPN	CS,0,XDPROD,0
 O_DDIV		OPN	CS,0,XDDIV,0
 O_DREST		OPN	CS,0,XDREST,0
 O_TOBCD		OPN	C1,0,PTOBCD,P_PLAIN
+O_INT		OPN	CS,0,XINT,0
+O_REAL		OPN	CS,0,XREAL,0
+O_BITS		OPN	CS,0,XBITS,0
+O_FLOAT		OPN	CS,0,XFLOAT,0
 O_FROMBCD	OPN	C1,0,PFROMBCD,P_PLAIN
 O_KLED		OPN	CV,0FFE0H,0,0
 O_KANBAR	OPN	CV,0FFE7H,0,0
@@ -3003,12 +3887,13 @@ O_POKEW		OPN	C2,0,PPOKEW,P_PLAIN
 ;----------------------------------------------------------------------
 ; Help: each a few lines, in the font's case, then an empty one.
 
-LINEHELP	DW	HL_H,HL_U,HL_D,HL_B,HL_O,HL_F,HL_C,HL_Q
+LINEHELP	DW	HL_H,HL_U,HL_D,HL_B,HL_O,HL_R,HL_F,HL_C,HL_Q
 
 HL_H		DB	"h  HEX",0,"tYPE 0-F",0,"F8 F2 bASE",0,0
 HL_U		DB	"u  unSiGnEd",0,"tYPE 0-9",0,"F8 F2 bASE",0,0
-HL_D		DB	"d  SiGnEd",0,"tYPE 0-9",0,"tHEn nEG",0,"F8 F2 bASE",0,0
+HL_D		DB	"d  SiGnEd",0,"tYPE 0-9",0,"C SiGn",0,"F8 F2 bASE",0,0
 HL_B		DB	"b  binArY",0,"tYPE 0 1",0,"F4 F6 PAGE",0,"F8 F2 bASE",0,0
+HL_R		DB	"r  rEAL",0,"0-9 d Point",0,"E EXPonEnt",0,"C SiGn",0,"F4 F6 SLidE",0,"F8 F2 bASE",0,0
 HL_O		DB	"o  oCtAL",0,"bYtE bY bYtE",0,"377 377",0,"F8 F2 bASE",0,0
 HL_F		DB	"F  FLAGS",0,"S 2 h P n C",0,"F8 F2 bASE",0,0
 HL_C		DB	"C  CHAr",0,"LoU bYtE",0,"F8 F2 bASE",0,0
@@ -3022,6 +3907,55 @@ H_CARRY		DB	"uSE thE",0,"CArrY FLAG",0,0
 H_BLOC		DB	"A bLoCh oF",0,"nEnorY",0,0
 H_DBL		DB	"doubLE",0,"uidth",0,0
 H_CONV		DB	"ConVErSionS",0,0
+H_SCI		DB	"SCiEnCE",0,"on rEALS",0,0
+H_SIN		DB	"SinE oF X",0,"SEt AnGLE",0,0
+H_COS		DB	"CoSinE oF X",0,"SEt AnGLE",0,0
+H_TAN		DB	"tAnGEnt oF X",0,"SEt AnGLE",0,0
+H_ASIN		DB	"AnGLE uHoSE",0,"SinE iS X",0,0
+H_ACOS		DB	"AnGLE uHoSE",0,"CoSinE iS X",0,0
+H_ATAN		DB	"AnGLE uHoSE",0,"tAnGEnt iS X",0,0
+H_ROOT		DB	"SQuArE root",0,"oF X",0,0
+H_SQR		DB	"X tiMES X",0,0
+H_RECIP		DB	"1 oVEr X",0,0
+H_RAISE		DB	"Y to tHE X",0,0
+H_LN		DB	"LoG oF X",0,"bASE E",0,0
+H_LOG		DB	"LoG oF X",0,"bASE 10",0,0
+H_ETO		DB	"E to tHE X",0,0
+H_10TO		DB	"10 to tHE X",0,0
+H_FACT		DB	"X FACtoriAL",0,"0 to 34",0,0
+H_FRAC		DB	"X AFtEr",0,"tHE Point",0,0
+H_INT		DB	"rEAL to uord",0,"touArd 0",0,0
+H_REAL		DB	"uord to rEAL",0,"SiGnEd on d",0,0
+H_CANG		DB	"AnGLES",0,0
+H_D2R		DB	"dEGrEES",0,"to rAdiAnS",0,0
+H_R2D		DB	"rAdiAnS",0,"to dEGrEES",0,0
+H_CTEMP		DB	"tEMPErAturE",0,0
+H_C2F		DB	"CELSiuS to",0,"FAHrEnHEit",0,0
+H_F2C		DB	"FAHrEnHEit",0,"to CELSiuS",0,0
+H_CLEN		DB	"LEnGtH",0,0
+H_IN2CM		DB	"inCHES",0,"to Cm",0,0
+H_CM2IN		DB	"Cm to",0,"inCHES",0,0
+H_CTIME		DB	"tiME At",0,"4 MHZ",0,0
+H_T2US		DB	"t StAtES to",0,"MiCroSEC",0,0
+H_US2T		DB	"MiCroSEC to",0,"t StAtES",0,0
+H_BAUDUS	DB	"bAud to",0,"uS A bit",0,0
+H_CBCD		DB	"dECiMAL in",0,"HEX diGitS",0,0
+H_CIEEE		DB	"A rEAL And",0,"itS bYtES",0,0
+H_BITS		DB	"rEAL to tuo",0,"uordS",0,"HiGH in X",0,0
+H_FLOAT		DB	"tuo uordS",0,"to A rEAL",0,0
+H_KMATH		DB	"nuMbErS",0,0
+H_KPHYS		DB	"nAturE",0,0
+H_KPI		DB	"3.141593",0,0
+H_KE		DB	"2.718282",0,0
+H_KRT2		DB	"1.414214",0,0
+H_KLN2		DB	"0.6931472",0,0
+H_KPHI		DB	"1.618034",0,"GoLdEn",0,0
+H_KC		DB	"LiGHt M/S",0,"299792448",0,"For ...458",0,0
+H_KG		DB	"9.80665",0,"M/S/S",0,0
+H_KQ		DB	"1.602177E-19",0,"CouLoMb",0,0
+H_KCLOC		DB	"4000000 HZ",0,0
+H_KTICMS	DB	"1.024 MS",0,"A tiCh",0,0
+H_ANG		DB	"AnGLES in",0,"dEG or rAd",0,0
 H_CONST		DB	"ConStAntS",0,"oF thE CArd",0,0
 H_STAC		DB	"thE StACh",0,0
 H_MEM		DB	"PEEh And",0,"PohE",0,0
@@ -3101,6 +4035,7 @@ S_HELLO		DB	"CALC",0
 ; again finds MAGIC_V and keeps the stack.
 MAGIC		DW	0
 S_ERR		DB	"Err",0
+S_NOTR		DB	"no rEAL",0
 S_CANCEL	DB	"Cancel",0
 S_NOUNDO	DB	"no undo",0
 S_UNDO		DB	"undo "
@@ -3118,9 +4053,12 @@ FONT		DB	080H,086H,08CH,0BCH,0D5H,0A8H,0A9H,084H,097H,0D9H,094H,0A6H,0C1H,0A0H,0
 		DB	088H,0FBH,0E7H,0A3H,0EBH,0BFH,0B6H,0FDH,0E6H,0C0H,0CBH,0AEH,086H,0EAH,0E2H,0E3H
 		DB	0BEH,0FCH,0A2H,0F5H,0A7H,0C3H,0C3H,0C3H,0E0H,0EDH,09BH,097H,086H,0D9H,090H,0EBH
 
+		INCLUDE	"real.asm"
+
 ;----------------------------------------------------------------------
 ; What is kept between runs: the stack and what follows it, in this
-; order (SNAP copies them as one), then the line and the page.
+; order (SNAP copies them as one), then the lines, the page and the
+; angles' unit.
 
 CST		DS	DEPTH*E_LEN	;the stack, X first
 CDEPTH		DS	1		;how many numbers are on it
@@ -3129,6 +4067,8 @@ CF		DS	1		;the flags
 CSIZE		DS	1		;16 or 8
 CLINE		DS	1		;the line shown
 CPAGE		DS	1		;the binary line's nibble
+RLINE		DS	1		;the line a real is shown on
+CANG		DS	1		;angles: 0 degrees, 1 radians
 
 ; What starts afresh each run.
 VARS
@@ -3172,6 +4112,29 @@ ESCST		DS	1
 ESCT		DS	2
 SLASH		DS	1
 CLRARM		DS	1
+DNEG		DS	1		;the signed number being typed is negative
+CSLIDE		DS	1		;how far a long number is slid
+WS		DS	1
+WR		DS	1
+RBUF		DS	16		;a real as typed
+RSGN		DS	1		;bit 0: it is negative; bit 1: its exponent is
+RTXT		DS	18		;a real as text
+RFN		DS	2		;the routine a real operation runs
+FA		DS	6		;real.asm's own
+FB		DS	6
+FPR		DS	5
+FE16		DS	2
+FERR		DS	1
+FT1		DS	4
+FT2		DS	4
+FT3		DS	4
+FT4		DS	4
+FT5		DS	4
+FK		DS	2
+FFLG		DS	1
+FDEXP		DS	1
+FDIG		DS	10
+FDEG		DS	1
 FUSED		DS	1		;this hold of F has shifted a key, or repeated
 FWAS		DS	1		;F was down when last looked at
 CLRPREV		DS	1
