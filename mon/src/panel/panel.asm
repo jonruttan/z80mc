@@ -39,9 +39,13 @@ VLED_UPDATE	EQU	00BCH		;A = 0: the keys and the display are ours
 ; The firmware's RAM (resources/roms/v15/ZMCV15.ASM 7314-7376).
 LED_DISPLAY	EQU	0FFE0H		;digits 1-7, left to right
 LED_ANBAR	EQU	0FFE7H		;the lamps: bit 0 is the beeper, bit 6 the leftmost
-KEY_PRES_EV	EQU	0FFEDH		;90 while F is held
+KEY_PRES_EV	EQU	0FFEDH		;the last key down
+KEYDOWN		EQU	0FFEEH		;the key the ROM takes as down; no other counts until all are up
+KEYSCAN		EQU	0FFEBH		;the keys down now: 9x while F is held
 TICS		EQU	0FFF0H		;counts milliseconds
 SOFT_RST_FLAG	EQU	0FFDFH		;FE: the next reset is a soft one
+RRSTATE		EQU	0FFD9H		;what the interrupt routine maps back at 0000
+RAMROM		EQU	0C1H		;the SIO board's latch: bit 0, RAM at 0000
 
 ; Bit 7 of every display byte is the serial line's TX and is kept 1.
 TX		EQU	80H
@@ -59,12 +63,20 @@ V_BYTE		EQU	0
 V_MENU		EQU	1
 V_ENTRY		EQU	2
 V_CODE		EQU	3
+V_READ		EQU	4
+V_DBG		EQU	5
+V_LIST		EQU	6
+V_TEXT		EQU	7
+V_STR		EQU	8
+V_LINE		EQU	9
 
 OP_COL		EQU	5		;code view: the instruction starts here, after "8100 "
 STACK_N		EQU	16		;places kept on the ways back
 
 ; Segments, for drawing the tree's marks.
+SEG_D		EQU	01H
 SEG_E		EQU	02H
+SEG_A		EQU	10H
 SEG_F		EQU	04H
 SEG_G		EQU	20H
 SEG_C		EQU	40H
@@ -74,7 +86,13 @@ UNDO_MAX	EQU	64		;changes kept for undo; a power of two
 		ORG	8000H
 
 START		LD	SP,STACK
+		LD	A,(HW_LIST)	;with the SIO board, the ROM at 0000: the
+		AND	02H		;SD menu runs a file with RAM there
+		JR	Z,START1
 		XOR	A
+		LD	(RRSTATE),A
+		OUT	(RAMROM),A
+START1		XOR	A
 		CALL	VLED_UPDATE
 		LD	(VIEW),A
 		LD	(MSGON),A
@@ -84,7 +102,15 @@ START		LD	SP,STACK
 		LD	(BACKS),A
 		LD	(FOLLOWS),A
 		LD	(MARKON),A
-		DEC	A
+		LD	(SDOK),A
+		LD	(FUSED),A
+		LD	(FWAS),A
+		LD	(FLEN),A
+		LD	(FTEXT),A
+		LD	(MKEEP),A
+		LD	(LOOKV),A
+		CALL	DINIT
+		LD	A,0FFH
 		LD	(NIB),A
 		LD	HL,FREE
 		LD	(ADDR),HL
@@ -93,6 +119,7 @@ START		LD	SP,STACK
 		CALL	SAY
 
 MAIN		CALL	DRAW
+		CALL	FWATCH
 		CALL	VIC_KEY
 		JR	Z,MAIN
 		CALL	PRESS
@@ -101,7 +128,62 @@ MAIN		CALL	DRAW
 ;----------------------------------------------------------------------
 ; A key: C = as the ROM gives it, B = 0-F.
 
+; Note F newly going down: a new hold, with nothing shifted in it yet.
+FWATCH		LD	A,(KEYSCAN)
+		AND	0F0H
+		CP	90H
+		LD	A,0
+		JR	NZ,FWATCH1
+		INC	A
+FWATCH1		LD	HL,FWAS
+		CP	(HL)
+		LD	(HL),A
+		RET	Z		;as it was
+		OR	A
+		RET	Z		;gone up
+		XOR	A
+		LD	(FUSED),A
+		RET
+
+; The ROM gives F alone (8F) when F is let go, but also when F is held
+; long enough to repeat, and, after a shifted key, both when that key is
+; let go with F still down and when F next goes down (ZMCV15.ASM 4160:
+; it looks at bit 4 of the last key).  Only the first is F.
+;	A shifted key has its bit 4 cleared in the ROM's last key, so
+;	the ROM makes no F of its own after it, and sets FUSED: the F
+;	that comes when this hold of F ends is dropped.
+;	An F that comes while F is still down (a repeat) is dropped, and
+;	FUSED set.
+;	FWATCH clears FUSED when F newly goes down.
+; The ROM also takes no second key until every key is up (4188: the key
+; it holds as down), which F staying down prevents; so after a shifted
+; key that is cleared too.
 PRESS		LD	C,A
+		CP	8FH
+		JR	NZ,PRESS1
+		XOR	A		;the ROM holds this F as down, and would
+		LD	(KEYDOWN),A	;lose the next key
+		LD	A,(KEYSCAN)
+		OR	A
+		JR	Z,PRESS0
+		LD	A,90H
+		LD	(KEY_PRES_EV),A
+		LD	(FUSED),A
+		RET
+PRESS0		LD	HL,FUSED
+		LD	A,(HL)
+		LD	(HL),0
+		OR	A
+		RET	NZ
+		JR	PRESS2
+PRESS1		AND	10H
+		LD	(FUSED),A
+		JR	Z,PRESS2
+		LD	HL,KEY_PRES_EV
+		RES	4,(HL)
+		INC	HL		;KEYDOWN: let another key count while F
+		LD	(HL),0		;stays down
+PRESS2		LD	A,C
 		AND	0FH
 		LD	B,A
 		XOR	A
@@ -110,7 +192,7 @@ PRESS		LD	C,A
 		LD	HL,KEYS
 		JP	JUMPTAB
 
-KEYS		DW	BYTEKEY,MENUKEY,ENTRYKEY,CODEKEY
+KEYS		DW	BYTEKEY,MENUKEY,ENTRYKEY,CODEKEY,READKEY,DBGKEY,LISTKEY,BYTEKEY,STRKEY,LINEKEY
 
 ; Is it shifted?  NC when F was held.
 SHIFTED		LD	A,C
@@ -145,8 +227,8 @@ BYTECMD		LD	A,B
 		LD	HL,CMDS
 		JP	JUMPTAB
 
-CMDS		DW	GOMARK,GOTO,DOWN,UNDO,LEFT,FOLLOW,RIGHT,ERR
-		DW	UP,ERR,DOWN,BACK,TOGGLE,OPENMENU,MARK,ERR
+CMDS		DW	GOMARK,GOTO,DOWN,UNDO,LEFT,OPENMENU,RIGHT,OPENHELP
+		DW	UP,BPCODE,FIND,BACK,TOGGLE,FOLLOW,MARK,ERR
 
 ; Z in the code view.
 INCODE		LD	A,(VIEW)
@@ -172,7 +254,7 @@ GOKEEP		LD	(ADDR),HL
 
 ; Down: the next byte, or the next instruction, remembering this one.
 DOWN		CALL	INCODE
-		JR	NZ,BNEXT
+		JR	NZ,BDOWN
 		LD	HL,(ADDR)
 		PUSH	HL
 		CALL	DIS
@@ -189,11 +271,27 @@ DOWN		CALL	INCODE
 BNEXT		LD	HL,(ADDR)
 		INC	HL
 		JR	GOADDR
+; A row on: 16 bytes, or the text view's 7 characters.
+BDOWN		CALL	BROW
+		LD	HL,(ADDR)
+		ADD	HL,DE
+		JR	GOADDR
+BUP		CALL	BROW
+		LD	HL,(ADDR)
+		OR	A
+		SBC	HL,DE
+		JP	GOADDR
+BROW		LD	A,(VIEW)
+		CP	V_TEXT
+		LD	DE,7
+		RET	Z
+		LD	DE,16
+		RET
 
 ; Up: the byte before, or the instruction before: the one come down
 ; from, or else the first of 1 to 4 bytes back that ends here.
 UP		CALL	INCODE
-		JR	NZ,BPREV
+		JR	NZ,BUP
 		LD	HL,BACKS
 		CALL	SPOP
 		EX	DE,HL
@@ -220,15 +318,15 @@ UP1		PUSH	BC
 		JR	C,UP1
 		LD	HL,(ADDR)
 		DEC	HL
-		JR	GOKEEP
+		JP	GOKEEP
 BPREV		LD	HL,(ADDR)
 		DEC	HL
-		JR	GOADDR
+		JP	GOADDR
 
 ; Right and left: the next and previous byte, or slide the code line.
 RIGHT		CALL	INCODE
 		JR	NZ,BNEXT
-		CALL	HMAX
+CRIGHT		CALL	HMAX
 		LD	C,A
 		LD	A,(HOFF)
 		CP	C
@@ -238,7 +336,7 @@ RIGHT		CALL	INCODE
 		RET
 LEFT		CALL	INCODE
 		JR	NZ,BPREV
-		CALL	HMAX
+CLEFT		CALL	HMAX
 		LD	C,A
 		LD	A,(HOFF)
 		CP	C
@@ -287,7 +385,15 @@ BACK1		LD	HL,FOLLOWS
 		JP	SAYQ
 BACK2		EX	DE,HL
 		CALL	GOADDR
-		LD	HL,S_FROM
+		LD	A,(LOOKV)	;from a list's look: back to the list
+		OR	A
+		JR	Z,BACK3
+		XOR	A
+		LD	(LOOKV),A
+		LD	A,V_LIST
+		LD	(VIEW),A
+		RET
+BACK3		LD	HL,S_FROM
 ; Say the three characters at HL, then the address: "-> 8010".
 SAYADDR		LD	DE,MSGBUF
 		LD	BC,3
@@ -323,11 +429,33 @@ GOMARK1		LD	DE,(ADDR)
 		LD	HL,S_PT
 		JR	SAYADDR
 
+; C: the next view: byte, text, code, debug, and round.
 TOGGLE		CALL	NONIB
+		XOR	A
+		LD	(LOOKV),A
+		CALL	TOGGLE1
+		LD	A,(MSGON)	;unless the view had something to say
+		OR	A
+		RET	NZ
 		LD	A,(VIEW)
-		XOR	V_CODE		;byte <-> code
-		LD	(VIEW),A
-		RET
+		LD	HL,S_VBYTE
+		OR	A
+		JP	Z,SAYQ
+		LD	HL,S_VTEXT
+		CP	V_TEXT
+		JP	Z,SAYQ
+		LD	HL,S_VCODE
+		CP	V_CODE
+		JP	Z,SAYQ
+		LD	HL,S_VDBG
+		JP	SAYQ
+TOGGLE1		LD	A,(VIEW)
+		OR	A
+		JP	Z,TEXTV
+		CP	V_TEXT
+		JR	Z,CODEV
+		CP	V_CODE
+		JP	Z,DBGV
 
 BYTEV		XOR	A
 		LD	(VIEW),A
@@ -512,6 +640,8 @@ ENTRYCMD	LD	A,B
 		JR	Z,ENTRYOK
 		CP	0BH
 		JR	Z,ENTRYCAN
+		CP	07H
+		JP	Z,OPENHELP
 		CP	04H
 		JP	NZ,ERR
 		LD	HL,(EVAL)	;rub out a digit
@@ -535,127 +665,434 @@ ENTRYCAN	LD	A,(EBACK)
 ;----------------------------------------------------------------------
 ; The menu: a tree walked one list at a time.
 ;
-; A list is a count, then its items, ITEM_LEN bytes each:
-;	DB kind		K_DO: run the routine; K_SUB: a sub-menu
+; A list open in the menu is one of three kinds:
+;	LV_LIST	a list in the program, at LP
+;	LV_DOMS	HELP's domains, the .HLP files on the card
+;	LV_NODE	a heading in the open domain, number LP (or ROOT): its
+;		lines of text, then the headings under it (help.asm)
+; A list in the program is a count, then its items, ITEM_LEN bytes each:
+;	DB kind		K_DO: run the routine; K_SUB: a sub-menu; K_HELP:
+;			HELP's domains
 ;	DW where	the routine, or the sub-menu's list
 ;	DB name		six characters
-; LEVELS holds, for each list open, the list and the item it is on.
+; LEVELS holds, for each list open, its kind, LP and the item it is on.
+; MLOOK works out the item the menu is on, once, after each move: its
+; name into MNAME, MKIDS 1 when it has items of its own, and the list's
+; length into MCOUNT; DRAWMENU only shows them.
 
+LV_LIST		EQU	0
+LV_DOMS		EQU	1
+LV_NODE		EQU	2
 K_DO		EQU	0
 K_SUB		EQU	1
+K_HELP		EQU	2
 ITEM_LEN	EQU	9
-DEPTH_MAX	EQU	4
+LEVEL_LEN	EQU	4
+DEPTH_MAX	EQU	8
+NAME_W		EQU	6		;the digits beside the mark
 
+; F in the menu or the reader leaves it as it is, and it opens again
+; there; backing out of the top, or doing an item, starts it afresh.
 OPENMENU	LD	A,(VIEW)
 		LD	(MBACK),A
+		XOR	A
+		LD	(LOOKV),A
+		CALL	NONIB
+		LD	A,(MKEEP)
+		OR	A
+		JR	Z,OPENNEW
+		DEC	A
+		JR	NZ,OPENREAD
 		LD	A,V_MENU
 		LD	(VIEW),A
-		CALL	NONIB
+		JP	MLOOK
+OPENREAD	LD	A,V_READ
+		LD	(VIEW),A
+		JP	RLOAD
+OPENNEW		LD	A,V_MENU
+		LD	(VIEW),A
 		XOR	A
 		LD	(DEPTH),A
-		LD	HL,M_TOP
-		LD	(LEVELS),HL
-		LD	(LEVELS+2),A
-		RET
+		LD	HL,LEVELS
+		LD	(HL),LV_LIST
+		INC	HL
+		LD	DE,M_TOP
+		LD	(HL),E
+		INC	HL
+		LD	(HL),D
+		INC	HL
+		LD	(HL),A
+		JP	MLOOK
 
 ; HL = this level's record in LEVELS.
 LEVEL		LD	A,(DEPTH)
-		LD	L,A
 		ADD	A,A
-		ADD	A,L
+		ADD	A,A
 		LD	L,A
 		LD	H,0
 		LD	DE,LEVELS
 		ADD	HL,DE
 		RET
 
-; HL = the item the menu is on, B = its place in the list, C = the count.
-ITEM		CALL	LEVEL
+; LK, LP, LI = this level's kind, list and item.
+GETLV		CALL	LEVEL
+		LD	A,(HL)
+		LD	(LK),A
+		INC	HL
 		LD	E,(HL)
 		INC	HL
 		LD	D,(HL)
+		LD	(LP),DE
 		INC	HL
-		LD	B,(HL)
-		EX	DE,HL
-		LD	C,(HL)
-		INC	HL
-		LD	DE,ITEM_LEN
-		LD	A,B
-ITEM1		OR	A
-		RET	Z
-		ADD	HL,DE
-		DEC	A
-		JR	ITEM1
-
-MENUKEY		LD	A,B
-		LD	HL,MENUCMDS
-		JP	JUMPTAB
-
-MENUCMDS	DW	ERR,ERR,MDOWN,ERR,MOUT,MDO,MIN,ERR
-		DW	MUP,ERR,ERR,MLEAVE,ERR,MDO,ERR,MCLOSE
-
-MDOWN		CALL	ITEM
-		LD	A,B
-		INC	A
-		CP	C
-		RET	NC		;the last stays the last
-		CALL	LEVEL
-		INC	HL
-		INC	HL
-		INC	(HL)
-		RET
-
-MUP		CALL	ITEM
-		LD	A,B
-		OR	A
-		RET	Z
-		CALL	LEVEL
-		INC	HL
-		INC	HL
-		DEC	(HL)
-		RET
-
-MIN		CALL	ITEM
 		LD	A,(HL)
-		CP	K_SUB
-		RET	NZ
+		LD	(LI),A
+		RET
+
+; Open a list below this one: kind A, LP = DE, on its first item.
+MPUSH		LD	B,A
 		LD	A,(DEPTH)
 		CP	DEPTH_MAX-1
 		JP	NC,ERR
-MIN1		INC	HL
-		LD	E,(HL)
-		INC	HL
-		LD	D,(HL)
-		PUSH	DE
 		INC	A
 		LD	(DEPTH),A
+		PUSH	DE
 		CALL	LEVEL
 		POP	DE
-		LD	(HL),E		;a list opens on its first item
+		LD	(HL),B
+		INC	HL
+		LD	(HL),E
 		INC	HL
 		LD	(HL),D
 		INC	HL
 		LD	(HL),0
+		JP	MLOOK
+
+; Work out the item the menu is on.
+MLOOK		XOR	A
+		LD	(MOFF),A
+		CALL	GETLV
+		LD	A,(LK)
+		LD	HL,MLOOKS
+		JP	JUMPTAB
+MLOOKS		DW	MLLIST,MLDOMS,MLNODE
+
+MLLIST		CALL	MITEM
+		LD	A,(HL)		;kind
+		OR	A
+		JR	Z,MLLIST1
+		LD	A,1
+MLLIST1		LD	(MKIDS),A
+		INC	HL
+		INC	HL
+		INC	HL
+		LD	DE,MNAME
+		LD	BC,NAME_W
+		LDIR
+		XOR	A
+		LD	(DE),A
 		RET
+
+MLDOMS		LD	A,(NDOMS)
+		LD	(MCOUNT),A
+		LD	A,1
+		LD	(MKIDS),A
+		LD	A,(LI)
+		JP	DOMNAME
+
+MLNODE		LD	A,(LP)
+		LD	C,0FFH
+		CALL	HKIDS
+		LD	(MCOUNT),A
+		LD	A,(LI)
+		LD	C,A
+		LD	A,(LP)
+		JP	HITEM
+
+; HL = the item of a list in the program; MCOUNT = the list's length.
+MITEM		LD	HL,(LP)
+		LD	A,(HL)
+		LD	(MCOUNT),A
+		INC	HL
+		LD	DE,ITEM_LEN
+		LD	A,(LI)
+MITEM1		OR	A
+		RET	Z
+		ADD	HL,DE
+		DEC	A
+		JR	MITEM1
+
+; With F, 4 and 6 slide the name; without, the keys walk the tree.
+MENUKEY		CALL	SHIFTED
+		JR	C,MENUKEY1
+		LD	A,B
+		CP	4
+		JR	Z,MLEFT
+		CP	6
+		JR	Z,MRIGHT
+MENUKEY1	LD	A,B
+		LD	HL,MENUCMDS
+		JP	JUMPTAB
+
+MENUCMDS	DW	ERR,ERR,MDOWN,ERR,MOUT,MDO,MIN,OPENHELP
+		DW	MUP,ERR,ERR,MLEAVE,ERR,MDO,ERR,MHIDE
+
+MRIGHT		LD	HL,MNAME	;A = how far the name can slide
+		XOR	A
+		LD	BC,LBUF_LEN
+		CPIR
+		LD	A,LBUF_LEN-1-NAME_W
+		SUB	C
+		RET	C
+		RET	Z
+		LD	C,A
+		LD	A,(MOFF)
+		CP	C
+		RET	NC
+		INC	A
+		LD	(MOFF),A
+		RET
+MLEFT		LD	A,(MOFF)
+		OR	A
+		RET	Z
+		DEC	A
+		LD	(MOFF),A
+		RET
+
+MDOWN		LD	A,(LI)
+		INC	A
+		LD	HL,MCOUNT
+		CP	(HL)
+		RET	NC		;the last stays the last
+		JR	MSETI
+MUP		LD	A,(LI)
+		OR	A
+		RET	Z
+		DEC	A
+MSETI		PUSH	AF
+		CALL	LEVEL
+		INC	HL
+		INC	HL
+		INC	HL
+		POP	AF
+		LD	(HL),A
+		JP	MLOOK
+
+; Into the item's own list, if it has one.  A heading of HELP without
+; headings under it opens its text instead.
+MIN		LD	A,(LK)
+		CP	LV_NODE
+		JP	Z,MINODE
+		LD	A,(MKIDS)
+		OR	A
+		RET	Z
+		LD	A,(LK)
+		LD	HL,MINS
+		JP	JUMPTAB
+MINS		DW	MILIST,MIDOMS,MINODE
+
+MILIST		CALL	MITEM
+		LD	A,(HL)
+		INC	HL
+		LD	E,(HL)
+		INC	HL
+		LD	D,(HL)
+		CP	K_HELP
+		JR	Z,MIHELP
+		LD	A,LV_LIST
+		JP	MPUSH
+MIHELP		CALL	HDOMS		;Z when there are none
+		JP	Z,MLOOK
+		LD	A,LV_DOMS
+		JP	MPUSH
+
+; A domain: open its file, and go in at its top.  A file with one top
+; heading goes straight in to the headings under that one; its text is
+; the domain's, read with D or 5 on the domain.
+MIDOMS		CALL	MDTOP
+		JP	Z,MLOOK
+		LD	E,A
+		LD	D,0
+		LD	A,LV_NODE
+		JP	MPUSH
+
+; Open the domain the menu is on.  Z when it could not; else A = the
+; heading its list hangs from: its one top heading, or ROOT.
+MDTOP		LD	A,(LI)
+		CALL	HOPEN
+		RET	Z
+		LD	A,ROOT
+		LD	C,0FFH
+		CALL	HKIDS
+		DEC	A
+		LD	A,ROOT
+		JR	NZ,MDTOP1
+		LD	C,0
+		CALL	HKIDS
+MDTOP1		LD	B,A
+		OR	1		;NZ
+		LD	A,B
+		RET
+
+; D or 5 on a domain: its text, or else into it.
+MDODOM		CALL	MDTOP
+		JP	Z,MLOOK
+		PUSH	AF
+		CALL	HTEXT
+		POP	BC
+		OR	A
+		JR	Z,MIDOMS
+		LD	A,B
+		JP	READOPEN
+
+; The text of the heading the menu is on, or else into it.
+MREAD		LD	A,(MCHILD)
+		CALL	HTEXT
+		OR	A
+		JR	Z,MREAD1
+		LD	A,(MCHILD)
+		JP	READOPEN
+MREAD1		LD	A,(MKIDS)
+		OR	A
+		RET	Z
+		LD	A,(MCHILD)
+		LD	E,A
+		LD	D,0
+		LD	A,LV_NODE
+		JP	MPUSH
+
+MINODE		LD	A,(MKIDS)
+		OR	A
+		JR	Z,MREAD
+		LD	A,(MCHILD)
+		LD	E,A
+		LD	D,0
+		LD	A,LV_NODE
+		JP	MPUSH
 
 MOUT		LD	A,(DEPTH)
 		OR	A
 		RET	Z
 		DEC	A
 		LD	(DEPTH),A
-		RET
+		JP	MLOOK
 
 MLEAVE		LD	A,(DEPTH)
 		OR	A
 		JR	NZ,MOUT
-MCLOSE		LD	A,(MBACK)
+MCLOSE		XOR	A
+MCLOSE1		LD	(MKEEP),A
+		LD	A,(MBACK)
 		LD	(VIEW),A
 		RET
+MHIDE		LD	A,1		;F: leave it, to open here again
+		JR	MCLOSE1
+RHIDE		LD	A,2		;and from the reader
+		JR	MCLOSE1
 
-MDO		CALL	ITEM
+; 7: help on this view: its page in the PANEL domain (PANEL.HLP, from
+; docs/handbook/08-panel.md).  Without that file it is the list of
+; domains; without the page, the domain's list.
+OPENHELP	LD	A,(VIEW)
+		LD	(HVIEW),A
+		LD	A,(MBACK)
+		PUSH	AF
+		XOR	A
+		LD	(MKEEP),A
+		CALL	OPENMENU
+		POP	BC
+		LD	A,(HVIEW)	;from the menu itself: it goes back to
+		CP	V_MENU		;where the menu did
+		JR	Z,OPENH0
+		CP	V_READ
+		JR	NZ,OPENH1
+OPENH0		LD	A,B
+		LD	(MBACK),A
+OPENH1		LD	A,3		;HELP's place in M_TOP
+		CALL	MSETI
+		CALL	MIN
+		LD	A,(LK)
+		CP	LV_DOMS
+		RET	NZ
+		LD	C,0		;the PANEL domain
+OPENH2		LD	A,(NDOMS)
+		CP	C
+		RET	Z
+		LD	A,C
+		PUSH	BC
+		CALL	DOMAT
+		LD	HL,S_PANEL
+		LD	B,8
+OPENH3		LD	A,(DE)
+		CP	(HL)
+		JR	NZ,OPENH4
+		INC	HL
+		INC	DE
+		DJNZ	OPENH3
+OPENH4		POP	BC
+		JR	Z,OPENH5
+		INC	C
+		JR	OPENH2
+OPENH5		LD	A,C
+		CALL	MSETI
+		CALL	MIDOMS
+		LD	A,(LK)
+		CP	LV_NODE
+		RET	NZ
+		LD	C,0		;the view's page
+OPENH6		LD	A,(MCOUNT)
+		CP	C
+		JR	Z,OPENH7
+		LD	A,C
+		PUSH	BC
+		CALL	MSETI
+		CALL	HVMATCH
+		POP	BC
+		JP	Z,MREAD
+		INC	C
+		JR	OPENH6
+OPENH7		XOR	A
+		JP	MSETI
+
+; Z when the heading the menu is on is the page for view HVIEW.
+HVMATCH		LD	A,(HVIEW)
+		LD	L,A
+		ADD	A,A
+		ADD	A,L
+		ADD	A,A		;*6
+		LD	E,A
+		LD	D,0
+		LD	HL,HVTAB
+		ADD	HL,DE
+		EX	DE,HL
+		LD	HL,MNAME
+		LD	B,6
+HVMATCH1	LD	A,(DE)
+		CP	' '
+		JR	Z,HVMATCH2
+		CP	(HL)
+		RET	NZ
+		INC	HL
+		INC	DE
+		DJNZ	HVMATCH1
+HVMATCH2	LD	A,(HL)
+		OR	A
+		RET
+
+; The page for each view, in the views' order.
+HVTAB		DB	"BYTE  ","TREE  ","ENTRY ","CODE  ","READER"
+		DB	"DEBUG ","REGS  ","ASCII ","FIND  ","LINES "
+S_PANEL		DB	"PANEL   "
+
+; D or 5: run it, read it, or go into it.
+MDO		LD	A,(LK)
+		CP	LV_NODE
+		JP	Z,MREAD
+		CP	LV_DOMS
+		JP	Z,MDODOM
+		CALL	MITEM
 		LD	A,(HL)
-		CP	K_SUB
-		JR	Z,MIN
+		CP	K_DO
+		JP	NZ,MIN
 		INC	HL
 		LD	E,(HL)
 		INC	HL
@@ -666,18 +1103,100 @@ MDO		CALL	ITEM
 		JP	(HL)
 
 ;----------------------------------------------------------------------
+; The reader: the text under a heading of HELP, a line at a time, on all
+; seven digits.  2 and 8 move down and up the lines, 6 and 4 slide a long
+; line a window at a time (with F, a character), 4 at a line's start or B
+; goes back to the heading, F leaves the menu.
+
+READ_W		EQU	7
+
+; Read heading A's text.
+READOPEN	LD	(RWHO),A
+		CALL	HTEXT
+		LD	(RCOUNT),A
+		XOR	A
+		LD	(RLINE),A
+		LD	A,V_READ
+		LD	(VIEW),A
+RLOAD		XOR	A
+		LD	(ROFF),A
+		LD	A,(RLINE)
+		LD	B,A
+		LD	A,(RWHO)
+		JP	HLINE
+
+READKEY		LD	A,B
+		LD	HL,READCMDS
+		JP	JUMPTAB
+
+READCMDS	DW	ERR,ERR,RDOWN,ERR,RLEFT,RBACK,RRIGHT,OPENHELP
+		DW	RUP,ERR,ERR,RBACK,ERR,ERR,ERR,RHIDE
+
+RDOWN		LD	A,(RLINE)
+		INC	A
+		LD	HL,RCOUNT
+		CP	(HL)
+		RET	NC
+		LD	(RLINE),A
+		XOR	A
+		LD	(ROFF),A
+		JP	HNEXT
+RUP		LD	A,(RLINE)
+		OR	A
+		RET	Z
+		DEC	A
+		LD	(RLINE),A
+		JR	RLOAD
+
+; B = how far a key slides: a window, or with F a character.
+RSTEP		LD	B,READ_W
+		CALL	SHIFTED
+		RET	C
+		LD	B,1
+		RET
+
+RRIGHT		CALL	RSTEP
+		LD	HL,MNAME	;C = how far the line can slide
+		XOR	A
+		PUSH	BC
+		LD	BC,LBUF_LEN
+		CPIR
+		LD	A,LBUF_LEN-1-READ_W
+		SUB	C
+		POP	BC
+		RET	C
+		RET	Z
+		LD	C,A
+		LD	A,(ROFF)
+		ADD	A,B
+		CP	C
+		JR	C,RRIGHT1
+		LD	A,C
+RRIGHT1		LD	(ROFF),A
+		RET
+RLEFT		CALL	RSTEP
+		LD	A,(ROFF)
+		OR	A
+		JR	Z,RLEFT2
+		SUB	B
+		JR	NC,RLEFT1
+		XOR	A
+RLEFT1		LD	(ROFF),A
+		RET
+RLEFT2		CALL	SHIFTED
+		RET	NC
+RBACK		LD	A,V_MENU
+		LD	(VIEW),A
+		JP	MLOOK
+
+;----------------------------------------------------------------------
 ; Run.
 
-; Call the code at the address; when it returns, the panel is ours again.
-GO		LD	A,TX + (1 << AN_RUN)
-		LD	(LED_ANBAR),A
-		LD	HL,(ADDR)
-		CALL	JPHL
-		LD	SP,STACK
-		XOR	A
-		CALL	VLED_UPDATE
-		LD	HL,S_RET
-		JP	SAYQ
+; Go: run the code at the address under the debugger, on a fresh stack,
+; so a key stops it and a RET comes back.
+GO		CALL	MDEBUG
+		CALL	DSTACK
+		JP	DRUN
 
 JPHL		JP	(HL)
 
@@ -699,6 +1218,7 @@ DRAW		CALL	BLANK
 		LD	A,(VIEW)
 		LD	HL,DRAWS
 		CALL	JUMPTAB
+		CALL	PEEK
 		LD	A,(MSGON)
 		OR	A
 		JR	Z,DRAWOUT
@@ -722,7 +1242,8 @@ DRAWMSG1	LD	A,(HL)
 		INC	DE
 		DJNZ	DRAWMSG1
 
-DRAWOUT		LD	A,(KEY_PRES_EV)
+DRAWOUT		LD	A,(KEYSCAN)
+		AND	0F0H
 		CP	90H
 		JR	NZ,DRAWOUT1
 		LD	HL,ANN
@@ -757,7 +1278,7 @@ DRAWOUT3	LD	(DE),A
 		EI
 		RET
 
-DRAWS		DW	DRAWBYTE,DRAWMENU,DRAWENTRY,DRAWCODE
+DRAWS		DW	DRAWBYTE,DRAWMENU,DRAWENTRY,DRAWCODE,DRAWREAD,DRAWDBG,DRAWLIST,DRAWTEXT,DRAWSTR,DRAWLINE
 
 ; "8100 LD A,05", slid HOFF along, but never so far that its end leaves
 ; the right-hand digit.
@@ -767,8 +1288,11 @@ DRAWCODE	LD	HL,ANN
 		LD	C,A
 		LD	A,(HOFF)
 		CP	C
-		JR	C,DRAWCODE1
+		JR	C,DRAWCODE0
 		LD	A,C
+		JR	DRAWCODE1
+DRAWCODE0	LD	HL,ANN		;more of the line to the right
+		SET	AN_ALTER,(HL)
 DRAWCODE1	LD	HL,LINE
 		ADD	A,L
 		LD	L,A
@@ -793,7 +1317,23 @@ MKLINE		LD	HL,(ADDR)
 		LD	HL,(ADDR)
 		LD	DE,LINE
 		CALL	HEX4
-		LD	A,' '
+		PUSH	DE		;after the address: a bar for a breakpoint,
+		LD	C,' '		;a low bar for PC, both for both
+		LD	DE,(ADDR)
+		CALL	BPFIND
+		JR	NZ,MKLINE0
+		LD	C,TX + SEG_G
+MKLINE0		LD	HL,(RPC)
+		OR	A
+		SBC	HL,DE
+		JR	NZ,MKLINE0B
+		LD	A,C
+		CP	' '
+		LD	C,TX + SEG_D
+		JR	Z,MKLINE0B
+		LD	C,TX + SEG_G + SEG_D
+MKLINE0B	POP	DE
+		LD	A,C
 		LD	(DE),A
 		INC	DE
 		LD	HL,DTXT
@@ -863,12 +1403,13 @@ DRAWENTRY	LD	HL,ANN
 ; with C lit too when the item has a sub-menu of its own.
 DRAWMENU	LD	HL,ANN
 		SET	AN_MENU,(HL)
-		CALL	ITEM
 		LD	E,TX + SEG_G
 		LD	A,(DEPTH)
 		OR	A
 		JR	Z,DRAWMENU2
-		LD	A,B
+		LD	A,(MCOUNT)
+		LD	C,A
+		LD	A,(LI)
 		OR	A
 		JR	Z,DRAWMENU1
 		SET	2,E		;F: a line from the item above
@@ -876,19 +1417,87 @@ DRAWMENU1	INC	A
 		CP	C
 		JR	NC,DRAWMENU2
 		SET	1,E		;E: a line on down to the next
-DRAWMENU2	LD	A,(HL)
-		CP	K_SUB
-		JR	NZ,DRAWMENU3
-		SET	6,E		;C: a sub-menu
+DRAWMENU2	LD	A,(MKIDS)
+		OR	A
+		JR	Z,DRAWMENU3
+		SET	6,E		;C: items of its own
 DRAWMENU3	LD	A,E
 		LD	(TXT),A
-		INC	HL
-		INC	HL
-		INC	HL
+		LD	A,(MOFF)	;the name, slid MOFF along
+		LD	HL,MNAME
+		ADD	A,L
+		LD	L,A
+		ADC	A,H
+		SUB	L
+		LD	H,A
 		LD	DE,TXT+1
-		LD	BC,6
-		LDIR
+		LD	B,NAME_W
+DRAWMENU4	LD	A,(HL)
+		OR	A
+		RET	Z
+		LD	(DE),A
+		INC	HL
+		INC	DE
+		DJNZ	DRAWMENU4
+		LD	A,(HL)		;more of it to the right?
+		OR	A
+		RET	Z
+		LD	HL,ANN
+		SET	AN_ALTER,(HL)
 		RET
+
+; The reader: no mark, the line on all seven digits, slid ROFF along.
+DRAWREAD	LD	HL,ANN
+		SET	AN_MENU,(HL)
+		SET	AN_CODE,(HL)
+		LD	A,(ROFF)
+		LD	HL,MNAME
+		ADD	A,L
+		LD	L,A
+		ADC	A,H
+		SUB	L
+		LD	H,A
+		LD	DE,TXT
+		LD	B,READ_W
+		JR	DRAWMENU4
+
+; F held, past a repeat or a shifted key, shows where a view without an
+; address is: "Ad 8600", or in the reader the line of how many, "03 - 14".
+PEEK		LD	A,(KEYSCAN)
+		CP	90H
+		RET	NZ
+		LD	A,(FUSED)
+		OR	A
+		RET	Z
+		LD	A,(VIEW)
+		CP	V_TEXT
+		JR	Z,PEEKAD
+		CP	V_LINE
+		JR	Z,PEEKAD
+		CP	V_READ
+		RET	NZ
+		CALL	BLANK
+		LD	A,(RLINE)
+		INC	A
+		CALL	PEEKN
+		LD	DE,TXT
+		CALL	DEC2
+		LD	A,'-'
+		LD	(TXT+3),A
+		LD	A,(RCOUNT)
+		CALL	PEEKN
+		LD	DE,TXT+5
+		JP	DEC2
+PEEKN		CP	100
+		RET	C
+		LD	A,99
+		RET
+PEEKAD		CALL	BLANK
+		LD	HL,(L_AD)
+		LD	(TXT),HL
+		LD	HL,(ADDR)
+		LD	DE,TXT+3
+		JP	HEX4
 
 ;----------------------------------------------------------------------
 ; Saying something: the string at HL, up to a 0, for DE milliseconds.
@@ -962,18 +1571,30 @@ DEC2B		LD	B,A
 ;----------------------------------------------------------------------
 ; The menu tree.
 
-M_TOP		DB	2
+M_TOP		DB	4
 		DB	K_SUB
 		DW	M_EDIT
 		DB	"Edit  "
 		DB	K_SUB
+		DW	M_FIND
+		DB	"Find  "
+		DB	K_SUB
 		DW	M_RUN
 		DB	"run   "
+		DB	K_HELP
+		DW	0
+		DB	"HELP  "
 
-M_EDIT		DB	4
+M_EDIT		DB	6
 		DB	K_DO
 		DW	BYTEV
 		DB	"bYtE  "
+		DB	K_DO
+		DW	TEXTV
+		DB	"AScii "
+		DB	K_DO
+		DW	LINEV
+		DB	"LinES "
 		DB	K_DO
 		DW	CODEV
 		DB	"diS   "
@@ -984,10 +1605,36 @@ M_EDIT		DB	4
 		DW	UNDO
 		DB	"undo  "
 
-M_RUN		DB	2
+M_FIND		DB	3
+		DB	K_DO
+		DW	FINDBYTE
+		DB	"bYtE  "
+		DB	K_DO
+		DW	FINDSTR
+		DB	"StrinG"
+		DB	K_DO
+		DW	FIND
+		DB	"AGAin "
+
+M_RUN		DB	7
 		DB	K_DO
 		DW	GO
 		DB	"Go    "
+		DB	K_DO
+		DW	MDEBUG
+		DB	"dEbuG "
+		DB	K_DO
+		DW	MHERE
+		DB	"HErE  "
+		DB	K_DO
+		DW	MTRACE
+		DB	"trAcE "
+		DB	K_DO
+		DW	MSPY
+		DB	"SPY   "
+		DB	K_DO
+		DW	BPLIST
+		DB	"bPtS  "
 		DB	K_DO
 		DW	SYS
 		DB	"SYS   "
@@ -996,6 +1643,10 @@ M_RUN		DB	2
 ; Words.
 
 S_HELLO		DB	"PAnEL",0
+S_VBYTE		DB	"bYtE",0
+S_VTEXT		DB	"AScii",0
+S_VCODE		DB	"codE",0
+S_VDBG		DB	"dEbuG",0
 S_ERR		DB	"Err",0
 S_CANCEL	DB	"Cancel",0
 S_NOUNDO	DB	"no undo",0
@@ -1010,6 +1661,9 @@ S_PT		DB	"Pt "
 L_AD		DB	"Ad"
 
 		INCLUDE	"dis.asm"
+		INCLUDE	"help.asm"
+		INCLUDE	"debug.asm"
+		INCLUDE	"find.asm"
 
 ; The firmware's font, ASCII 20-7F (ZMCV15.ASM 7070), bits 0-6 the
 ; segments D E F B A G C, bit 7 the TX line.
@@ -1023,9 +1677,11 @@ FONT		DB	080H,086H,08CH,0BCH,0D5H,0A8H,0A9H,084H,097H,0D9H,094H,0A6H,0C1H,0A0H,0
 ;----------------------------------------------------------------------
 ; Variables.
 
-VIEW		DS	1		;V_BYTE, V_MENU, V_ENTRY or V_CODE
+VIEW		DS	1		;V_BYTE, V_MENU, V_ENTRY, V_CODE or V_READ
 ADDR		DS	2		;the address being looked at
 NIB		DS	1		;the high digit typed, or FF
+FUSED		DS	1		;this hold of F has shifted a key, or repeated
+FWAS		DS	1		;F was down when last looked at
 ANN		DS	1		;the lamps, as DRAW works them out
 TXT		DS	7		;the seven characters to show
 
@@ -1041,8 +1697,23 @@ EDIG		DS	1		;a digit has been typed
 EBACK		DS	1		;the view to go back to
 
 DEPTH		DS	1		;menu: the list open, 0 the top
-LEVELS		DS	3*DEPTH_MAX	;each: the list, the item it is on
+LEVELS		DS	LEVEL_LEN*DEPTH_MAX ;each: its kind, the list, the item it is on
+LK		DS	1		;this level's kind,
+LP		DS	2		;list
+LI		DS	1		;and item
+MCOUNT		DS	1		;the item the menu is on: the list's length,
+MKIDS		DS	1		;it has items of its own,
+MOFF		DS	1		;how far its name is slid,
+MNAME		DS	LBUF_LEN	;and its name
 MBACK		DS	1		;the view to go back to
+MKEEP		DS	1		;the menu was left open: 1 in a list, 2 in the reader
+HVIEW		DS	1		;the view help was asked for in
+LOOKV		DS	1		;B goes back to the list a look came from
+
+RWHO		DS	1		;reader: the heading,
+RCOUNT		DS	1		;its lines of text,
+RLINE		DS	1		;the one shown
+ROFF		DS	1		;and how far it is slid
 
 HOFF		DS	1		;code view: how far the line is slid
 LINE		DS	32		;the code line
