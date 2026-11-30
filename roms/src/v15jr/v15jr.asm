@@ -1,0 +1,5 @@
+;v15jr for the EPROM.
+
+FWBANK		EQU	0
+		INCLUDE	ZMCV15.ASM
+		END	0
