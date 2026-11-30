@@ -1,0 +1,1064 @@
+; panel.asm -- the front panel: a hex editor for the keypad and the seven
+; digits, run from the v1.5 monitor.
+;
+;	asmx -e -w -C Z80 -o panel.hex panel.asm
+;
+; Load panel.hex with the monitor's H and start it with G8000.
+;
+; So far: the byte view, the code view, address entry and the menu tree.
+;
+; Byte view: "8100 3E", the address and the byte there.
+;	0-F		type a byte: two digits store it and move on
+;	F+2 F+6 F+A	next byte		F+8 F+4	previous byte
+;	F+1		go to an address	F+3	undo the last change
+;	F+5		follow a jump		F+B	drop a half-typed byte,
+;	F+C		the code view			or come back
+;	F+D		the menu
+; Code view: "8100 LD A,05", the address and the instruction there.  The
+; keys are the commands, with F or without:
+;	2 A		next instruction	8	the one before
+;	6 4		slide the line		5	follow a jump or call
+;	B		come back from one	E	mark this place
+;	0		go to the mark		C	the byte view
+;	1 3 D		go to, undo, menu, as in the byte view
+; Address entry: "Ad 8100".
+;	0-F		type the address	F+4	rub out a digit
+;	F+D		take it			F+B	cancel
+; The menu, a tree:
+;	8 2		up and down the list	6 4	into a sub-menu and out
+;	D 5		do it			B	back out; from the top, leave
+;	F		leave
+;
+; F+0 is the card's reset and F+E the firmware's soft reset; the program
+; never sees them.
+
+; The ROM's entry table (resources/roms/v15/ZMCV15.LST 9683-9729).
+VIC_KEY		EQU	00B9H		;A = the key, 80+key or 90+key with F; Z when none
+VLED_UPDATE	EQU	00BCH		;A = 0: the keys and the display are ours
+
+; The firmware's RAM (resources/roms/v15/ZMCV15.ASM 7314-7376).
+LED_DISPLAY	EQU	0FFE0H		;digits 1-7, left to right
+LED_ANBAR	EQU	0FFE7H		;the lamps: bit 0 is the beeper, bit 6 the leftmost
+KEY_PRES_EV	EQU	0FFEDH		;90 while F is held
+TICS		EQU	0FFF0H		;counts milliseconds
+SOFT_RST_FLAG	EQU	0FFDFH		;FE: the next reset is a soft one
+
+; Bit 7 of every display byte is the serial line's TX and is kept 1.
+TX		EQU	80H
+
+; The lamps, left to right (bit 0, the beeper, is the firmware's).
+AN_SHIFT	EQU	6		;F is held
+AN_ENTRY	EQU	5		;typing a value
+AN_ALTER	EQU	4		;half a byte typed
+AN_CODE		EQU	3		;code view
+AN_MENU		EQU	2		;in the menu
+AN_RUN		EQU	1		;a program is running
+
+; The views.
+V_BYTE		EQU	0
+V_MENU		EQU	1
+V_ENTRY		EQU	2
+V_CODE		EQU	3
+
+OP_COL		EQU	5		;code view: the instruction starts here, after "8100 "
+STACK_N		EQU	16		;places kept on the ways back
+
+; Segments, for drawing the tree's marks.
+SEG_E		EQU	02H
+SEG_F		EQU	04H
+SEG_G		EQU	20H
+SEG_C		EQU	40H
+
+UNDO_MAX	EQU	64		;changes kept for undo; a power of two
+
+		ORG	8000H
+
+START		LD	SP,STACK
+		XOR	A
+		CALL	VLED_UPDATE
+		LD	(VIEW),A
+		LD	(MSGON),A
+		LD	(UNDON),A
+		LD	(UNDOI),A
+		LD	(HOFF),A
+		LD	(BACKS),A
+		LD	(FOLLOWS),A
+		LD	(MARKON),A
+		DEC	A
+		LD	(NIB),A
+		LD	HL,FREE
+		LD	(ADDR),HL
+		LD	HL,S_HELLO
+		LD	DE,1000
+		CALL	SAY
+
+MAIN		CALL	DRAW
+		CALL	VIC_KEY
+		JR	Z,MAIN
+		CALL	PRESS
+		JR	MAIN
+
+;----------------------------------------------------------------------
+; A key: C = as the ROM gives it, B = 0-F.
+
+PRESS		LD	C,A
+		AND	0FH
+		LD	B,A
+		XOR	A
+		LD	(MSGON),A	;a key clears what was said
+		LD	A,(VIEW)
+		LD	HL,KEYS
+		JP	JUMPTAB
+
+KEYS		DW	BYTEKEY,MENUKEY,ENTRYKEY,CODEKEY
+
+; Is it shifted?  NC when F was held.
+SHIFTED		LD	A,C
+		CP	90H
+		RET
+
+;----------------------------------------------------------------------
+; Byte view.
+
+BYTEKEY		CALL	SHIFTED
+		JR	NC,BYTECMD
+		LD	A,(NIB)
+		INC	A
+		JR	NZ,BYTELOW
+		LD	A,B		;the high digit: wait for the low one
+		LD	(NIB),A
+		RET
+BYTELOW		DEC	A
+		RLCA
+		RLCA
+		RLCA
+		RLCA
+		OR	B
+		LD	HL,(ADDR)
+		CALL	STORE
+		INC	HL
+		JP	SETADDR
+
+; The code view's keys are all commands; the byte view's are when shifted.
+CODEKEY
+BYTECMD		LD	A,B
+		LD	HL,CMDS
+		JP	JUMPTAB
+
+CMDS		DW	GOMARK,GOTO,DOWN,UNDO,LEFT,FOLLOW,RIGHT,ERR
+		DW	UP,ERR,DOWN,BACK,TOGGLE,OPENMENU,MARK,ERR
+
+; Z in the code view.
+INCODE		LD	A,(VIEW)
+		CP	V_CODE
+		RET
+
+SETADDR		LD	(ADDR),HL
+NONIB		LD	A,0FFH
+		LD	(NIB),A
+		RET
+
+; Go to HL, forgetting the way back up; GOKEEP keeps it.  The line keeps
+; its slide, but no further than the start of the instruction.
+GOADDR		XOR	A
+		LD	(BACKS),A
+GOKEEP		LD	(ADDR),HL
+		LD	A,(HOFF)
+		CP	OP_COL+1
+		JR	C,NONIB
+		LD	A,OP_COL
+		LD	(HOFF),A
+		JR	NONIB
+
+; Down: the next byte, or the next instruction, remembering this one.
+DOWN		CALL	INCODE
+		JR	NZ,BNEXT
+		LD	HL,(ADDR)
+		PUSH	HL
+		CALL	DIS
+		POP	DE
+		PUSH	DE
+		LD	HL,BACKS
+		CALL	SPUSH
+		POP	HL
+		LD	A,(DLEN)
+		LD	E,A
+		LD	D,0
+		ADD	HL,DE
+		JR	GOKEEP
+BNEXT		LD	HL,(ADDR)
+		INC	HL
+		JR	GOADDR
+
+; Up: the byte before, or the instruction before: the one come down
+; from, or else the first of 1 to 4 bytes back that ends here.
+UP		CALL	INCODE
+		JR	NZ,BPREV
+		LD	HL,BACKS
+		CALL	SPOP
+		EX	DE,HL
+		JR	NC,GOKEEP
+		LD	B,1
+UP1		PUSH	BC
+		LD	HL,(ADDR)
+		LD	A,L
+		SUB	B
+		LD	L,A
+		LD	A,H
+		SBC	A,0
+		LD	H,A
+		PUSH	HL
+		CALL	DIS
+		POP	HL
+		POP	BC
+		LD	A,(DLEN)
+		CP	B
+		JR	Z,GOKEEP
+		INC	B
+		LD	A,B
+		CP	5
+		JR	C,UP1
+		LD	HL,(ADDR)
+		DEC	HL
+		JR	GOKEEP
+BPREV		LD	HL,(ADDR)
+		DEC	HL
+		JR	GOADDR
+
+; Right and left: the next and previous byte, or slide the code line.
+RIGHT		CALL	INCODE
+		JR	NZ,BNEXT
+		CALL	HMAX
+		LD	C,A
+		LD	A,(HOFF)
+		CP	C
+		RET	NC		;its end is showing
+		INC	A
+		LD	(HOFF),A
+		RET
+LEFT		CALL	INCODE
+		JR	NZ,BPREV
+		CALL	HMAX
+		LD	C,A
+		LD	A,(HOFF)
+		CP	C
+		JR	C,LEFT1
+		LD	A,C
+LEFT1		OR	A
+		RET	Z
+		DEC	A
+		LD	(HOFF),A
+		RET
+
+; A = how far the code line can slide.
+HMAX		CALL	MKLINE
+		SUB	7
+		RET	NC
+		XOR	A
+		RET
+
+; Follow a jump, call or restart.
+FOLLOW		LD	HL,(ADDR)
+		CALL	DIS
+		LD	A,(DHAS)
+		OR	A
+		JR	NZ,FOLLOW1
+		LD	HL,S_NOJP
+		JP	SAYQ
+FOLLOW1		LD	DE,(ADDR)
+		LD	HL,FOLLOWS
+		CALL	SPUSH
+		LD	HL,(DTARG)
+		CALL	GOADDR
+		LD	HL,S_TO
+		JR	SAYADDR
+
+; B: drop a half-typed byte, or come back from a jump followed.
+BACK		LD	A,(NIB)
+		INC	A
+		JR	Z,BACK1
+		CALL	NONIB
+		LD	HL,S_CANCEL
+		JP	SAYQ
+BACK1		LD	HL,FOLLOWS
+		CALL	SPOP
+		JR	NC,BACK2
+		LD	HL,S_NOBACK
+		JP	SAYQ
+BACK2		EX	DE,HL
+		CALL	GOADDR
+		LD	HL,S_FROM
+; Say the three characters at HL, then the address: "-> 8010".
+SAYADDR		LD	DE,MSGBUF
+		LD	BC,3
+		LDIR
+		LD	HL,(ADDR)
+		CALL	HEX4
+		XOR	A
+		LD	(DE),A
+		LD	HL,MSGBUF
+		JP	SAYQ
+
+; The mark: E sets it, 0 goes there (and B comes back).
+MARK		CALL	INCODE
+		JP	NZ,ERR
+		LD	HL,(ADDR)
+		LD	(MARKA),HL
+		LD	A,1
+		LD	(MARKON),A
+		LD	HL,S_PT
+		JR	SAYADDR
+GOMARK		CALL	INCODE
+		JP	NZ,ERR
+		LD	A,(MARKON)
+		OR	A
+		JR	NZ,GOMARK1
+		LD	HL,S_NOPT
+		JP	SAYQ
+GOMARK1		LD	DE,(ADDR)
+		LD	HL,FOLLOWS
+		CALL	SPUSH
+		LD	HL,(MARKA)
+		CALL	GOADDR
+		LD	HL,S_PT
+		JR	SAYADDR
+
+TOGGLE		CALL	NONIB
+		LD	A,(VIEW)
+		XOR	V_CODE		;byte <-> code
+		LD	(VIEW),A
+		RET
+
+BYTEV		XOR	A
+		LD	(VIEW),A
+		RET
+CODEV		LD	A,V_CODE
+		LD	(VIEW),A
+		RET
+
+;----------------------------------------------------------------------
+; The ways back: a count, then up to STACK_N addresses.  When it is
+; full the oldest falls off.
+
+; Push DE on the one at HL.
+SPUSH		LD	A,(HL)
+		CP	STACK_N
+		JR	C,SPUSH1
+		PUSH	DE
+		PUSH	HL
+		INC	HL
+		LD	D,H
+		LD	E,L
+		INC	HL
+		INC	HL
+		LD	BC,2*STACK_N-2
+		LDIR
+		POP	HL
+		POP	DE
+		DEC	(HL)
+SPUSH1		LD	A,(HL)
+		INC	(HL)
+		CALL	SSLOT
+		LD	(HL),E
+		INC	HL
+		LD	(HL),D
+		RET
+
+; Pop the one at HL into DE; CY when it is empty.
+SPOP		LD	A,(HL)
+		OR	A
+		SCF
+		RET	Z
+		DEC	(HL)
+		DEC	A
+		CALL	SSLOT
+		LD	E,(HL)
+		INC	HL
+		LD	D,(HL)
+		OR	A
+		RET
+
+; HL = place A of the one at HL.
+SSLOT		INC	HL
+		ADD	A,A
+		ADD	A,L
+		LD	L,A
+		ADC	A,H
+		SUB	L
+		LD	H,A
+		RET
+
+;----------------------------------------------------------------------
+; Undo: a ring of UNDO_MAX changes, three bytes each: the address, then
+; the byte it held.
+
+; Store A at HL, remembering what was there.  HL is kept.
+STORE		PUSH	HL
+		PUSH	AF
+		LD	A,(UNDON)
+		CP	UNDO_MAX
+		JR	NC,STORE1
+		INC	A
+		LD	(UNDON),A
+STORE1		LD	A,(UNDOI)
+		LD	E,A
+		INC	A
+		AND	UNDO_MAX-1
+		LD	(UNDOI),A
+		CALL	UNDOSLOT
+		POP	AF
+		POP	DE		;DE = where
+		LD	(HL),E
+		INC	HL
+		LD	(HL),D
+		INC	HL
+		LD	C,A
+		LD	A,(DE)
+		LD	(HL),A		;what was there
+		LD	A,C
+		LD	(DE),A
+		EX	DE,HL
+		RET
+
+; HL = slot E of the ring.
+UNDOSLOT	LD	D,0
+		LD	H,D
+		LD	L,E
+		ADD	HL,HL
+		ADD	HL,DE
+		LD	DE,UNDOS
+		ADD	HL,DE
+		RET
+
+UNDO		LD	A,(UNDON)
+		OR	A
+		JR	NZ,UNDO1
+		LD	HL,S_NOUNDO
+		JP	SAYQ
+UNDO1		DEC	A
+		LD	(UNDON),A
+		LD	A,(UNDOI)
+		DEC	A
+		AND	UNDO_MAX-1
+		LD	(UNDOI),A
+		LD	E,A
+		CALL	UNDOSLOT
+		LD	E,(HL)
+		INC	HL
+		LD	D,(HL)
+		INC	HL
+		LD	A,(HL)
+		LD	(DE),A
+		EX	DE,HL
+		CALL	GOKEEP
+		LD	HL,S_UNDO	;"undo 12": how many are left
+		LD	DE,MSGBUF
+		LD	BC,5
+		LDIR
+		LD	A,(UNDON)
+		CALL	DEC2
+		XOR	A
+		LD	(DE),A
+		LD	HL,MSGBUF
+		JP	SAYQ
+
+;----------------------------------------------------------------------
+; Entry: "Ad 8100".  The first digit typed starts a new value.
+
+; Go to an address.
+GOTO		LD	HL,(ADDR)
+		LD	DE,L_AD
+		LD	BC,GOTOOK
+; HL = the value it starts with, DE = its two-letter label, BC = what to
+; do with it (the value in EVAL).
+ASK		LD	(EVAL),HL
+		LD	(ELABEL),DE
+		LD	(EDONE),BC
+		XOR	A
+		LD	(EDIG),A
+		CALL	NONIB
+		LD	A,(VIEW)
+		LD	(EBACK),A
+		LD	A,V_ENTRY
+		LD	(VIEW),A
+		RET
+
+GOTOOK		XOR	A
+		LD	(FOLLOWS),A	;a new place: no way back
+		LD	HL,(EVAL)
+		JP	GOADDR
+
+ENTRYKEY	CALL	SHIFTED
+		JR	NC,ENTRYCMD
+		LD	HL,0
+		LD	A,(EDIG)
+		OR	A
+		JR	Z,ENTRY1
+		LD	HL,(EVAL)
+ENTRY1		ADD	HL,HL
+		ADD	HL,HL
+		ADD	HL,HL
+		ADD	HL,HL
+		LD	A,L
+		OR	B
+		LD	L,A
+		LD	(EVAL),HL
+		LD	A,1
+		LD	(EDIG),A
+		RET
+
+ENTRYCMD	LD	A,B
+		CP	0DH
+		JR	Z,ENTRYOK
+		CP	0BH
+		JR	Z,ENTRYCAN
+		CP	04H
+		JP	NZ,ERR
+		LD	HL,(EVAL)	;rub out a digit
+		LD	B,4
+ENTRYRUB	SRL	H
+		RR	L
+		DJNZ	ENTRYRUB
+		LD	(EVAL),HL
+		RET
+
+ENTRYOK		LD	A,(EBACK)
+		LD	(VIEW),A
+		LD	HL,(EDONE)
+		JP	(HL)
+
+ENTRYCAN	LD	A,(EBACK)
+		LD	(VIEW),A
+		LD	HL,S_CANCEL
+		JP	SAYQ
+
+;----------------------------------------------------------------------
+; The menu: a tree walked one list at a time.
+;
+; A list is a count, then its items, ITEM_LEN bytes each:
+;	DB kind		K_DO: run the routine; K_SUB: a sub-menu
+;	DW where	the routine, or the sub-menu's list
+;	DB name		six characters
+; LEVELS holds, for each list open, the list and the item it is on.
+
+K_DO		EQU	0
+K_SUB		EQU	1
+ITEM_LEN	EQU	9
+DEPTH_MAX	EQU	4
+
+OPENMENU	LD	A,(VIEW)
+		LD	(MBACK),A
+		LD	A,V_MENU
+		LD	(VIEW),A
+		CALL	NONIB
+		XOR	A
+		LD	(DEPTH),A
+		LD	HL,M_TOP
+		LD	(LEVELS),HL
+		LD	(LEVELS+2),A
+		RET
+
+; HL = this level's record in LEVELS.
+LEVEL		LD	A,(DEPTH)
+		LD	L,A
+		ADD	A,A
+		ADD	A,L
+		LD	L,A
+		LD	H,0
+		LD	DE,LEVELS
+		ADD	HL,DE
+		RET
+
+; HL = the item the menu is on, B = its place in the list, C = the count.
+ITEM		CALL	LEVEL
+		LD	E,(HL)
+		INC	HL
+		LD	D,(HL)
+		INC	HL
+		LD	B,(HL)
+		EX	DE,HL
+		LD	C,(HL)
+		INC	HL
+		LD	DE,ITEM_LEN
+		LD	A,B
+ITEM1		OR	A
+		RET	Z
+		ADD	HL,DE
+		DEC	A
+		JR	ITEM1
+
+MENUKEY		LD	A,B
+		LD	HL,MENUCMDS
+		JP	JUMPTAB
+
+MENUCMDS	DW	ERR,ERR,MDOWN,ERR,MOUT,MDO,MIN,ERR
+		DW	MUP,ERR,ERR,MLEAVE,ERR,MDO,ERR,MCLOSE
+
+MDOWN		CALL	ITEM
+		LD	A,B
+		INC	A
+		CP	C
+		RET	NC		;the last stays the last
+		CALL	LEVEL
+		INC	HL
+		INC	HL
+		INC	(HL)
+		RET
+
+MUP		CALL	ITEM
+		LD	A,B
+		OR	A
+		RET	Z
+		CALL	LEVEL
+		INC	HL
+		INC	HL
+		DEC	(HL)
+		RET
+
+MIN		CALL	ITEM
+		LD	A,(HL)
+		CP	K_SUB
+		RET	NZ
+		LD	A,(DEPTH)
+		CP	DEPTH_MAX-1
+		JP	NC,ERR
+MIN1		INC	HL
+		LD	E,(HL)
+		INC	HL
+		LD	D,(HL)
+		PUSH	DE
+		INC	A
+		LD	(DEPTH),A
+		CALL	LEVEL
+		POP	DE
+		LD	(HL),E		;a list opens on its first item
+		INC	HL
+		LD	(HL),D
+		INC	HL
+		LD	(HL),0
+		RET
+
+MOUT		LD	A,(DEPTH)
+		OR	A
+		RET	Z
+		DEC	A
+		LD	(DEPTH),A
+		RET
+
+MLEAVE		LD	A,(DEPTH)
+		OR	A
+		JR	NZ,MOUT
+MCLOSE		LD	A,(MBACK)
+		LD	(VIEW),A
+		RET
+
+MDO		CALL	ITEM
+		LD	A,(HL)
+		CP	K_SUB
+		JR	Z,MIN
+		INC	HL
+		LD	E,(HL)
+		INC	HL
+		LD	D,(HL)
+		PUSH	DE
+		CALL	MCLOSE
+		POP	HL
+		JP	(HL)
+
+;----------------------------------------------------------------------
+; Run.
+
+; Call the code at the address; when it returns, the panel is ours again.
+GO		LD	A,TX + (1 << AN_RUN)
+		LD	(LED_ANBAR),A
+		LD	HL,(ADDR)
+		CALL	JPHL
+		LD	SP,STACK
+		XOR	A
+		CALL	VLED_UPDATE
+		LD	HL,S_RET
+		JP	SAYQ
+
+JPHL		JP	(HL)
+
+; Back to the monitor, as F+E does it: a jump to 0000 with SOFT_RST_FLAG
+; set to FE is a soft reset (ZMCV15.ASM 631-665), which gives the keys and
+; the display back to the firmware.  Without the flag it is a hard reset.
+SYS		DI
+		LD	A,0FEH
+		LD	(SOFT_RST_FLAG),A
+		JP	0000H
+
+;----------------------------------------------------------------------
+; The display.  Each view writes seven characters into TXT and its lamps
+; into ANN; a character with bit 7 set is drawn as its segments.
+
+DRAW		CALL	BLANK
+		XOR	A
+		LD	(ANN),A
+		LD	A,(VIEW)
+		LD	HL,DRAWS
+		CALL	JUMPTAB
+		LD	A,(MSGON)
+		OR	A
+		JR	Z,DRAWOUT
+		LD	HL,(TICS)
+		LD	DE,(MSGT)
+		OR	A
+		SBC	HL,DE
+		JP	M,DRAWMSG
+		XOR	A
+		LD	(MSGON),A
+		JR	DRAWOUT
+DRAWMSG		CALL	BLANK
+		LD	HL,(MSGP)
+		LD	DE,TXT
+		LD	B,7
+DRAWMSG1	LD	A,(HL)
+		OR	A
+		JR	Z,DRAWOUT
+		LD	(DE),A
+		INC	HL
+		INC	DE
+		DJNZ	DRAWMSG1
+
+DRAWOUT		LD	A,(KEY_PRES_EV)
+		CP	90H
+		JR	NZ,DRAWOUT1
+		LD	HL,ANN
+		SET	AN_SHIFT,(HL)
+DRAWOUT1	LD	HL,TXT
+		LD	DE,LED_DISPLAY
+		LD	B,7
+DRAWOUT2	LD	A,(HL)
+		OR	A
+		JP	M,DRAWOUT3	;segments
+		PUSH	HL
+		SUB	' '
+		LD	HL,FONT
+		ADD	A,L
+		LD	L,A
+		ADC	A,H
+		SUB	L
+		LD	H,A
+		LD	A,(HL)
+		POP	HL
+DRAWOUT3	LD	(DE),A
+		INC	HL
+		INC	DE
+		DJNZ	DRAWOUT2
+		LD	HL,ANN
+		DI
+		LD	A,(LED_ANBAR)
+		AND	01H		;the beeper is the firmware's
+		OR	(HL)
+		OR	TX
+		LD	(LED_ANBAR),A
+		EI
+		RET
+
+DRAWS		DW	DRAWBYTE,DRAWMENU,DRAWENTRY,DRAWCODE
+
+; "8100 LD A,05", slid HOFF along, but never so far that its end leaves
+; the right-hand digit.
+DRAWCODE	LD	HL,ANN
+		SET	AN_CODE,(HL)
+		CALL	HMAX
+		LD	C,A
+		LD	A,(HOFF)
+		CP	C
+		JR	C,DRAWCODE1
+		LD	A,C
+DRAWCODE1	LD	HL,LINE
+		ADD	A,L
+		LD	L,A
+		ADC	A,H
+		SUB	L
+		LD	H,A
+		LD	DE,TXT
+		LD	B,7
+DRAWCODE2	LD	A,(HL)
+		OR	A
+		RET	Z
+		LD	(DE),A
+		INC	HL
+		INC	DE
+		DJNZ	DRAWCODE2
+		RET
+
+; The code line for ADDR into LINE, up to a 0; A = its length.  O and I
+; are drawn o and i, so they don't read as 0 and 1.
+MKLINE		LD	HL,(ADDR)
+		CALL	DIS
+		LD	HL,(ADDR)
+		LD	DE,LINE
+		CALL	HEX4
+		LD	A,' '
+		LD	(DE),A
+		INC	DE
+		LD	HL,DTXT
+		LD	C,OP_COL
+MKLINE1		LD	A,(HL)
+		OR	A
+		JR	Z,MKLINE3
+		CP	'O'
+		JR	NZ,MKLINE2
+		LD	A,'o'
+MKLINE2		CP	'I'
+		JR	NZ,MKLINE2A
+		LD	A,'i'
+MKLINE2A	LD	(DE),A
+		INC	HL
+		INC	DE
+		INC	C
+		JR	MKLINE1
+MKLINE3		LD	(DE),A
+		LD	A,C
+		RET
+
+BLANK		LD	HL,TXT
+		LD	B,7
+BLANK1		LD	(HL),' '
+		INC	HL
+		DJNZ	BLANK1
+		RET
+
+; "8100 3E", or "8100 3_" with half a byte typed, the _ blinking.
+DRAWBYTE	LD	HL,(ADDR)
+		LD	DE,TXT
+		CALL	HEX4
+		INC	DE
+		LD	A,(NIB)
+		CP	0FFH
+		JR	Z,DRAWBYTE1
+		CALL	HEXDIG
+		LD	HL,ANN
+		SET	AN_ALTER,(HL)
+		LD	A,(TICS+1)	;256 ms on, 256 off
+		AND	01H
+		RET	Z
+		LD	A,'_'
+		LD	(DE),A
+		RET
+DRAWBYTE1	LD	A,(HL)
+		JP	HEX2
+
+; "Ad 8100".
+DRAWENTRY	LD	HL,ANN
+		SET	AN_ENTRY,(HL)
+		LD	HL,(ELABEL)
+		LD	DE,TXT
+		LDI
+		LDI
+		INC	DE
+		LD	HL,(EVAL)
+		JP	HEX4
+
+; The left digit marks the item's place in the tree; the six after it
+; are its name.
+;	-	an item of the top list		(G)
+;	,-	the first of a sub-menu		(E G)
+;	|-	one in the middle		(E F G)
+;	'-	the last			(F G)
+; with C lit too when the item has a sub-menu of its own.
+DRAWMENU	LD	HL,ANN
+		SET	AN_MENU,(HL)
+		CALL	ITEM
+		LD	E,TX + SEG_G
+		LD	A,(DEPTH)
+		OR	A
+		JR	Z,DRAWMENU2
+		LD	A,B
+		OR	A
+		JR	Z,DRAWMENU1
+		SET	2,E		;F: a line from the item above
+DRAWMENU1	INC	A
+		CP	C
+		JR	NC,DRAWMENU2
+		SET	1,E		;E: a line on down to the next
+DRAWMENU2	LD	A,(HL)
+		CP	K_SUB
+		JR	NZ,DRAWMENU3
+		SET	6,E		;C: a sub-menu
+DRAWMENU3	LD	A,E
+		LD	(TXT),A
+		INC	HL
+		INC	HL
+		INC	HL
+		LD	DE,TXT+1
+		LD	BC,6
+		LDIR
+		RET
+
+;----------------------------------------------------------------------
+; Saying something: the string at HL, up to a 0, for DE milliseconds.
+
+SAY		LD	(MSGP),HL
+		LD	HL,(TICS)
+		ADD	HL,DE
+		LD	(MSGT),HL
+		LD	A,1
+		LD	(MSGON),A
+		RET
+
+SAYQ		LD	DE,800
+		JR	SAY
+
+ERR		LD	HL,S_ERR
+		LD	DE,600
+		JR	SAY
+
+;----------------------------------------------------------------------
+; Little things.
+
+; Jump to entry A of the table at HL.
+JUMPTAB		ADD	A,A
+		LD	E,A
+		LD	D,0
+		ADD	HL,DE
+		LD	A,(HL)
+		INC	HL
+		LD	H,(HL)
+		LD	L,A
+		JP	(HL)
+
+; HL, A or A's low digit in hex at DE; DE moves past it.
+HEX4		LD	A,H
+		CALL	HEX2
+		LD	A,L
+HEX2		PUSH	AF
+		RRCA
+		RRCA
+		RRCA
+		RRCA
+		CALL	HEXDIG
+		POP	AF
+HEXDIG		AND	0FH
+		ADD	A,90H
+		DAA
+		ADC	A,40H
+		DAA
+		LD	(DE),A
+		INC	DE
+		RET
+
+; A (0-99) as two decimal digits at DE; DE moves past them.
+DEC2		LD	C,'0'
+DEC2A		CP	10
+		JR	C,DEC2B
+		SUB	10
+		INC	C
+		JR	DEC2A
+DEC2B		LD	B,A
+		LD	A,C
+		LD	(DE),A
+		INC	DE
+		LD	A,B
+		ADD	A,'0'
+		LD	(DE),A
+		INC	DE
+		RET
+
+;----------------------------------------------------------------------
+; The menu tree.
+
+M_TOP		DB	2
+		DB	K_SUB
+		DW	M_EDIT
+		DB	"Edit  "
+		DB	K_SUB
+		DW	M_RUN
+		DB	"run   "
+
+M_EDIT		DB	4
+		DB	K_DO
+		DW	BYTEV
+		DB	"bYtE  "
+		DB	K_DO
+		DW	CODEV
+		DB	"diS   "
+		DB	K_DO
+		DW	GOTO
+		DB	"Goto  "
+		DB	K_DO
+		DW	UNDO
+		DB	"undo  "
+
+M_RUN		DB	2
+		DB	K_DO
+		DW	GO
+		DB	"Go    "
+		DB	K_DO
+		DW	SYS
+		DB	"SYS   "
+
+;----------------------------------------------------------------------
+; Words.
+
+S_HELLO		DB	"PAnEL",0
+S_ERR		DB	"Err",0
+S_CANCEL	DB	"Cancel",0
+S_NOUNDO	DB	"no undo",0
+S_UNDO		DB	"undo "
+S_RET		DB	"rEt",0
+S_NOJP		DB	"no JP",0
+S_NOBACK	DB	"no bAck",0
+S_NOPT		DB	"no Pt",0
+S_TO		DB	"-> "
+S_FROM		DB	"<- "
+S_PT		DB	"Pt "
+L_AD		DB	"Ad"
+
+		INCLUDE	"dis.asm"
+
+; The firmware's font, ASCII 20-7F (ZMCV15.ASM 7070), bits 0-6 the
+; segments D E F B A G C, bit 7 the TX line.
+FONT		DB	080H,086H,08CH,0BCH,0D5H,0A8H,0A9H,084H,097H,0D9H,094H,0A6H,0C1H,0A0H,081H,0AAH
+		DB	0DFH,0C8H,0BBH,0F9H,0ECH,0F5H,0F7H,0D8H,0FFH,0FCH,091H,0D1H,083H,0A1H,0C1H,0BAH
+		DB	0FBH,0FEH,0E7H,097H,0EBH,0B7H,0B6H,0D7H,0EEH,0C8H,0CBH,0AEH,087H,0EAH,0DEH,0DFH
+		DB	0BEH,0FCH,0A2H,0F5H,096H,0CFH,0CFH,0CFH,0E0H,0EDH,09BH,097H,0E4H,0D9H,09CH,081H
+		DB	088H,0FBH,0E7H,0A3H,0EBH,0BFH,0B6H,0FDH,0E6H,0C0H,0CBH,0AEH,086H,0EAH,0E2H,0E3H
+		DB	0BEH,0FCH,0A2H,0F5H,0A7H,0C3H,0C3H,0C3H,0E0H,0EDH,09BH,097H,086H,0D9H,090H,0EBH
+
+;----------------------------------------------------------------------
+; Variables.
+
+VIEW		DS	1		;V_BYTE, V_MENU, V_ENTRY or V_CODE
+ADDR		DS	2		;the address being looked at
+NIB		DS	1		;the high digit typed, or FF
+ANN		DS	1		;the lamps, as DRAW works them out
+TXT		DS	7		;the seven characters to show
+
+MSGON		DS	1		;something is being said
+MSGP		DS	2		;what
+MSGT		DS	2		;until when
+MSGBUF		DS	8
+
+EVAL		DS	2		;entry: the value
+ELABEL		DS	2		;its label
+EDONE		DS	2		;what takes it
+EDIG		DS	1		;a digit has been typed
+EBACK		DS	1		;the view to go back to
+
+DEPTH		DS	1		;menu: the list open, 0 the top
+LEVELS		DS	3*DEPTH_MAX	;each: the list, the item it is on
+MBACK		DS	1		;the view to go back to
+
+HOFF		DS	1		;code view: how far the line is slid
+LINE		DS	32		;the code line
+BACKS		DS	1+2*STACK_N	;the instructions come down from
+FOLLOWS		DS	1+2*STACK_N	;the places jumped from
+MARKA		DS	2		;the mark
+MARKON		DS	1		;it is set
+
+UNDON		DS	1		;changes held
+UNDOI		DS	1		;the slot the next goes in
+UNDOS		DS	3*UNDO_MAX
+
+		DS	64
+STACK
+
+; Where the editor starts: the page after the program.
+FREE		EQU	(STACK + 0FFH) & 0FF00H
+
+		END	START
