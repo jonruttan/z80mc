@@ -224,7 +224,29 @@ TILL A BYTE
 CHANGES
 BPTS: THE
 BREAKPOINTS
-SYS: TO THE
+```
+
+## Settings {SYS}
+
+The machine's settings, in the menu under SYS. A setting opens on the
+value it has now. Lo and PAGE change what the byte, text, line and code
+views see at 0000-7FFF; the debugger stays on the ROM.
+
+```panel
+LO: SEE ROM
+OR RAM AT
+0000-7FFF
+PAGE: 0-F,
+THE RAM PAGE
+R AFTER ADDR
+= RAM
+PORT: BIT,
+ACE OR BOTH
+BAUD: ACE
+BEEP: ON OFF
+BOOT: SD CARD
+RESET: HARD
+END: TO THE
 MONITOR
 ```
 

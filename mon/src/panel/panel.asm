@@ -109,6 +109,11 @@ START1		XOR	A
 		LD	(FTEXT),A
 		LD	(MKEEP),A
 		LD	(LOOKV),A
+		LD	(LOMODE),A
+		LD	(LOPAGE),A
+		INC	A
+		LD	(BEEPON),A
+		XOR	A
 		CALL	DINIT
 		LD	A,0FFH
 		LD	(NIB),A
@@ -541,10 +546,12 @@ STORE1		LD	A,(UNDOI)
 		LD	(HL),D
 		INC	HL
 		LD	C,A
+		CALL	LOWIN
 		LD	A,(DE)
 		LD	(HL),A		;what was there
 		LD	A,C
 		LD	(DE),A
+		CALL	LOWOUT
 		EX	DE,HL
 		RET
 
@@ -576,8 +583,8 @@ UNDO1		DEC	A
 		LD	D,(HL)
 		INC	HL
 		LD	A,(HL)
-		LD	(DE),A
 		EX	DE,HL
+		CALL	WRHL
 		CALL	GOKEEP
 		LD	HL,S_UNDO	;"undo 12": how many are left
 		LD	DE,MSGBUF
@@ -686,6 +693,9 @@ LV_NODE		EQU	2
 K_DO		EQU	0
 K_SUB		EQU	1
 K_HELP		EQU	2
+K_SET		EQU	3
+LV_SET		EQU	3
+HELP_I		EQU	4		;HELP's place in M_TOP
 ITEM_LEN	EQU	9
 LEVEL_LEN	EQU	4
 DEPTH_MAX	EQU	8
@@ -774,7 +784,23 @@ MLOOK		XOR	A
 		LD	A,(LK)
 		LD	HL,MLOOKS
 		JP	JUMPTAB
-MLOOKS		DW	MLLIST,MLDOMS,MLNODE
+MLOOKS		DW	MLLIST,MLDOMS,MLNODE,MLSET
+
+; A setting's values (sys.asm): the list is as long as it has values,
+; and each is named by the setting.
+MLSET		LD	HL,(LP)
+		LD	A,(HL)
+		LD	(MCOUNT),A
+		XOR	A
+		LD	(MKIDS),A
+		LD	DE,5
+		ADD	HL,DE
+		LD	A,(HL)
+		INC	HL
+		LD	H,(HL)
+		LD	L,A
+		LD	A,(LI)
+		JP	(HL)
 
 MLLIST		CALL	MITEM
 		LD	A,(HL)		;kind
@@ -888,7 +914,8 @@ MIN		LD	A,(LK)
 		LD	A,(LK)
 		LD	HL,MINS
 		JP	JUMPTAB
-MINS		DW	MILIST,MIDOMS,MINODE
+MINS		DW	MILIST,MIDOMS,MINODE,MINONE
+MINONE		RET
 
 MILIST		CALL	MITEM
 		LD	A,(HL)
@@ -898,8 +925,22 @@ MILIST		CALL	MITEM
 		LD	D,(HL)
 		CP	K_HELP
 		JR	Z,MIHELP
+		CP	K_SET
+		JR	Z,MISET
 		LD	A,LV_LIST
 		JP	MPUSH
+; A setting: its values, on the one it has now.
+MISET		PUSH	DE
+		LD	A,LV_SET
+		CALL	MPUSH
+		POP	HL
+		INC	HL
+		LD	A,(HL)
+		INC	HL
+		LD	H,(HL)
+		LD	L,A
+		CALL	JPHL
+		JP	MSETI
 MIHELP		CALL	HDOMS		;Z when there are none
 		JP	Z,MLOOK
 		LD	A,LV_DOMS
@@ -1007,7 +1048,7 @@ OPENHELP	LD	A,(VIEW)
 		JR	NZ,OPENH1
 OPENH0		LD	A,B
 		LD	(MBACK),A
-OPENH1		LD	A,3		;HELP's place in M_TOP
+OPENH1		LD	A,HELP_I
 		CALL	MSETI
 		CALL	MIN
 		LD	A,(LK)
@@ -1089,6 +1130,8 @@ MDO		LD	A,(LK)
 		JP	Z,MREAD
 		CP	LV_DOMS
 		JP	Z,MDODOM
+		CP	LV_SET
+		JR	Z,MSETDO
 		CALL	MITEM
 		LD	A,(HL)
 		CP	K_DO
@@ -1101,6 +1144,18 @@ MDO		LD	A,(LK)
 		CALL	MCLOSE
 		POP	HL
 		JP	(HL)
+; Set the setting to the value the menu is on, and back out to it.
+MSETDO		LD	HL,(LP)
+		INC	HL
+		INC	HL
+		INC	HL
+		LD	A,(HL)
+		INC	HL
+		LD	H,(HL)
+		LD	L,A
+		LD	A,(LI)
+		CALL	JPHL
+		JP	MOUT
 
 ;----------------------------------------------------------------------
 ; The reader: the text under a heading of HELP, a line at a time, on all
@@ -1271,7 +1326,10 @@ DRAWOUT3	LD	(DE),A
 		LD	HL,ANN
 		DI
 		LD	A,(LED_ANBAR)
-		AND	01H		;the beeper is the firmware's
+		PUSH	HL
+		LD	HL,BEEPON	;the beeper is the firmware's, unless it
+		AND	(HL)		;is turned off
+		POP	HL
 		OR	(HL)
 		OR	TX
 		LD	(LED_ANBAR),A
@@ -1367,7 +1425,15 @@ BLANK1		LD	(HL),' '
 DRAWBYTE	LD	HL,(ADDR)
 		LD	DE,TXT
 		CALL	HEX4
-		INC	DE
+		LD	A,(LOMODE)	;an r after an address in the low RAM
+		OR	A
+		JR	Z,DRAWBYTE0
+		LD	A,H
+		CP	80H
+		JR	NC,DRAWBYTE0
+		LD	A,'r'
+		LD	(DE),A
+DRAWBYTE0	INC	DE
 		LD	A,(NIB)
 		CP	0FFH
 		JR	Z,DRAWBYTE1
@@ -1380,7 +1446,7 @@ DRAWBYTE	LD	HL,(ADDR)
 		LD	A,'_'
 		LD	(DE),A
 		RET
-DRAWBYTE1	LD	A,(HL)
+DRAWBYTE1	CALL	RDHL
 		JP	HEX2
 
 ; "Ad 8100".
@@ -1571,7 +1637,7 @@ DEC2B		LD	B,A
 ;----------------------------------------------------------------------
 ; The menu tree.
 
-M_TOP		DB	4
+M_TOP		DB	5
 		DB	K_SUB
 		DW	M_EDIT
 		DB	"Edit  "
@@ -1581,9 +1647,38 @@ M_TOP		DB	4
 		DB	K_SUB
 		DW	M_RUN
 		DB	"run   "
+		DB	K_SUB
+		DW	M_SYS
+		DB	"SYS   "
 		DB	K_HELP
 		DW	0
 		DB	"HELP  "
+
+M_SYS		DB	8
+		DB	K_SET
+		DW	SET_LO
+		DB	"Lo    "
+		DB	K_SET
+		DW	SET_PAGE
+		DB	"PAGE  "
+		DB	K_SET
+		DW	SET_PORT
+		DB	"Port  "
+		DB	K_SET
+		DW	SET_BAUD
+		DB	"bAud  "
+		DB	K_SET
+		DW	SET_BEEP
+		DB	"bEEP  "
+		DB	K_DO
+		DW	SDBOOT
+		DB	"boot  "
+		DB	K_DO
+		DW	HARD
+		DB	"rESEt "
+		DB	K_DO
+		DW	SYS
+		DB	"End   "
 
 M_EDIT		DB	6
 		DB	K_DO
@@ -1616,7 +1711,7 @@ M_FIND		DB	3
 		DW	FIND
 		DB	"AGAin "
 
-M_RUN		DB	7
+M_RUN		DB	6
 		DB	K_DO
 		DW	GO
 		DB	"Go    "
@@ -1635,9 +1730,6 @@ M_RUN		DB	7
 		DB	K_DO
 		DW	BPLIST
 		DB	"bPtS  "
-		DB	K_DO
-		DW	SYS
-		DB	"SYS   "
 
 ;----------------------------------------------------------------------
 ; Words.
@@ -1664,6 +1756,7 @@ L_AD		DB	"Ad"
 		INCLUDE	"help.asm"
 		INCLUDE	"debug.asm"
 		INCLUDE	"find.asm"
+		INCLUDE	"sys.asm"
 
 ; The firmware's font, ASCII 20-7F (ZMCV15.ASM 7070), bits 0-6 the
 ; segments D E F B A G C, bit 7 the TX line.
