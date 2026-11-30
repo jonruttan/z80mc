@@ -32,6 +32,10 @@ the original.
   `sdcard` is SD-CARD.zip.
 - A new download goes in `archive/`. Unpack it beside the others only
   when its files are used.
+- The repo is public, so it holds only what the card's own community
+  published for it. Other programs (CP/M tools such as ZDE, DDT, M80,
+  L80 and ZSM, and others' code such as Andre Adrian's CORDIC routine)
+  stay out of it.
 
 ## Our work: KIND/src/NAME
 
