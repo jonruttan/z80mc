@@ -222,6 +222,11 @@ sign, so there one E is the power of ten (`1 E 4` is 10000) and a second
 is let pass. On `HEX` all six are digits still, and the tree has the
 sums.
 
+**Dividing on the signed line** takes the two with their signs, as C
+does: toward 0, and what is left has the sign of what was divided. -17
+divided by 5 is -3, and `rESt` is -2. On every other line a word
+divides without a sign.
+
 A power of ten that doesn't fit the word says `too biG`, so `1 E 5`
 does in 16 bits; on the `r` line it is a real, and fits. The display has
 no decimal point, so the font's `.`, a low bar, is the point. **A real

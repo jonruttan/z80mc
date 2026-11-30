@@ -357,8 +357,9 @@ const OPS = {
   Add: op('Add', 2, (y, x) => add(y, x, 0, false), (y, x) => rres(y + x)),
   Sub: op('Sub', 2, (y, x) => add(y, x, 0, true), (y, x) => rres(y - x)),
   Prod: op('Prod', 2, (y, x) => plain(y * x, y * x > mask()), (y, x) => rres(y * x)),
-  div: op('div', 2, (y, x) => x ? plain(Math.floor(y / x)) : null, (y, x) => x ? rres(y / x) : null),
-  rESt: op('rESt', 2, (y, x) => x ? plain(y % x) : null, (y, x) => x ? rres(y % x) : null),
+  // on the signed line the two are taken with their signs, as C divides: toward 0
+  div: op('div', 2, (y, x) => !x ? null : C.lname.w === 'd' ? plain(Math.trunc(signedW(y) / signedW(x)) & mask()) : plain(Math.floor(y / x)), (y, x) => x ? rres(y / x) : null),
+  rESt: op('rESt', 2, (y, x) => !x ? null : C.lname.w === 'd' ? plain((signedW(y) % signedW(x)) & mask()) : plain(y % x), (y, x) => x ? rres(y % x) : null),
   nEG: op('nEG', 1, x => add(0, x, 0, true), x => rres(-x)),
   AbS: op('AbS', 1, x => plain(x & top() ? -x : x), x => rres(Math.abs(x))),
   inC: op('inC', 1, x => incdec(x, 1)), dEC: op('dEC', 1, x => incdec(x, -1)),

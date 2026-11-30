@@ -2058,17 +2058,43 @@ PPROD2		RET
 
 PDIV		CALL	PDIVIDE
 		LD	HL,(DIVQ)
+		LD	A,(DSGNF)
+		RRA
+		CALL	C,NEGHL
 		OR	A
 		RET
 PREST		CALL	PDIVIDE
 		LD	HL,(DIVR)
+		LD	A,(DSGNF)
+		AND	2
+		CALL	NZ,NEGHL
 		OR	A
 		RET
-; HL / DE, unsigned.
+; HL / DE.  On the signed line the two are taken with their signs, as C
+; divides: toward 0, what is left having the sign of what was divided.
+; DSGNF bit 0: the quotient is negative; bit 1: what is left is.
 PDIVIDE		LD	A,D
 		OR	E
 		JR	Z,PDIVERR
-		LD	B,D
+		XOR	A
+		LD	(DSGNF),A
+		LD	A,(CLINE)
+		CP	L_D
+		JR	NZ,PDIVU
+		CALL	SIGNED
+		JR	Z,PDIV1
+		CALL	NEGHL
+		LD	A,3
+		LD	(DSGNF),A
+PDIV1		EX	DE,HL
+		CALL	SIGNED
+		JR	Z,PDIV2
+		CALL	NEGHL
+		LD	A,(DSGNF)
+		XOR	1
+		LD	(DSGNF),A
+PDIV2		EX	DE,HL
+PDIVU		LD	B,D
 		LD	C,E
 DIV16		LD	(DIVQ),HL	;HL = HL / BC
 		LD	HL,0
@@ -4241,8 +4267,8 @@ H_SIZE		DB	"uord SiZE",0,"16 or 8 bit",0,0
 H_ADD		DB	"Y + X",0,"8  Add A,X",0,"16 Adc hL,dE",0,"C CLEAr FirSt",0,0
 H_SUB		DB	"Y - X",0,"8  Sub X",0,"16 Sbc hL,dE",0,"C CLEAr FirSt",0,0
 H_PROD		DB	"Y tinES X",0,"C  it did",0,"not Fit",0,0
-H_DIV		DB	"Y / X",0,"unSiGnEd",0,0
-H_REST		DB	"Y nod X",0,"uhAt div",0,"LEAVES",0,0
+H_DIV		DB	"Y / X",0,"unSiGnEd",0,"on d: SiGnEd",0,"touArd 0",0,0
+H_REST		DB	"Y nod X",0,"uhAt div",0,"LEAVES",0,"on d: SiGnEd",0,0
 H_NEG		DB	"0 - X",0,"8  nEG",0,0
 H_ABS		DB	"X uithout",0,"itS SiGn",0,0
 H_INC		DB	"X + 1",0,"16 inC hL",0,"SEtS no FLAGS",0,0
@@ -4393,6 +4419,7 @@ TREEOK		DS	1		;the tree has been opened: it opens where it was left
 CTLINE		DS	1		;the line a word was last typed on
 ELAST		DS	1		;this key was E, the sign
 EPREV		DS	1		;the last key was
+DSGNF		DS	1		;a signed division's signs
 DNEG		DS	1		;the signed number being typed is negative
 DEXP		DS	1		;its power of ten: 1 E typed, 2 the digit too
 DMANT		DS	2		;the number before the E
