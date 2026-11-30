@@ -214,7 +214,7 @@ point, so the font's `.`, a low bar, is the point. **A real shows every
 digit it has, and F+4 / F+6 slide them**: `r3.1415`, then `r.14159`, on
 to `r415927`. The letter stays put, and so does the exponent, at the
 right: `r1.2E-5`, `r.23E-5`. Nothing is rounded to fit. At either end
-the slide says `End`.
+the slide just stops, as the panel's do.
 
 **Octal** is split octal, three digits per byte, as the opcode chooser
 thinks. `3E05` is `076 005`: x 0, y 7, z 6, which is `LD A,n`. Plain
@@ -260,12 +260,14 @@ or 255 and 127 in 8 bits).
 ## Keys
 
 Plain keys are digits, in the line's base. A key that isn't one says
-`Err`. F alone is the digit F. F+keys are the commands:
+`Err`. F alone is the digit F: pressed and let go on its own. F can stay
+down across several keys, as in the panel, and types nothing then.
+F+keys are the commands:
 
 ```
  7 help      8 base up     9 record     A again
  4 slide <   5 the tree    6 slide >    B clear
- 1 goto X    2 base down   3 undo       C swap X,Y
+ 1 goto X    2 base down   3 undo       C (view)
  0 (reset)   F             E (soft rst) D enter
 ```
 
@@ -274,10 +276,10 @@ Plain keys are digits, in the line's base. A key that isn't one says
 | F+D | **Enter**: copy X into Y, and end the number |
 | F+5 | **the tree** of operations. Walk it as the menu: D or 5 does it and comes back |
 | F+A | **Again**: the last operation, or the recording, once more |
-| F+C | swap X and Y |
+| F+C | switches view everywhere in the app, so it is not the calculator's: `Err` for now. Swap is `StAC > SuAP` |
 | F+3 | undo: the stack, L, the flags and the size as they were (8 kept). While typing, it drops the number |
 | F+8 / F+2 | the base: the line above or below, round and round; it says its name |
-| F+4 / F+6 | slide a number longer than six places, or page the binary line; `End` at either end. While typing, F+4 rubs out a digit |
+| F+4 / F+6 | slide a number longer than six places, or page the binary line; it stops at either end. While typing, F+4 rubs out a digit |
 | F+7 | **help** on what is in front of you |
 | F+9 | **record** keys. F+9 again stops, and the recording becomes what F+A plays |
 | F+1 | leave, with the cursor at X |
@@ -301,7 +303,7 @@ tree:
 - costs nothing to grow: a constant is one more item.
 
 What a tree makes slow is doing the same thing again, so **F+A** repeats
-the last thing done, and F+9 records anything longer. Enter, swap, undo,
+the last thing done, and F+9 records anything longer. Enter, undo,
 goto and help are used all the time, so they get keys of their own.
 
 The keys follow the app's rules: D does it (Enter takes the number, as
@@ -326,7 +328,7 @@ Each list opens on its first item, and a setting on its current value.
 -CArrY   AdC SbC CP dAA SCF CCF
 -bLoc    SuM Cr16
 -dbL     d Prod   d div   d rESt
--StAC    LooK droP roLL LASt CLr CLEAr
+-StAC    LooK SuAP droP roLL LASt CLr CLEAr
 -in      Ad bYtE PAir
 -out     Goto bYtE PAir bACh
 -SEt     SizE > 16 bit, 8 bit     AnGLE > dEG, rAd
@@ -341,8 +343,10 @@ need an M.
 **F+7 is help on whatever is in front of you**, and it should be that
 in every view of the app, not only here. In the menus and the tree,
 where plain keys walk, it is plain 7. Help is a few lines of text,
-walked with 8/2 and slid with 4/6. B, 7 or F comes back to exactly where
-you were, with nothing changed.
+read with the panel's reader keys: 2/8 the next and the last line, 6/4
+slide a long line a window (with F, one character). 4 at a line's start,
+5, B or 7 comes back to exactly where you were, with nothing changed,
+and F leaves for the number.
 
 | in front of you | F+7 shows |
 |---|---|
@@ -421,7 +425,7 @@ nothing.
 | bit 5, AN_ENTRY | a number is being typed |
 | bit 4, AN_ALTER | **C**, the carry flag |
 | bit 3, AN_CODE | **Z**, the zero flag |
-| bit 2, AN_MENU | the tree, LooK or help is open |
+| bit 2, AN_MENU | the tree, LooK or help is open. Help lights bit 3 with it and no flags, the panel's reader pair |
 | bit 1, AN_RUN | recording keys |
 | bit 0 | the firmware's beeper |
 

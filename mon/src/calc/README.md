@@ -26,7 +26,8 @@ stack.
 
 ## Keys
 
-Plain keys are digits in the line's base. F+keys are the commands:
+Plain keys are digits in the line's base. F can stay down across
+several keys, as in the panel. F+keys are the commands:
 
 | Keys | |
 |---|---|
@@ -35,10 +36,10 @@ Plain keys are digits in the line's base. F+keys are the commands:
 | F+8 / F+2 | the base: `HEX` `dEC` `SiGnEd` `bin` `oct` `FLAGS` `CHAr` `FiXEd`, round and round. Also `F+5 > bASE` |
 | F+4 / F+6 | the binary line's nibble to the left / right. While typing, F+4 rubs out |
 | F+A | again: the last operation, or the recording |
-| F+C | swap X and Y |
+| F+C | nothing yet: it switches view across the app. Swap is `F+5 > StAC > SuAP` |
 | F+3 | undo (8 are kept) |
 | F+B | clear: drops a number being typed, else clears X; twice running, clears the stack |
-| F+7 | help on what is in front of you (plain 7 in the tree) |
+| F+7 | help on what is in front of you (plain 7 in the tree). In help: 2 / 8 lines, 6 / 4 slide a window (with F, one character), 4 at the start, 5 or B back, F leaves |
 | F+9 | record keys; F+9 again stops, F+A plays |
 | F+E | back to the monitor |
 

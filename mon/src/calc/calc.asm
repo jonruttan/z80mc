@@ -33,6 +33,7 @@ VLED_UPDATE	EQU	00BCH		;A = 0: the keys and the display are ours
 ; The firmware's RAM (resources/roms/v15/ZMCV15.ASM 7314-7376).
 LED_DISPLAY	EQU	0FFE0H		;digits 1-7, left to right
 LED_ANBAR	EQU	0FFE7H		;the lamps: bit 0 is the beeper, bit 6 the leftmost
+KEYSCAN		EQU	0FFEBH		;the keys down now: 9x while F is held
 KEY_PRES_EV	EQU	0FFEDH		;90 while F is held
 TICS		EQU	0FFF0H		;counts milliseconds
 SOFT_RST_FLAG	EQU	0FFDFH		;FE: the next reset is a soft one
@@ -151,12 +152,39 @@ MAIN		CALL	DRAW
 		CALL	ESCTIME
 		CALL	VIC_KEY
 		JR	Z,MAIN
-		CALL	KEY
+		CALL	KEYROM
 		JR	MAIN
 
 ;----------------------------------------------------------------------
 ; A key, A as the ROM gives it.  F+9 starts and stops recording; while
 ; recording, every other key is kept too.
+
+; A key from the keypad.  The ROM gives F alone (8F) when F is let go,
+; but also when a key held with F is let go while F stays down, and when
+; F is held long enough to repeat.  Only the first is F: one while F is
+; still down is dropped (and the ROM told F is still a shift), and so is
+; the one that ends a hold in which F shifted a key.  So F can stay down
+; across several keys.  This is the panel's filter (mon/src/panel, PRESS)
+; and is to become one routine the two share.
+KEYROM		CP	8FH
+		JR	NZ,KEYROM1
+		LD	A,(KEYSCAN)
+		OR	A
+		JR	Z,KEYROM0
+		LD	A,90H
+		LD	(KEY_PRES_EV),A
+		RET
+KEYROM0		LD	HL,FUSED
+		LD	A,(HL)
+		LD	(HL),0
+		OR	A
+		RET	NZ
+		LD	A,8FH
+		JR	KEY
+KEYROM1		LD	C,A
+		AND	10H
+		LD	(FUSED),A
+		LD	A,C
 
 KEY		LD	C,A
 		CP	99H
@@ -256,7 +284,7 @@ CALCKEY		CALL	SHIFTED
 		JP	JUMPTAB
 
 CCMDS		DW	ERR,ERR,LDOWN,UNDO,LEFT,OPENTREE,RIGHT,OPENHELP
-		DW	LUP,ERR,AGAIN,BACK,SWAP,ENTER,ERR,ERR
+		DW	LUP,ERR,AGAIN,BACK,ERR,ENTER,ERR,ERR
 
 ENTER		CALL	ENDTYP
 		RET	C
@@ -383,9 +411,7 @@ SETL6		LD	A,6
 SETL7		LD	A,7
 		JR	SETLINE
 
-SAYEND		LD	HL,S_END	;nothing further that way
-		LD	DE,300
-		JP	SAY
+SAYEND		RET			;nothing further that way: it just stops
 
 ; F+4: rub out a digit, or the binary line's next nibble up.
 LEFT		LD	A,(CTYP)
@@ -641,13 +667,13 @@ RUBOUT		LD	A,(CLINE)
 		CALL	GETX		;decimal: divide by 10
 		LD	BC,10
 		CALL	DIV16
-		JP	SETX
+		JR	SETX
 RUBHEX		CALL	GETX
 		LD	B,4
 RUBHEX1		SRL	H
 		RR	L
 		DJNZ	RUBHEX1
-		JP	SETX
+		JR	SETX
 RUBOCT		LD	HL,COBUF+4
 		LD	DE,COBUF+5
 		LD	BC,5
@@ -656,7 +682,7 @@ RUBOCT		LD	HL,COBUF+4
 		LD	(COBUF),A
 		CALL	OCTVAL
 		RET	C
-		JP	SETX
+		JR	SETX
 
 ;----------------------------------------------------------------------
 ; The stack.
@@ -1773,7 +1799,7 @@ MDO		CALL	ITEM
 
 LOOKKEY		LD	A,B
 		CP	7
-		JP	Z,LOOKHELP
+		JR	Z,LOOKHELP
 		CP	2
 		JR	Z,LOOKDN
 		CP	8
@@ -1783,9 +1809,9 @@ LOOKKEY		LD	A,B
 		CP	5
 		JR	Z,LOOKTAKE
 		CP	0BH
-		JP	Z,MCLOSE
+		JR	Z,MCLOSE
 		CP	4
-		JP	Z,MCLOSE
+		JR	Z,MCLOSE
 		CP	0FH
 		JR	Z,MCLOSE
 		JP	ERR
@@ -1846,6 +1872,9 @@ SHOWHELP	LD	(HLPP),HL
 		LD	(VIEW),A
 		RET
 
+; The panel's reader keys: 2 / 8 the next and the last line, 6 / 4 slide
+; a window (with F, one character), 4 at the line's start, 5, B or 7
+; goes back, F leaves for the number.
 HELPKEY		LD	A,B
 		CP	2
 		JR	Z,HLPDN
@@ -1855,12 +1884,14 @@ HELPKEY		LD	A,B
 		JR	Z,HLPL
 		CP	6
 		JR	Z,HLPR
+		CP	5
+		JR	Z,HLPOUT
 		CP	0BH
 		JR	Z,HLPOUT
 		CP	7
 		JR	Z,HLPOUT
 		CP	0FH
-		JR	Z,HLPOUT
+		JP	Z,MCLOSE
 		JP	ERR
 HLPOUT		LD	A,(HBACK)
 		LD	(VIEW),A
@@ -1884,19 +1915,30 @@ HLPUP		LD	A,(HLPI)
 		XOR	A
 		LD	(HLPX),A
 		RET
+; E = how far a slide goes: a window of seven, or one with F.
+HSTEP		LD	E,7
+		CALL	SHIFTED
+		RET	C
+		LD	E,1
+		RET
 HLPL		LD	A,(HLPX)
 		OR	A
-		RET	Z
-		DEC	A
-		LD	(HLPX),A
+		JR	Z,HLPOUT	;at the line's start, 4 goes back
+		CALL	HSTEP
+		SUB	E
+		JR	NC,HLPL1
+		XOR	A
+HLPL1		LD	(HLPX),A
 		RET
-HLPR		CALL	HSLIDE
-		LD	B,A
+HLPR		CALL	HSTEP
+		CALL	HSLIDE
+		LD	B,A		;the furthest
 		LD	A,(HLPX)
+		ADD	A,E
 		CP	B
-		RET	NC
-		INC	A
-		LD	(HLPX),A
+		JR	C,HLPR1
+		LD	A,B
+HLPR1		LD	(HLPX),A
 		RET
 
 ; HL = help line A.
@@ -1961,7 +2003,12 @@ DRAWMSG1	LD	A,(HL)
 		DJNZ	DRAWMSG1
 
 DRAWOUT		LD	HL,ANN
-		LD	A,(CF)
+		LD	A,(VIEW)	;help lights the reader's pair, not flags
+		CP	V_HELP
+		JR	NZ,DRAWOUTF
+		SET	AN_Z,(HL)
+		JR	DRAWOUTA
+DRAWOUTF	LD	A,(CF)
 		BIT	0,A
 		JR	Z,DRAWOUT0
 		SET	AN_C,(HL)
@@ -1972,7 +2019,8 @@ DRAWOUTA	LD	A,(RECON)
 		OR	A
 		JR	Z,DRAWOUTB
 		SET	AN_REC,(HL)
-DRAWOUTB	LD	A,(KEY_PRES_EV)
+DRAWOUTB	LD	A,(KEYSCAN)
+		AND	0F0H
 		CP	90H
 		JR	NZ,DRAWOUT1
 		SET	AN_SHIFT,(HL)
@@ -2793,8 +2841,9 @@ M_CONST		DB	6
 		ITM	K_OP,O_KBDOS,H_KBDOS,"bdoS  "
 		ITM	K_OP,O_KBAUD,H_KBAUD,"bAud  "
 
-M_STAC		DB	6
+M_STAC		DB	7
 		ITM	K_FN,XLOOK,H_LOOK,"LooK  "
+		ITM	K_FN,SWAP,H_SWAP,"SuAP  "
 		ITM	K_OP,O_DROP,H_DROP,"droP  "
 		ITM	K_OP,O_ROLL,H_ROLL,"roLL  "
 		ITM	K_OP,O_LAST,H_LAST,"LASt  "
@@ -2936,6 +2985,7 @@ H_CONST		DB	"ConStAntS",0,"oF thE CArd",0,0
 H_STAC		DB	"thE StACh",0,0
 H_MEM		DB	"PEEh And",0,"PohE",0,0
 H_SET		DB	"SEttinGS",0,0
+H_SWAP		DB	"X And Y",0,"SuAPPEd",0,0
 H_BASE		DB	"X in HEX dEC",0,"bin oct ...",0,"or F8 F2",0,0
 H_SIZE		DB	"uord SiZE",0,"16 or 8 bit",0,0
 H_ADD		DB	"Y + X",0,"8  Add A,X",0,"16 Adc hL,dE",0,"C CLEAr FirSt",0,0
@@ -3010,7 +3060,6 @@ S_HELLO		DB	"CALC",0
 ; again finds MAGIC_V and keeps the stack.
 MAGIC		DW	0
 S_ERR		DB	"Err",0
-S_END		DB	"End",0
 S_CANCEL	DB	"Cancel",0
 S_NOUNDO	DB	"no undo",0
 S_UNDO		DB	"undo "
@@ -3082,6 +3131,7 @@ ESCST		DS	1
 ESCT		DS	2
 SLASH		DS	1
 CLRARM		DS	1
+FUSED		DS	1		;F has shifted a key since it went down
 CLRPREV		DS	1
 VARS_END
 RECBUF		DS	REC_MAX
