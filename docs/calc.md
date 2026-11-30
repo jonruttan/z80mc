@@ -111,7 +111,6 @@ Beyond the 16C:
 | `SiGn` | sign-extend the low byte to 16 bits |
 | `JrEL` | Y the JR's address, X where it goes: the offset byte, or `Err` if it is out of reach |
 | `bLoc > SuM, Cr16` | Y the start, X the length: the byte sum, or the CRC-16/XMODEM that XMODEM-CRC checks |
-| the `b` line | a key per bit: key 7 flips bit 7 |
 | the `i` line | X read as an instruction's bytes |
 | the `q` line | X as 8.8 fixed point, as games use it |
 
@@ -187,7 +186,7 @@ A word has ten lines:
 | h hex | `h  3E05` | `h    F6` | 0-F |
 | u unsigned | `u 15877` | `u   246` | 0-9 |
 | d signed | `d 15877` | `d   -10` | 0-9, then nEG |
-| b binary, a nibble at a time | `bC 0011` | `b4 1111` | key n flips bit n |
+| b binary, a nibble at a time | `bC 0011` | `b4 1111` | 0 and 1 |
 | o octal, byte by byte | `o076005` | `o   366` | 0-7 |
 | r as a real | `r 15877` | `r   246` | a real: starts a new number |
 | F the flags | `F-Zh-n-` | the same | none |
@@ -225,10 +224,11 @@ a byte over 377 can't be taken: Enter says `Err`.
 **Binary** doesn't fit on 7 digits, even a byte. The line shows one
 nibble: `b`, the number of the nibble's lowest bit (0 4 8 C), and its
 four bits. F+4 / F+6 page to the higher and lower nibble, like the
-16C's WINDOW. **The 16 keys are the 16 bits**: on this line key n flips
-bit n, and the page jumps to show it. That is quicker than typing 16
-ones and zeros, and it is the bit pad modern programmer calculators
-have. To type a value, use h.
+16C's WINDOW. **0 and 1 are its digits**, typed like any other base's:
+each comes in at the right and the rest move up, and the line shows the
+lowest nibble while you type. (It was once a key per bit, key n flipping
+bit n; pressing 1 and getting 2 was a surprise beside every other
+line.) One bit is set or cleared with `bit > SEt` and `rES`.
 
 ```
 3E05:   bC 0011    b8 1110    b4 0000    b0 0101

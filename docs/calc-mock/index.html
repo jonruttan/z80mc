@@ -548,7 +548,7 @@ const lineKids = () => curLines().map(l => ({ name: LNAME[l], pick: () => setLin
 const curLine = () => { const ls = curLines(), k = ls === RLINES ? 'r' : 'w'; return ls.includes(C.lname[k]) ? C.lname[k] : ls[0]; };
 const LNAME = { h: 'HEX', u: 'dEC', d: 'SiGnEd', b: 'bin', o: 'oct', r: 'rEAL', F: 'FLAGS', c: 'CHAr', i: 'inSt', q: 'FiXEd' };
 function setLine(l) { C.lname[curLines() === RLINES ? 'r' : 'w'] = l; C.slide = 0; say(LNAME[l], 450); }
-const BASE = { h: 16, u: 10, d: 10, o: 8 };
+const BASE = { h: 16, u: 10, d: 10, b: 2, o: 8 };
 const CTRL = { 0: 'nuL', 8: 'bS', 9: 'tAb', 10: 'LF', 13: 'Cr', 27: 'ESC', 32: 'SP', 127: 'dEL' };
 // a real in w characters, the exponent always showing
 function fullReal(v) {                                // every digit of a single; the line slides over it
@@ -639,11 +639,6 @@ function octValue(s) {
 const parseReal = s => Number(s.replace(/E$/, 'E0').replace(/E-$/, 'E-0').replace(/^-?\./, m => m.replace('.', '0.')) || '0');
 function digit(k) {
   const l = curLine();
-  if (l === 'b') {                                     // the 16 keys are the 16 bits: a key flips its bit
-    if (isR(C.x) || k >= C.size) return say('Err', 500);
-    if (!endTyping()) return;
-    snap(); C.x ^= 1 << k; C.page = k >> 2; C.lift = true; return;
-  }
   if (l === 'r') {                                     // 0-9, D the point, E the exponent, C the sign
     if (!C.typing) { if (k > 9 && k !== 0xD) return say('Err', 500); startTyping('r', 'r'); C.lname.r = 'r'; }
     const t = C.typing;
@@ -671,6 +666,7 @@ function digit(k) {
     C.x = v; return;
   }
   C.x = (C.x * base + k) & m;
+  if (l === 'b') C.page = 0;                           // the lowest nibble shows while bits are typed
 }
 function rubOut() {
   const t = C.typing;
@@ -708,7 +704,7 @@ const OPHELP = {
 };
 const LINEHELP = {
   h: ['hex', 'type 0-f'], u: ['unsigned', 'type 0-9'], d: ['signed', 'type 0-9', 'then neg'],
-  b: ['binary', 'key n flips', 'bit n'], o: ['octal', 'byte by byte'], r: ['real', '0-9', 'd point', 'e exponent', 'c sign'],
+  b: ['binary', 'type 0 1', 'f4 f6 page'], o: ['octal', 'byte by byte'], r: ['real', '0-9', 'd point', 'e exponent', 'c sign'],
   F: ['flags', 's z h p n c'], c: ['lou byte', 'as a char'], i: ['x as opcode', 'bytes'], q: ['8.8 fixed', 'point'],
 };
 const seg7 = t => t.replace(/[a-z]/g, ch => 'bdhinoqrtuy'.includes(ch) ? ch : ch.toUpperCase());
@@ -846,7 +842,7 @@ addEventListener('keyup', e => { if (e.key === 'Shift') shiftHeld = false; });
 
 // ---- drawing ----
 const HELP = [
-  ['0–F', 'Digits in the line\'s base. r line: 0–9, D point, E exponent, C sign. b line: key n flips bit n'],
+  ['0–F', 'Digits in the line\'s base. r line: 0–9, D point, E exponent, C sign. b line: 0 and 1'],
   ['F+D', 'Enter: X is copied into Y, and the number ends'],
   ['F+5', 'The tree of operations; D or 5 does one'],
   ['F+A', 'Again: the last operation (or the recording) once more'],

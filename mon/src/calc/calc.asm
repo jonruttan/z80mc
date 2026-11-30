@@ -16,7 +16,7 @@
 ;	F+7	help on what is shown		F+9	record keys (F+A plays)
 ;	F+B	drop the number typed; else clear X; twice, clear all
 ; F+E (the firmware's soft reset) goes back to the monitor.
-; Lines: h u d b o F c q.  On b, key n flips bit n.
+; Lines: h u d b o F c q.  On b, 0 and 1 are the digits.
 ;
 ; The serial line works too: 0-9 a-f are the keys, / then a key is F+key,
 ; Enter F+D, Esc F+B, Backspace F+4, ? help, the arrows F+8 F+2 F+6 F+4.
@@ -33,6 +33,9 @@ VLED_UPDATE	EQU	00BCH		;A = 0: the keys and the display are ours
 ; The firmware's RAM (resources/roms/v15/ZMCV15.ASM 7314-7376).
 LED_DISPLAY	EQU	0FFE0H		;digits 1-7, left to right
 LED_ANBAR	EQU	0FFE7H		;the lamps: bit 0 is the beeper, bit 6 the leftmost
+HW_LIST		EQU	0FF95H		;the boards fitted: bit 1, the SIO board
+RRSTATE		EQU	0FFD9H		;what the interrupt routine maps back at 0000
+RAMROM		EQU	0C1H		;the SIO board's latch: bit 0, RAM at 0000
 KEYSCAN		EQU	0FFEBH		;the keys down now: 9x while F is held
 KEY_PRES_EV	EQU	0FFEDH		;90 while F is held
 TICS		EQU	0FFF0H		;counts milliseconds
@@ -112,7 +115,13 @@ MAGIC_V		EQU	0CA1CH
 		ORG	8000H
 
 START		LD	SP,STACK
+		LD	A,(HW_LIST)	;with the SIO board, the ROM at 0000: the
+		AND	02H		;SD menu runs a file with RAM there
+		JR	Z,START0
 		XOR	A
+		LD	(RRSTATE),A
+		OUT	(RAMROM),A
+START0		XOR	A
 		CALL	VLED_UPDATE
 		LD	HL,(MAGIC)
 		LD	DE,MAGIC_V
@@ -475,8 +484,6 @@ OPENTREE	CALL	ENDTYP
 ; over X after Enter.  B = the digit.
 
 DIGIT		LD	A,(CLINE)
-		CP	L_B
-		JP	Z,FLIPBIT
 		LD	HL,BASES
 		CALL	ADDA
 		LD	A,B
@@ -488,6 +495,8 @@ DIGIT		LD	A,(CLINE)
 		LD	A,(CLINE)
 		CP	L_H
 		JR	Z,DIGHEX
+		CP	L_B
+		JR	Z,DIGBIN
 		CP	L_O
 		JR	Z,DIGOCT
 ; Decimal: too big is refused.
@@ -513,6 +522,18 @@ DIGHEX		CALL	GETX
 		ADD	HL,HL
 		ADD	HL,HL
 		ADD	HL,HL
+		ADD	HL,HL
+		LD	A,L
+		OR	B
+		LD	L,A
+		CALL	MASKHL
+		JP	SETX
+
+; Binary: 0 and 1 come in at the right, as hex digits do, and the line
+; shows the lowest nibble while they are typed.
+DIGBIN		XOR	A
+		LD	(CPAGE),A
+		CALL	GETX
 		ADD	HL,HL
 		LD	A,L
 		OR	B
@@ -604,32 +625,6 @@ OCT1		LD	A,(HL)
 		OR	A
 		RET
 
-; The 16 keys are the 16 bits: key n flips bit n.
-FLIPBIT		LD	A,(CSIZE)
-		DEC	A
-		CP	B
-		JP	C,ERR
-		CALL	ENDTYP
-		RET	C
-		CALL	SNAP
-		LD	A,B
-		RRCA
-		RRCA
-		AND	3
-		LD	(CPAGE),A
-		CALL	BITMASK
-		CALL	GETX
-		LD	A,H
-		XOR	D
-		LD	H,A
-		LD	A,L
-		XOR	E
-		LD	L,A
-		CALL	SETX
-		LD	A,1
-		LD	(CLIFT),A
-		RET
-
 ; DE = bit B.
 BITMASK		LD	DE,1
 		LD	A,B
@@ -664,7 +659,13 @@ RUBOUT		LD	A,(CLINE)
 		JR	Z,RUBHEX
 		CP	L_O
 		JR	Z,RUBOCT
-		CALL	GETX		;decimal: divide by 10
+		CP	L_B
+		JR	NZ,RUBDEC
+		CALL	GETX
+		SRL	H
+		RR	L
+		JR	SETX
+RUBDEC		CALL	GETX		;decimal: divide by 10
 		LD	BC,10
 		CALL	DIV16
 		JR	SETX
@@ -694,8 +695,10 @@ ENTRY		LD	L,A
 		ADD	A,L
 		LD	L,A
 		LD	H,0
+		PUSH	DE		;DE is kept
 		LD	DE,CST
 		ADD	HL,DE
+		POP	DE
 		RET
 
 ; HL = the word at place A.  DE is kept.
@@ -1916,8 +1919,10 @@ HLPUP		LD	A,(HLPI)
 		LD	(HLPX),A
 		RET
 ; E = how far a slide goes: a window of seven, or one with F.
-HSTEP		LD	E,7
+HSTEP		LD	D,A		;A is kept
+		LD	E,7
 		CALL	SHIFTED
+		LD	A,D
 		RET	C
 		LD	E,1
 		RET
@@ -2697,6 +2702,8 @@ UDEC4		INC	IX
 		DEC	A
 		OR	B
 		JR	NZ,UDEC1
+		XOR	A		;ends it; DE stays on the 0
+		LD	(DE),A
 		POP	IX
 		POP	BC
 		RET
@@ -2744,7 +2751,7 @@ HEXDIG		AND	0FH
 		INC	DE
 		RET
 
-BASES		DB	16,10,10,0,8,0,0,0	;each line's digits; 0: none
+BASES		DB	16,10,10,2,8,0,0,0	;each line's digits; 0: none
 
 ;----------------------------------------------------------------------
 ; The tree.  An item: type, where, help, six characters.
@@ -2967,7 +2974,7 @@ LINEHELP	DW	HL_H,HL_U,HL_D,HL_B,HL_O,HL_F,HL_C,HL_Q
 HL_H		DB	"h  HEX",0,"tYPE 0-F",0,"F8 F2 bASE",0,0
 HL_U		DB	"u  unSiGnEd",0,"tYPE 0-9",0,"F8 F2 bASE",0,0
 HL_D		DB	"d  SiGnEd",0,"tYPE 0-9",0,"tHEn nEG",0,"F8 F2 bASE",0,0
-HL_B		DB	"b  binArY",0,"hEY n FLiPS",0,"bit n",0,"F4 F6 PAGE",0,"F8 F2 bASE",0,0
+HL_B		DB	"b  binArY",0,"tYPE 0 1",0,"F4 F6 PAGE",0,"F8 F2 bASE",0,0
 HL_O		DB	"o  oCtAL",0,"bYtE bY bYtE",0,"377 377",0,"F8 F2 bASE",0,0
 HL_F		DB	"F  FLAGS",0,"S 2 h P n C",0,"F8 F2 bASE",0,0
 HL_C		DB	"C  CHAr",0,"LoU bYtE",0,"F8 F2 bASE",0,0

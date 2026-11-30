@@ -21,6 +21,11 @@ On the card, or in x-z80mc: send `calc.hex` with the monitor's `H`, then
 
     x -l z80mc -- -B resources/roms/v15/ZMCV15.HEX
 
+From an SD card: put `calc.hex` on it and run it from the SD menu (`L`,
+then its name), or name it `Z80MC_GO.HEX` and the card runs it at reset.
+Run that way the ROM is switched out, and the program switches it back
+in, as the panel does.
+
 F+E goes back to the monitor, and `G8000` again comes back to the same
 stack.
 
