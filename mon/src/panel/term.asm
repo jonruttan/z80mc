@@ -139,6 +139,19 @@ TDATA		DB	V_BYTE,V_TEXT,V_LINE,V_ENTRY,V_STR,V_CALC,0FFH
 MIRROR		LD	A,(TERMON)
 		OR	A
 		RET	Z
+		LD	A,(VIEW)	;the reader's line goes out whole, once
+		CP	V_READ
+		JR	NZ,MIRRORV
+		LD	A,(MSGON)
+		OR	A
+		JR	NZ,MIRRORV
+		LD	A,(RSHOWN)
+		OR	A
+		RET	NZ
+		INC	A
+		LD	(RSHOWN),A
+		JP	TPARA
+MIRRORV
 		LD	A,(NIB)
 		INC	A
 		JR	Z,MIRROR0
@@ -215,3 +228,40 @@ MIRROR5		RLC	C
 MIRROR6		CALL	VPUT_CHAR
 		DJNZ	MIRROR5
 		RET
+
+; The reader's line, all of it: a terminal has the room.  It is read
+; from the card 63 characters at a time, and then as the reader had it.
+TPARA		LD	HL,(RSKIP)
+		PUSH	HL
+		LD	A,(ROFF)
+		PUSH	AF
+		LD	A,0FFH		;whatever is drawn next is new
+		LD	(LASTOUT+1),A
+		LD	A,0DH
+		CALL	VPUT_CHAR
+		LD	A,0AH
+		CALL	VPUT_CHAR
+		LD	HL,0
+TPARA1		LD	(RSKIP),HL
+		CALL	RLOADS
+		LD	HL,MNAME
+		LD	B,0
+TPARA2		LD	A,(HL)
+		OR	A
+		JR	Z,TPARA3
+		CALL	VPUT_CHAR
+		INC	HL
+		INC	B
+		JR	TPARA2
+TPARA3		LD	A,B
+		CP	LBUF_LEN-1
+		JR	C,TPARA4
+		LD	HL,(RSKIP)
+		LD	DE,LBUF_LEN-1
+		ADD	HL,DE
+		JR	TPARA1
+TPARA4		POP	AF
+		LD	(ROFF),A
+		POP	HL
+		LD	(RSKIP),HL
+		JP	RLOADS
