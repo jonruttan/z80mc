@@ -1,9 +1,10 @@
-# v15jrp: the firmware with the panel
+# v15jrp: the firmware with the panel and the calculator
 
 This is the fork of v15jr (`roms/src/v15jr/`, v1.5.1) that has the panel
 in place of BASIC: a hex editor, disassembler and debugger for the
-keypad and the seven digits, worked from the terminal too. Everything
-else of v1.5.1 is here unchanged. `docs/panel-guide.md` is the user's
+keypad and the seven digits, worked from the terminal too, and with it
+the programmer's calculator (`mon/src/calc`) as one of its views.
+Everything else of v1.5.1 is here unchanged. `docs/panel-guide.md` is the user's
 guide.
 
 ## Build
@@ -31,6 +32,9 @@ options.
 | `panel/` | the panel: `main.asm` and its modules, `panelrom.asm` (the block for the EPROM), `panelrom-bank15.asm`, and `panel.asm` (the program for RAM). Its `README.md` is the short reference |
 | `api.inc` | the addresses the parts meet at, and nothing else: every part INCLUDEs it |
 
+The calculator's block is built from `mon/src/calc/calcrom.asm`, where
+the calculator's own program for RAM is too.
+
 The parts are assembled apart, because their names would clash, and
 joined by `tools/src/hex/hexjoin.awk`, which refuses parts that overlap.
 None uses another's names: they meet only at the addresses in
@@ -45,7 +49,7 @@ next stops the build.
 | 0000-29F5 | the firmware |
 | 29F6-29FF | its table for the panel: where the interrupt keeps the stack pointer, its font, and jumps to the SD card's start and boot |
 | 2A00- | the panel's block. It begins with a table of jumps: three for the firmware, then what another block may call |
-| 6300-7FFF | the calculator's block (`mon/src/calc`), when it is joined |
+| 6300-7FFF | the calculator's block (`mon/src/calc`); `CALC_ORG` in `api.inc` |
 | E900-F4FF | the panel's variables |
 | F500-F9FF | the calculator's variables |
 | FA00-FAFE | the monitor's stack |
