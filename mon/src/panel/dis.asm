@@ -1,6 +1,6 @@
 ; dis.asm -- a Z80 disassembler, for the panel.
 ;
-; DIS0 (DIS, in sys.asm, calls it with the low memory the views see): HL = an address.  Out:
+; DIS: HL = an address.  Out:
 ;	DTXT	the instruction as text, up to a 0: "LD A,(IX+05)", numbers
 ;		in hex without a suffix, JR and DJNZ with where they go
 ;	DLEN	its length
@@ -8,10 +8,18 @@
 ; A DD or FD prefix on an instruction that does not use HL is shown as a
 ; one-byte NOP*, so the next byte decodes on its own.
 ;
-; It needs HEX2 and HEX4 (A, HL in hex at DE; DE moves past).  DE is the
-; place in DTXT throughout.
+; It needs, from whoever INCLUDEs it:
+;	HEX2, HEX4	A, HL in hex at DE; DE moves past
+;	RDHL		A = the byte at HL; HL, BC and DE are kept, the
+;			flags are not.  It is how every byte of the
+;			instruction is read, so the caller decides what
+;			memory that is.
+;	its variables	disvars.asm, INCLUDEd among the caller's own
+; It writes nothing but those variables, so it can be in ROM.  DE is the
+; place in DTXT throughout.  DIS0 is the same entry, by its older name.
 
-DIS0		LD	(DSTART),HL
+DIS0
+DIS		LD	(DSTART),HL
 		LD	(DPC),HL
 		XOR	A
 		LD	(DIX),A
@@ -31,7 +39,7 @@ DIS1		LD	B,'X'
 DIS2		LD	A,B
 		LD	(DIX),A
 		LD	HL,(DPC)	;a prefix on a prefix does nothing
-		LD	A,(HL)
+		CALL	RDHL
 		CP	0DDH
 		JP	Z,DNOPX
 		CP	0FDH
@@ -670,7 +678,7 @@ DPUTS2		EX	(SP),HL
 
 ; The next byte, into A; HL is lost.
 DNEXT		LD	HL,(DPC)
-		LD	A,(HL)
+		CALL	RDHL
 		INC	HL
 		LD	(DPC),HL
 		RET
@@ -732,18 +740,3 @@ T_BLI		DB	"LDI",0,"CPI",0,"INI",0,"OUTI",0
 		DB	"LDD",0,"CPD",0,"IND",0,"OUTD",0
 		DB	"LDIR",0,"CPIR",0,"INIR",0,"OTIR",0
 		DB	"LDDR",0,"CPDR",0,"INDR",0,"OTDR",0
-
-;----------------------------------------------------------------------
-; Variables.
-
-DSTART		DS	2		;the instruction's address
-DPC		DS	2		;the next byte to read
-DOP		DS	1		;the opcode
-DIX		DS	1		;'X' or 'Y' after DD or FD, else 0
-DUSED		DS	1		;the prefix changed something
-DDISP		DS	1		;the offset of (IX+d)
-DHASD		DS	1		;it has been read
-DLEN		DS	1
-DHAS		DS	1
-DTARG		DS	2
-DTXT		DS	24

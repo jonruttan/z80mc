@@ -123,7 +123,7 @@ CBUILD4		LD	(HL),0EDH
 CBUILD5		LD	A,(COP)
 		LD	(HL),A
 		LD	HL,CBUF
-		JP	DIS0
+		JP	DIS
 
 ; Z when DTXT's mnemonic is the one at DE.
 CTOK		LD	HL,DTXT
@@ -915,24 +915,3 @@ S_ED		DB	"Ed"
 L_N		DB	"n "
 L_D		DB	"d "
 L_NN		DB	"nn"
-
-CWAY		DS	1		;CW_TOP, CW_FORMS or CW_OCT
-CRET		DS	1		;the view to go back to
-CGRP		DS	1		;the group,
-CMN		DS	1		;and the mnemonic in it
-CIDX		DS	1		;0 HL, 1 IX, 2 IY
-CPAGE		DS	1		;0 main, 1 CB, 2 ED
-COP		DS	1		;the opcode
-COFF		DS	1		;how far the line is slid
-CMORE		DS	1		;and there is more of it
-CBUF		DS	6		;the instruction's bytes
-CLEN		DS	1		;how many
-COLD		DS	1		;how many the instruction it replaces has
-CPOS		DS	1		;where in CBUF the value being asked for goes
-CPLAN		DS	1		;what is being asked for
-CNV		DS	1		;a jump's value: 1 byte or 2
-FCOUNT		DS	1		;the forms listed,
-FI		DS	1		;the one showing,
-FLIST		DS	2*FL_MAX	;and each one's table and opcode
-CKBUF		DS	16
-CLINE		DS	40

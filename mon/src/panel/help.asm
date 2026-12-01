@@ -712,33 +712,3 @@ S_NOSD		DB	"no Sd",0
 S_NOHLP		DB	"no HLP",0
 S_NOFILE	DB	"no FiLE",0
 S_EMPTY		DB	"EnptY",0
-
-;----------------------------------------------------------------------
-; Variables.
-
-SDOK		DS	1		;the card has been read
-NDOMS		DS	1		;domains found
-DOMS		DS	11*DOMS_MAX	;their file names, as in the directory
-DSEC		DS	4		;the directory sector being read
-DLEFT		DS	2		;entries left
-
-FSIZE		DS	3		;the open file's size
-FSEC		DS	2		;its sector in the ROM's buffer, or FFFF
-SOFF		DS	2		;indexing: the sector's offset in the file
-SLEFT		DS	2		;and the bytes after it
-FPOS		DS	3		;where it is being read
-LSTART		DS	3		;where the last line began
-LIND		DS	1		;its indent
-LANY		DS	1
-LPTR		DS	2
-LBUF		DS	LBUF_LEN	;the last line
-
-NHEADS		DS	1		;headings in the open domain
-HCOUNT		DS	1
-MCHILD		DS	1		;the heading the menu item is, if it is one
-
-; The file block may not cross a page (x-z80mc rom/rom.inc).
-		DS	(100H - ($ & 0FFH)) & 1FH
-HFCB		DS	32
-
-HEADS		DS	HEAD_LEN*HEADS_MAX

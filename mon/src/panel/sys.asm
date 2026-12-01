@@ -14,7 +14,7 @@
 ; views read and write, and what Find searches.  The panel itself, the
 ; debugger and a program it runs stay on the ROM: the panel calls the ROM
 ; for its keys, its display and the card.  A view reaches the RAM by
-; switching it in for a moment with interrupts off (LOWIN, LOWOUT).
+; switching it in for a moment with interrupts off (stubs.asm).
 
 VSET_IO		EQU	00B6H		;C = 1 bit, 2 ACE, 3 both; CY when not fitted
 HW_SETIO	EQU	0FF94H		;which it is now
@@ -30,46 +30,8 @@ ACE_OUT		EQU	0CCH		;the page of RAM
 ;----------------------------------------------------------------------
 ; Low memory as the views are set to see it.
 
-; Switch the RAM in, if the views are set to it.  Interrupts go off until
-; LOWOUT.  The debug view sees what a program runs in: the ROM.
-LOWIN		LD	A,(LOMODE)
-		OR	A
-		RET	Z
-		LD	A,(VIEW)
-		CP	V_DBG
-		RET	Z
-		DI
-		LD	A,1
-		OUT	(RAMROM),A
-		RET
-
-; And the ROM back.  AF is kept.
-LOWOUT		PUSH	AF
-		LD	A,(LOMODE)
-		OR	A
-		JR	Z,LOWOUT1
-		XOR	A
-		OUT	(RAMROM),A
-		EI
-LOWOUT1		POP	AF
-		RET
-
-; A = the byte at HL, as the views see it.
-RDHL		CALL	LOWIN
-		LD	A,(HL)
-		JP	LOWOUT
-
-; The byte at HL = A, likewise.
-WRHL		PUSH	AF
-		CALL	LOWIN
-		POP	AF
-		LD	(HL),A
-		JP	LOWOUT
-
-; The instruction at HL, likewise.
-DIS		CALL	LOWIN
-		CALL	DIS0
-		JP	LOWOUT
+; A view reaches the low RAM through the stubs (stubs.asm: RDHL, WRHL,
+; LDIRV, LDDRV), which run from high RAM since they switch the ROM out.
 
 ; Z when there is no SIO board; it says so.
 NEEDSIO		LD	A,(HW_LIST)
@@ -254,7 +216,3 @@ HARD		DI
 
 S_NOSIO		DB	"no Sio",0
 S_NOTHERE	DB	"not FIt",0
-
-LOMODE		DS	1		;the views see: 0 the ROM, 1 the RAM
-LOPAGE		DS	1		;and which page of it
-BEEPON		DS	1		;1: the key beep sounds
