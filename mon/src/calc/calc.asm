@@ -17,6 +17,8 @@
 ; calccore.asm is the core alone, with noreal.asm and nohelp.asm.
 ;======================================================================
 
+CALCROM		EQU	0
+
 		INCLUDE	"core.asm"
 		INCLUDE	"realmod.asm"
 		INCLUDE	"help.asm"

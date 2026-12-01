@@ -7,6 +7,8 @@
 ;	x -l asm -- -C Z80 -o calccore.hex calccore.asm
 ;======================================================================
 
+CALCROM		EQU	0
+
 		INCLUDE	"core.asm"
 		INCLUDE	"noreal.asm"
 		INCLUDE	"nohelp.asm"
