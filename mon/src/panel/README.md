@@ -1,8 +1,8 @@
 # panel
 
 `docs/panel-guide.md` is the user's guide: how to start the panel, a first
-session, and every view, message and key. This file is the short
-reference.
+session, and every view, message and key. `docs/panel-card.md` is a
+quick-reference card of the keys. This file is the short reference.
 
 The front panel as a hex editor: the keypad and the seven digits, run
 from the v1.5 monitor. It takes the keys and the display from the
