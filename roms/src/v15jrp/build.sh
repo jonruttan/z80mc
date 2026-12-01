@@ -1,10 +1,12 @@
 #!/bin/sh
-# build.sh -- build v15jrp, the firmware with the panel, into out/.
+# build.sh -- build v15jrp, the firmware with the panel and the
+# calculator, into out/.
 #
 #	sh build.sh
 #
 # It makes, with asmx (ASM=... names another):
-#	out/v15jrp.hex	the EPROM: the firmware and the panel, joined
+#	out/v15jrp.hex	the EPROM: the firmware, the panel and the
+#			calculator, joined
 #	out/V15JRP.BIN	the same to run from RAM bank 15 (sdtools' fw)
 #	out/PANEL.HEX	the panel as a program for RAM, for any v1.5
 #	out/*.HLP *.HIX HELP.IDX	the handbook, for the SD card
@@ -37,16 +39,24 @@ sym() {
 	awk -v n="$2" '{ for (i = 1; i < NF; i++) if ($i == n && $(i+1) ~ /^[0-9A-F][0-9A-F][0-9A-F][0-9A-F]$/) { print $(i+1); exit } }' "$1"
 }
 
+calc=../../../mon/src/calc
+
 as firmware v15jrp.asm firmware.hex
 as panel panelrom.asm panelrom.hex
-awk -f "$top/tools/src/hex/hexjoin.awk" "$out/firmware.hex" "$out/panelrom.hex" > "$out/v15jrp.hex"
+as $calc calcrom.asm calcrom.hex
+awk -f "$top/tools/src/hex/hexjoin.awk" "$out/firmware.hex" "$out/panelrom.hex" "$out/calcrom.hex" > "$out/v15jrp.hex"
 
-# asmx writes a binary without padding, so the panel's goes in at its
-# place in the firmware's.
+# asmx writes a binary without padding, so the panel's and the
+# calculator's go in at their places in the firmware's, which api.inc
+# gives: the listing has them.
+porg=$(sym "$out/panelrom.lst" PNL_ORG)
+corg=$(sym "$out/panelrom.lst" CALC_ORG)
 as firmware v15jrp-bank15.asm firmware-bank15.bin -b 0-7FFFH
-as panel panelrom-bank15.asm panelrom-bank15.bin -b 2A00H-7FFFH
+as panel panelrom-bank15.asm panelrom-bank15.bin -b "${porg}H-7FFFH"
+as $calc calcrom.asm calcrom.bin -b "${corg}H-7FFFH"
 cp "$out/firmware-bank15.bin" "$out/V15JRP.BIN"
-dd if="$out/panelrom-bank15.bin" of="$out/V15JRP.BIN" bs=1 seek=10752 conv=notrunc 2>/dev/null
+dd if="$out/panelrom-bank15.bin" of="$out/V15JRP.BIN" bs=1 seek=$((0x$porg)) conv=notrunc 2>/dev/null
+dd if="$out/calcrom.bin" of="$out/V15JRP.BIN" bs=1 seek=$((0x$corg)) conv=notrunc 2>/dev/null
 
 as panel panel.asm PANEL.HEX
 
@@ -54,19 +64,24 @@ awk -v splitdir="$out" -f "$top/tools/src/hlp/md2hlp.awk" "$top"/docs/handbook/0
 
 fwend=$(sym "$out/firmware.lst" FWP_END)
 fwtab=$(sym "$out/firmware.lst" FW_SPSAVE)
-porg=$(sym "$out/panelrom.lst" PNL_ORG)
 pend=$(sym "$out/panelrom.lst" CODEEND)
-corg=$(sym "$out/panelrom.lst" CALC_ORG)
+cend=$(sym "$out/calcrom.lst" CALC_END)
+# The calculator's RAM ends after its undo snapshots, which have no label.
+cundo=$(sym "$out/calcrom.lst" UNDOS)
+cun=$(sym "$out/calcrom.lst" UNDO_N)
+csn=$(sym "$out/calcrom.lst" SNAPLEN)
+cvend=$(printf '%04X' $((0x$cundo + 0x$cun * 0x$csn)))
 vbase=$(sym "$out/panelrom.lst" VARBASE)
 vend=$(sym "$out/panelrom.lst" VAREND)
 cvars=$(sym "$out/panelrom.lst" CALC_VARS)
-awk -v fe="$fwend" -v ft="$fwtab" -v po="$porg" -v pe="$pend" -v co="$corg" -v vb="$vbase" -v ve="$vend" -v cv="$cvars" '
+awk -v fe="$fwend" -v ft="$fwtab" -v po="$porg" -v pe="$pend" -v co="$corg" -v vb="$vbase" -v ve="$vend" -v cv="$cvars" -v ce="$cend" -v cve="$cvend" '
 function h(s,   i, n, c) { n = 0; for (i = 1; i <= length(s); i++) { c = index("0123456789ABCDEF", substr(s, i, 1)) - 1; n = n * 16 + c }; return n }
 BEGIN {
 	printf "v15jrp\n"
 	printf "  firmware    0000-%04X  %5d bytes, %4d free below its table for the panel at %s\n", h(fe) - 1, h(fe), h(ft) - h(fe), ft
 	printf "  panel       %s-%04X  %5d bytes, %4d free below the calculator\n", po, h(pe) - 1, h(pe) - h(po), h(co) - h(pe)
-	printf "  calculator  %s-7FFF  %5d bytes of room (not in this build)\n", co, 32768 - h(co)
-	printf "  panel RAM   %s-%04X  %5d bytes, %4d free below the calculator RAM at %s\n", vb, h(ve) - 1, h(ve) - h(vb), h(cv) - h(ve), cv
+	printf "  calculator  %s-%04X  %5d bytes, %4d free below 8000\n", co, h(ce) - 1, h(ce) - h(co), 32768 - h(ce)
+	printf "  panel RAM   %s-%04X  %5d bytes, %4d free below the calculator RAM\n", vb, h(ve) - 1, h(ve) - h(vb), h(cv) - h(ve)
+	printf "  calc RAM    %s-%04X  %5d bytes, %4d free below the stack at FA00\n", cv, h(cve) - 1, h(cve) - h(cv), 64000 - h(cve)
 }'
 echo "built in $out"

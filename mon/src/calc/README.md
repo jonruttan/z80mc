@@ -70,7 +70,7 @@ from this folder:
 
 and joined after the firmware and the panel with `hexjoin.awk`; for
 the bank-15 image, `-b` from `CALC_ORG` to 7FFFH makes the binary that
-goes in at `CALC_ORG`. `roms/src/v15jrp/build.sh` does not join it yet.
+goes in at `CALC_ORG`. `roms/src/v15jrp/build.sh` builds it and joins it into both images.
 
 Where it lies is `CALC_ORG` and `CALC_VARS` in `api.inc`, which the
 panel moves as it grows; in the listing, `CALC_END` is where the block
