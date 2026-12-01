@@ -94,11 +94,41 @@ UNDO_MAX	EQU	64		;changes kept for undo; a power of two
 VARBASE		EQU	0E900H		;E900-F4FF is the panel's; the calculator's follows
 
 		IF	ROMBUILD
-; In the firmware the block begins with its two entries: PINIT once
-; after a reset, PPOLL whenever the firmware is waiting for a character.
-; Both return; the panel has no loop of its own there.
-		JP	PINIT
-		JP	PPOLL
+; In the firmware the block begins with its three entries, and the panel
+; has no loop of its own: the firmware's own front-panel monitor has the
+; keypad after a reset, and one of its keys opens the panel.
+;	PRESET	after a reset: the panel is off
+;	PTURN	whenever the firmware is waiting for a character: one turn
+;		of the panel, if it is on
+;	PASK	the monitor's key: turn it on (it starts at the next turn,
+;		since the key comes in an interrupt)
+; SYS, End in the menu goes back to the monitor by a soft reset.
+		JP	PRESET
+		JP	PTURN
+		JP	PASK
+
+P_OFF		EQU	0
+P_ASKED		EQU	1
+P_ON		EQU	2
+
+PRESET		XOR	A
+		LD	(PSTATE),A
+		RET
+PASK		LD	A,(PSTATE)
+		OR	A
+		RET	NZ
+		INC	A
+		LD	(PSTATE),A
+		RET
+PTURN		LD	A,(PSTATE)
+		OR	A
+		RET	Z
+		CP	P_ON
+		JR	Z,PPOLL
+		LD	A,P_ON
+		LD	(PSTATE),A
+		CALL	PINIT
+		JR	PPOLL
 		ELSE
 START		LD	SP,STACK
 		CALL	PINIT

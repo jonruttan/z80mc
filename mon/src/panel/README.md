@@ -22,8 +22,10 @@ file, and a listing:
 
 `main.asm` is the panel; `panel.asm` builds it as this program for RAM
 at 8000. `panelrom.asm` builds the same code as a block for the
-firmware's EPROM, where it takes the place of BASIC and the firmware
-gives it the front panel at every reset (`docs/layout.md`, `v15jrp`):
+firmware's EPROM, where it takes the place of BASIC. There the
+firmware's own front-panel monitor has the keypad after a reset, and its
+C key opens the panel; SYS, End in the menu goes back to the monitor
+(`docs/layout.md`, `v15jrp`):
 
     asmx -e -w -C Z80 -o panelrom.hex panelrom.asm
 
