@@ -99,6 +99,11 @@ LPTR		DS	2
 LSKIP		DS	2		;characters of the line still to leave out
 LLEN		DS	2		;its length so far
 LFIRST		DS	1		;its first character
+DEXT		DS	2		;the extension the list of files is of
+HXSP		DS	2		;load.asm: the stack to leave by,
+HXSTART		DS	2		;where the program starts,
+HXSET		DS	1		;whether that is known yet,
+HXSUM		DS	1		;and the record's sum
 LBUF		DS	LBUF_LEN	;the last line
 
 NHEADS		DS	1		;headings in the open domain

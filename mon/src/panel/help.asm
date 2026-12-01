@@ -98,7 +98,12 @@ INITPAT		DB	21H,0AH,0FFH,06H,39H,0CDH
 ; The domains: the .HLP files in the root directory, in name order.
 ; Z when there are none (and it has said why).
 
-HDOMS		CALL	SAY_READ
+HDOMS		LD	HL,S_HLP
+		JR	HDOMSX
+; The same for the .HEX files (load.asm).
+HEXDOMS		LD	HL,S_HEX
+HDOMSX		LD	(DEXT),HL
+		CALL	SAY_READ
 		CALL	SDREADY
 		JR	NC,HDOMS0
 		LD	HL,S_NOSD
@@ -138,7 +143,7 @@ HDOMS2		LD	A,(HL)
 		PUSH	HL
 		LD	DE,8
 		ADD	HL,DE
-		LD	DE,S_HLP
+		LD	DE,(DEXT)
 		LD	B,3
 HDOMS3		LD	A,(DE)
 		CP	(HL)
@@ -188,8 +193,14 @@ HDOMS6		CALL	DOMSORT
 		LD	A,(NDOMS)
 		OR	A
 		RET	NZ
+		LD	HL,(DEXT)
+		LD	DE,S_HLP
+		OR	A
+		SBC	HL,DE
 		LD	HL,S_NOHLP
-		CALL	SAYQ
+		JR	Z,HDOMS7
+		LD	HL,S_NOHEX
+HDOMS7		CALL	SAYQ
 		XOR	A
 		RET
 

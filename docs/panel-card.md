@@ -122,7 +122,7 @@ Edit   bYtE AScii LinES diS Goto undo inSt rAnGE
 rAnGE  From to FiLL coPY diFF SuM
 Find   bYtE StrinG AGAin
 run    Go dEbuG HErE trAcE SPY bPtS
-SYS    Lo PAGE Port bAud bEEP boot rESEt End
+SYS    Lo PAGE Port bAud bEEP LoAd boot rESEt End
 HELP   the .HLP files on the SD card
 ```
 

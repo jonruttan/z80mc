@@ -859,6 +859,8 @@ K_SUB		EQU	1
 K_HELP		EQU	2
 K_SET		EQU	3
 LV_SET		EQU	3
+K_HEX		EQU	4		;the card's .HEX files (load.asm)
+LV_HEX		EQU	4
 HELP_I		EQU	4		;HELP's place in M_TOP
 ITEM_LEN	EQU	9
 LEVEL_LEN	EQU	4
@@ -948,7 +950,7 @@ MLOOK		XOR	A
 		LD	A,(LK)
 		LD	HL,MLOOKS
 		JP	JUMPTAB
-MLOOKS		DW	MLLIST,MLDOMS,MLNODE,MLSET
+MLOOKS		DW	MLLIST,MLDOMS,MLNODE,MLSET,MLHEX
 
 ; A setting's values (sys.asm): the list is as long as it has values,
 ; and each is named by the setting.
@@ -982,12 +984,15 @@ MLLIST1		LD	(MKIDS),A
 		LD	(DE),A
 		RET
 
-MLDOMS		LD	A,(NDOMS)
+MLDOMS		LD	A,1
+MLDOMS1		LD	(MKIDS),A
+		LD	A,(NDOMS)
 		LD	(MCOUNT),A
-		LD	A,1
-		LD	(MKIDS),A
 		LD	A,(LI)
 		JP	DOMNAME
+; A .HEX file: nothing under it.
+MLHEX		XOR	A
+		JR	MLDOMS1
 
 MLNODE		LD	A,(LP)
 		LD	C,0FFH
@@ -1078,7 +1083,7 @@ MIN		LD	A,(LK)
 		LD	A,(LK)
 		LD	HL,MINS
 		JP	JUMPTAB
-MINS		DW	MILIST,MIDOMS,MINODE,MINONE
+MINS		DW	MILIST,MIDOMS,MINODE,MINONE,MINONE
 MINONE		RET
 
 MILIST		CALL	MITEM
@@ -1091,7 +1096,13 @@ MILIST		CALL	MITEM
 		JR	Z,MIHELP
 		CP	K_SET
 		JR	Z,MISET
+		CP	K_HEX
+		JR	Z,MIHEX
 		LD	A,LV_LIST
+		JP	MPUSH
+MIHEX		CALL	HEXDOMS		;Z when there are none
+		JP	Z,MLOOK
+		LD	A,LV_HEX
 		JP	MPUSH
 ; A setting: its values, on the one it has now.
 MISET		PUSH	DE
@@ -1301,6 +1312,8 @@ MDO		LD	A,(LK)
 		JP	Z,MDODOM
 		CP	LV_SET
 		JR	Z,MSETDO
+		CP	LV_HEX
+		JP	Z,MHEXDO
 		CALL	MITEM
 		LD	A,(HL)
 		CP	K_DO
@@ -1943,7 +1956,7 @@ M_TOP		DB	5
 		DW	0
 		DB	"HELP  "
 
-M_SYS		DB	8
+M_SYS		DB	9
 		DB	K_SET
 		DW	SET_LO
 		DB	"Lo    "
@@ -1959,6 +1972,9 @@ M_SYS		DB	8
 		DB	K_SET
 		DW	SET_BEEP
 		DB	"bEEP  "
+		DB	K_HEX
+		DW	0
+		DB	"LoAd  "
 		DB	K_DO
 		DW	SDBOOT
 		DB	"boot  "
@@ -2076,6 +2092,7 @@ L_AD		DB	"Ad"
 		INCLUDE	"range.asm"
 		INCLUDE	"choose.asm"
 		INCLUDE	"term.asm"
+		INCLUDE	"load.asm"
 		INCLUDE	"stubs.asm"
 
 ; The firmware's font, ASCII 20-7F (ZMCV15.ASM 7070), bits 0-6 the
@@ -2090,7 +2107,11 @@ FONT		DB	080H,086H,08CH,0BCH,0D5H,0A8H,0A9H,084H,097H,0D9H,094H,0A6H,0C1H,0A0H,0
 ;----------------------------------------------------------------------
 ; Variables: after the code, or in RAM of their own.
 
+CODEEND
 		IF	ROMBUILD
+		IF	(CODEEND-1) / CALC_ORG
+		ERROR	the panel's block runs into the calculator's (api.inc, CALC_ORG)
+		ENDIF
 		ORG	VARBASE
 		ENDIF
 		INCLUDE	"vars.asm"
@@ -2103,6 +2124,7 @@ WRHL		EQU	STUBRAM + (WRHL_S - STUBSRC)
 LDIRV		EQU	STUBRAM + (LDIRV_S - STUBSRC)
 LDDRV		EQU	STUBRAM + (LDDRV_S - STUBSRC)
 SGO		EQU	STUBRAM + (SGO_S - STUBSRC)
+HGO		EQU	STUBRAM + (HGO_S - STUBSRC)
 
 VAREND
 

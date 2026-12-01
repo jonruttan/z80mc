@@ -16,7 +16,8 @@
 
 PNL_ORG		EQU	2A00H		;the panel's block: where BASIC was
 PNL_VARS	EQU	0E900H		;its variables, to F4FF
-CALC_ORG	EQU	6000H		;the calculator's block
+CALC_ORG	EQU	6200H		;the calculator's block: the panel's ends below it,
+					;which main.asm checks
 CALC_VARS	EQU	0F500H		;its variables, to F9FF
 					;FA00-FAFE is the monitor's stack
 

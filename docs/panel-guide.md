@@ -418,7 +418,7 @@ value it has now. D or 5 on another value sets it.
     run
       Go  dEbuG  HErE  trAcE  SPY  bPtS
     SYS
-      Lo  PAGE  Port  bAud  bEEP  boot  rESEt  End
+      Lo  PAGE  Port  bAud  bEEP  LoAd  boot  rESEt  End
     HELP
       one item for each .HLP file on the card
 
@@ -656,6 +656,7 @@ Menu: SYS. A setting opens on the value it has now.
 | Port | the console: `bit` (the bit-banged line), `AcE`, or `both` |
 | bAud | the ACE's speed, `1200` to `115200` |
 | bEEP | the key beep, `on` or `oFF` |
+| LoAd | load a program from the SD card: see below |
 | boot | start the SD card, as the monitor's S command does |
 | rESEt | a hard reset |
 | End | back to the monitor, as F+E does |
@@ -679,6 +680,28 @@ There, Lo on `roM` shows the EPROM in the socket, not the firmware that
 is running.
 
 **bEEP off** cuts each beep short; it may still click.
+
+**LoAd** lists every `.HEX` file in the SD card's root directory, by
+name. `8` and `2` move through them; `D` or `5` loads the one showing.
+It says `LoAd` while it reads and `LoAdEd` when it is in memory, and
+then offers two things:
+
+| | |
+|---|---|
+| `run` | start the program, as typing its name at the firmware's SD menu does. The panel is left behind |
+| `Look` | stay in the panel, in the code view at the program's first address, to read it or debug it |
+
+`B` instead goes back to the list with the program still loaded.
+
+The file is written into memory as the views see it, and only where a
+fill may write. So a program for low memory needs Lo set to `rAM`
+first; otherwise the load stops and says `in roM`. A file that would
+land on the panel says `PAnEL`, one on the firmware's memory `SYS rAM`,
+and a damaged file `HEX Err`. A load that stops part way leaves what
+it had already written.
+
+This is the panel's own reader, so it works in the firmware build and
+in `PANEL.HEX` on the stock firmware alike.
 
 ## 12. HELP
 
@@ -772,6 +795,9 @@ list, so the other pages are one step away.
 | `rEt` | the program returned |
 | `chAnGEd` | SPY: the byte changed |
 | `SP Err` | the program's stack is not in RAM |
+| `LoAd` `LoAdEd` | reading a .HEX file; it is in memory |
+| `HEX Err` | a .HEX file's record is damaged, or it has none |
+| `no HEX` | no .HEX files on the card |
 | `no FP` | no front panel board: the debugger cannot step or run |
 | `no StEP` | the step could not be timed |
 | `rEAd` | reading the SD card |

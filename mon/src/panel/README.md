@@ -44,7 +44,7 @@ disassembler), the panel's variables that others use, at fixed places
 (the display's text and lamps, the address, the view), and the start of
 the calculator's block. It is EQUs only, so any block may INCLUDE it,
 and the panel checks them against itself when it is assembled. A block
-at 6000 that begins `ZC` is the calculator: C then goes round to it
+at 6200 that begins `ZC` is the calculator: C then goes round to it
 after the debug view (`cALc`), its keys and its display go to that
 block, and F+C there comes back to the byte view. With no such block
 the views go round as before.
@@ -200,6 +200,13 @@ with the lower-right segment lit when the item has a sub-menu.
   - Port: the console: bit (the bit-banged line), AcE, or both
   - bAud: the ACE's speed, 1200 to 115200
   - bEEP: the key beep, on or oFF
+  - LoAd: every `NAME.HEX` in the SD card's root directory (`load.asm`).
+    D or 5 on one loads it, then asks: `run` starts it as the firmware's
+    SD menu does, with the RAM at 0000 and the panel left behind; `Look`
+    goes to where it starts, in the code view. It is written as the
+    views see memory and only where a fill may write, so a file for low
+    memory wants Lo on rAM; otherwise it says why (`in roM`, `PAnEL`,
+    `SYS rAM`). `HEX Err` is a record that does not add up.
   - boot: start the SD card, as the monitor's S does
   - rESEt: a hard reset
   - End: back to the monitor, as F+E does
