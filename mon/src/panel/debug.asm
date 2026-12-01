@@ -51,13 +51,21 @@ W_STEP		EQU	0		;why the program stopped
 W_BP		EQU	1
 W_KEY		EQU	2
 W_RET		EQU	3
+RUNLIVE		EQU	5AH		;in SOFT_RST_FLAG while a program runs
 
 ;----------------------------------------------------------------------
 ; Setting up.
 
 ; At the panel's start: no breakpoints, a stack for the program, PC at
 ; the editor's start.
-DINIT		LD	HL,(BPSIG)	;breakpoints left in a program that never
+DINIT		LD	HL,(UIVEC)	;the key hook left by a run that a reset
+		LD	DE,KEYHOOK	;ended: take it off
+		OR	A
+		SBC	HL,DE
+		JR	NZ,DINIT0
+		LD	HL,(OLDUI)
+		LD	(UIVEC),HL
+DINIT0		LD	HL,(BPSIG)	;breakpoints left in a program that never
 		LD	DE,BP_SIG	;came back: take them out
 		OR	A
 		SBC	HL,DE
@@ -67,6 +75,8 @@ DINIT		LD	HL,(BPSIG)	;breakpoints left in a program that never
 		XOR	A
 		LD	(CALOK),A
 		LD	(PHASE),A
+		LD	(RQUIET),A
+		LD	(HOOKED),A
 		LD	HL,BPS
 		LD	B,BP_LEN*(BP_N+1)
 DINIT1		LD	(HL),A
@@ -96,7 +106,7 @@ DSTACK		LD	HL,USTK+USTK_N-2
 		LD	(HL),D
 		DEC	HL
 		LD	(RSSP),HL
-		RET
+		JP	SNAP		;so the registers open on PC until a step
 SPPAT		DB	0CBH,0C6H,0EDH,73H
 
 ; HL = where the C bytes at DE first are in the ROM; CY when nowhere.
@@ -240,7 +250,15 @@ SAVEALL		LD	(RSHL),HL
 		PUSH	IY
 		PUSH	IX
 		LD	SP,(PSP)
-		LD	HL,(OLDVEC)
+		LD	A,(HOOKED)	;the key hook comes off before interrupts
+		OR	A		;go back on: from here on it is the panel
+		JR	Z,SAVEALL1	;that would be stopped, not the program
+		XOR	A
+		LD	(HOOKED),A
+		LD	(SOFT_RST_FLAG),A
+		LD	HL,(OLDUI)
+		LD	(UIVEC),HL
+SAVEALL1	LD	HL,(OLDVEC)
 		LD	(INT_VEC),HL
 		EI
 		RET
@@ -407,20 +425,19 @@ DREADY1		CALL	DCAL
 RUN		LD	DE,(RPC)	;on a breakpoint: step off it first
 		CALL	BPANY
 		CALL	Z,STEPI
+		LD	A,(RQUIET)	;a call run from a trace: no waiting for
+		OR	A		;keys, which would lose the one that stops it
+		JR	NZ,RUN0
 		CALL	KEYSUP
 		LD	HL,S_RUN
 		LD	DE,100
 		CALL	SAY
 		CALL	DRAW
-		LD	HL,LED_ANBAR
+RUN0		LD	HL,LED_ANBAR
 		SET	AN_RUN,(HL)
 		CALL	BPIN
 		CALL	RUNGO
 		CALL	BPOUT
-		DI
-		LD	HL,(OLDUI)
-		LD	(UIVEC),HL
-		EI
 		XOR	A
 		LD	(BPS+BP_N*BP_LEN),A ;step over's is used up
 		LD	A,(WHY)
@@ -429,7 +446,10 @@ RUN		LD	DE,(RPC)	;on a breakpoint: step off it first
 		CALL	DSTACK		;it returned: a fresh stack, and where it began
 		LD	HL,(DBEGIN)
 		LD	(RPC),HL
-RUN1		JP	KEYSUP
+RUN1		LD	A,(RQUIET)
+		OR	A
+		RET	NZ
+		JP	KEYSUP
 
 RUNGO		LD	(PSP),SP
 		DI
@@ -443,6 +463,10 @@ RUNGO		LD	(PSP),SP
 		JR	Z,RUNGO1	;the ROM's place not found: no stopping by key
 		LD	HL,KEYHOOK
 		LD	(UIVEC),HL
+		LD	A,1
+		LD	(HOOKED),A
+		LD	A,RUNLIVE	;a reset puts its own reason here, so the
+		LD	(SOFT_RST_FLAG),A ;hook can tell a run from what is left of one
 RUNGO1		JP	RESTGO
 
 ; A breakpoint's CALL comes here: its return address is 3 past it.
@@ -481,7 +505,18 @@ STOPPED		LD	(WHY),A
 ; From the ROM's timer interrupt, while the program runs: a key down
 ; stops it, by changing where the interrupt returns to.  HL and AF are
 ; free (ZMCV15.ASM 4267, 4015).
-KEYHOOK		LD	A,(KEYSCAN)
+;
+; A reset leaves UIVEC as it finds it, so after a run that a reset ended
+; this is still called, from the monitor, with nothing of the run left.
+; RUNGO puts RUNLIVE in the reset's own SOFT_RST_FLAG, which every reset
+; writes over; without it there this lets go and does nothing.
+KEYHOOK		LD	A,(SOFT_RST_FLAG)
+		CP	RUNLIVE
+		JR	Z,KEYHOOK1
+		LD	HL,(OLDUI)	;the run ended in a reset, which does not
+		LD	(UIVEC),HL	;put UIVEC back (ZMCV15.ASM 612, 673): let go
+		RET
+KEYHOOK1	LD	A,(KEYSCAN)
 		OR	A
 		RET	Z
 		PUSH	DE
@@ -887,9 +922,16 @@ TRACE1		LD	HL,(RPC)	;what is about to run, for the tests
 		LD	A,H
 		CP	80H
 		JR	C,TRACE1A
+		LD	A,1
+		LD	(RQUIET),A
 		CALL	RUNTO
-		JP	NZ,DWHY
-		JR	TRACE1B
+		PUSH	AF
+		XOR	A
+		LD	(RQUIET),A
+		POP	AF
+		JR	Z,TRACE1B
+		CALL	KEYSUP		;stopped on the way: by a key, most likely
+		JP	DWHY
 TRACE1A		CALL	STEPI
 TRACE1B		CALL	DSYNC
 		CALL	DRAW
@@ -1350,7 +1392,8 @@ STEPP		DS	1		;and 0 to 15 more
 PHASE		DS	1		;DCAL: turns before the HALT
 PSP		DS	2		;the panel's stack while the program runs
 OLDVEC		DS	2		;the ROM's interrupt vector
-OLDUI		DS	2		;and its UIVEC
+OLDUI		DS	2		;and its UIVEC,
+HOOKED		DS	1		;while KEYHOOK is in its place
 SPSAVEP		DS	2		;where the ROM keeps the interrupted SP, or 0
 OLDHL		DS	2
 TMPHL		DS	2
@@ -1368,6 +1411,7 @@ TOP2		DS	1
 TSP		DS	2		;and SP before it
 TDEPTH		DS	1		;calls gone into
 TFAST		DS	1		;calls are run, not traced
+RQUIET		DS	1		;RUN is for a trace: it shows nothing and waits for no keys
 TNEXT		DS	2		;where step over is going
 WADDR		DS	2		;the byte watched
 WOLD		DS	1		;and what it was

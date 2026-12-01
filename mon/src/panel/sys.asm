@@ -19,6 +19,7 @@
 VSET_IO		EQU	00B6H		;C = 1 bit, 2 ACE, 3 both; CY when not fitted
 HW_SETIO	EQU	0FF94H		;which it is now
 ACE_BAUD	EQU	0FF8FH		;the ACE's divisor: 12 is 9600
+FILENAME	EQU	0FF43H		;the file the SD start runs: name (8), type (3)
 READ_RAMROM	EQU	0FFDBH		;the monitor's: bit 0 RAM, bits 1-4 the page
 ACE_DATA	EQU	0C8H
 ACE_BAUD0	EQU	0C8H
@@ -232,6 +233,10 @@ SDBOOT		LD	DE,BOOTPAT
 		LD	HL,S_NOTHERE
 		JP	SAYQ
 SDBOOT1		PUSH	HL
+		LD	HL,BOOTNAME	;the file it runs is the one last opened,
+		LD	DE,FILENAME	;which HELP changes: put the ROM's own back
+		LD	BC,11		;(ZMCV15.ASM 871-874)
+		LDIR
 		LD	A,1		;the keys and the display back to the ROM
 		CALL	VLED_UPDATE
 		POP	HL
@@ -239,6 +244,7 @@ SDBOOT1		PUSH	HL
 		PUSH	DE
 		JP	(HL)
 BOOTPAT		DB	0F3H,21H,38H,00H,11H,38H,00H,01H
+BOOTNAME	DB	"Z80MC_GOHEX"
 
 ; A hard reset: 0000 with no reason given (ZMCV15.ASM 571-579).
 HARD		DI
