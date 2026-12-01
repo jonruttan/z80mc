@@ -3,8 +3,8 @@
 ;File: ZMCv15.asm, built by v15jr.asm (the EPROM) or v15jr-bank15.asm (RAM bank 15)
 ;
 ;FWPANEL, which the including file also sets, is 0 for the firmware as it was.  1 leaves BASIC
-;out and gives the front panel to the panel (mon/src/panel), which is assembled on its own and
-;joined to this image: see FWP_INIT.
+;out and makes the C key of the front panel open the panel (mon/src/panel), which is assembled
+;on its own and joined to this image: see FWP_INIT.
 ;
 ;FWBANK, which the including file sets, is 0 for the EPROM.  1 to 15 builds the firmware to be
 ;run from that bank of the SIO board's RAM in place of the EPROM, for testing without a burn:
@@ -863,7 +863,7 @@ WB_NOT_STEP
 
 
 	IF	FWPANEL
-		CALL	FWP_INIT	;The panel takes the keypad and the display
+		CALL	FWP_INIT	;The panel is off until the C key asks for it
 	ENDIF
 
 		LD	A,(RC_TYPE)	;Auto boot option for cold start or RESET only
@@ -4377,7 +4377,11 @@ IMON_TBL	DW	ICMD0		;0 = Display Register
 		DW	IRAMROMBANK	;ICMD9
 		DW	ICMDA		;A = Advance Element
 		DW	ICMDB		;B = Backup Element
+	IF	FWPANEL
+		DW	ICMDC_P		;C = the panel
+	ELSE
 		DW	IKEY_DONE	;ICMDC
+	ENDIF
 		DW	ICMDD		;D = Alter Element
 		DW	ICMDE		;E = Display Memory
 		DW	IKEY_DONE	;ICMDF
@@ -7159,16 +7163,17 @@ LED_FONT DB	%10000000, %10000110, %10001100, %10111100, %11010101, %10101000, %1
 	IF	FWPANEL
 ;The panel (mon/src/panel) lies where BASIC did, assembled on its own by
 ;panelrom.asm at PANELROM and joined to this image afterwards.  It begins
-;with two jumps: its start, and one turn of it.  It is only for a card
-;with the front panel board.
+;with three jumps: off (after a reset), one turn of it, and on (the C key
+;of this monitor's keypad).  It is only for a card with the front panel
+;board.
 PANELROM	EQU	0x2A00
 
 GO_BASIC	JP	MAIN_MENU	;BASIC is not in this build
 
-FWP_INIT	LD	A,(HW_LIST)
-		RRCA
-		RET	NC		;No front panel
-		JP	PANELROM
+FWP_INIT	JP	PANELROM	;After a reset the panel is off: this monitor has the keypad
+
+ICMDC_P		CALL	PANELROM+6	;The C key: the panel takes the keypad and the display
+		JP	IKEY_DONE	;from its next turn, until a reset
 
 FWP_POLL	LD	A,(HW_LIST)
 		RRCA

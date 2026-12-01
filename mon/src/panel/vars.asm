@@ -6,6 +6,7 @@
 ;----------------------------------------------------------------------
 ; panel.asm
 
+PSTATE		DS	1		;in the firmware: P_OFF, P_ASKED or P_ON
 VIEW		DS	1		;V_BYTE, V_MENU, V_ENTRY, V_CODE or V_READ
 ADDR		DS	2		;the address being looked at
 NIB		DS	1		;the high digit typed, or FF

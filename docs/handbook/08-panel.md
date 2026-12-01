@@ -10,6 +10,10 @@ same things at more length.
 ```panel
 HEX EDITOR
 AND DEBUGGER
+IN FIRMWARE:
+C OPENS IT
+SYS END
+LEAVES IT
 7 = HELP ON
 THIS VIEW
 F7 WHERE
