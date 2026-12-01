@@ -7,6 +7,7 @@
 ; the same thing as a block for the firmware's EPROM.
 
 ROMBUILD	EQU	0
+FWBANK		EQU	0
 
 		ORG	8000H
 		INCLUDE	"main.asm"

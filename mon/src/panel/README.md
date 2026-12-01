@@ -27,6 +27,9 @@ gives it the front panel at every reset (`docs/layout.md`, `v15jrp`):
 
     asmx -e -w -C Z80 -o panelrom.hex panelrom.asm
 
+`panelrom-bank15.asm` is that block for a firmware run from RAM bank 15,
+to try it without burning an EPROM.
+
 ## Run
 
 On the card, or in x-z80mc: send `panel.hex` with the monitor's `H`, then

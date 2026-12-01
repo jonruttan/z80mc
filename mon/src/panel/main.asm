@@ -87,6 +87,9 @@ UNDO_MAX	EQU	64		;changes kept for undo; a power of two
 ;			after it
 ;	panelrom.asm	ROMBUILD 1: a block for the firmware's EPROM, its
 ;			variables at VARBASE
+; and FWBANK, 0 unless the firmware it is part of runs from a RAM bank
+; (panelrom-bank15.asm), which changes how the views reach low memory
+; (stubs.asm).
 ; The code writes nothing into itself either way.
 VARBASE		EQU	0E900H		;E900-F4FF is the panel's; the calculator's follows
 
@@ -1836,6 +1839,8 @@ FONT		DB	080H,086H,08CH,0BCH,0D5H,0A8H,0A9H,084H,097H,0D9H,094H,0A6H,0C1H,0A0H,0
 		INCLUDE	"vars.asm"
 
 ; Where the stubs run.
+MAPIN		EQU	STUBRAM + (MAPIN_S - STUBSRC)
+MAPOUT		EQU	STUBRAM + (MAPOUT_S - STUBSRC)
 RDHL		EQU	STUBRAM + (RDHL_S - STUBSRC)
 WRHL		EQU	STUBRAM + (WRHL_S - STUBSRC)
 LDIRV		EQU	STUBRAM + (LDIRV_S - STUBSRC)
