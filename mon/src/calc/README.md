@@ -74,7 +74,7 @@ goes in at `CALC_ORG`. `roms/src/v15jrp/build.sh` builds it and joins it into bo
 
 Where it lies is `CALC_ORG` and `CALC_VARS` in `api.inc`, which the
 panel moves as it grows; in the listing, `CALC_END` is where the block
-ends, and the variables end after `UNDOS`. The block refuses to build past
+ends, and `CALC_VEND` where its variables do. The block refuses to build past
 8000, and its variables past FA00, the monitor's stack. It begins `ZC`, so the panel finds it:
 C goes round to it after the debug view (`cALc`), and F+C goes on to
 the byte view. The panel gives it every key and shows what it draws,
