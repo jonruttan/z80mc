@@ -4,9 +4,9 @@
 ;======================================================================
 
 		ORG	8000H
-		JP	FLDA
-		JP	FLDB
-		JP	FSTA
+		JP	FUNPA
+		JP	FUNPB
+		JP	FPACK
 		JP	FADD
 		JP	FSUB
 		JP	FMUL
@@ -32,29 +32,38 @@
 		JP	FOUT
 		JP	FIN
 		JP	FOUTN
+		JP	FUNPS
+		JP	FPACKS
 
 		INCLUDE	"../real.asm"
 
 		ORG	0C000H
-FA		DS	6
-FB		DS	6
-FPR		DS	5
+FA		DS	11
+FB		DS	11
+FPR		DS	9
 FE16		DS	2
 FERR		DS	1
-FT1		DS	4
-FT2		DS	4
-FT3		DS	4
-FT4		DS	4
-FT5		DS	4
+FSTK		DS	1
+FCNT		DS	1
+FSCF		DS	1
+FT1		DS	11
+FT2		DS	11
+FT3		DS	11
+FT4		DS	11
+FT5		DS	11
 FK		DS	2
 FFLG		DS	1
-FDEXP		DS	1
-FDIG		DS	10
+FDEXP		DS	2
+FDP		DS	2
+FDIG		DS	17
+FDW		DS	17
 FDEG		DS	1
 FND		DS	1
-FBUF		DS	24
-ARG1		DS	4
-ARG2		DS	4
-RES		DS	4
+FSGN		DS	1
+FFE		DS	1
+FBUF		DS	32
+ARG1		DS	8
+ARG2		DS	8
+RES		DS	8
 
 		END

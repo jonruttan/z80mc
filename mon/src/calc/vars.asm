@@ -74,7 +74,6 @@ IBUF		DS	4		;X's bytes, for the disassembler
 ODIG		DS	1		;octal digits typed
 QWANT		DS	1		;this key is on the q line
 QTYP		DS	1		;the real being typed is to be 8.8 fixed point
-FND		DS	1		;real.asm's: digits wanted
 DSGNF		DS	1		;a signed division's signs
 DNEG		DS	1		;the signed number being typed is negative
 DEXP		DS	1		;its power of ten: 1 E typed, 2 the digit too
@@ -82,25 +81,37 @@ DMANT		DS	2		;the number before the E
 CSLIDE		DS	1		;how far a long number is slid
 WS		DS	1
 WR		DS	1
-RBUF		DS	16		;a real as typed
-RSGN		DS	1		;bit 0: it is negative; bit 1: its exponent is
-RTXT		DS	18		;a real as text
+RTXT		DS	26		;a real as text, or an instruction
 RFN		DS	2		;the routine a real operation runs
-FA		DS	6		;real.asm's own
-FB		DS	6
-FPR		DS	5
+		IF	REALS
+RBUF		DS	24		;a real as typed
+RSGN		DS	1		;bit 0: it is negative; bit 1: its exponent is
+RKEY		DS	E_LEN		;the place whose digits FDEC last found
+FA		DS	11		;real.asm's own
+FB		DS	11
+FPR		DS	9
 FE16		DS	2
 FERR		DS	1
-FT1		DS	4
-FT2		DS	4
-FT3		DS	4
-FT4		DS	4
-FT5		DS	4
+FSTK		DS	1
+FCNT		DS	1
+FSCF		DS	1
+FT1		DS	11
+FT2		DS	11
+FT3		DS	11
+FT4		DS	11
+FT5		DS	11
 FK		DS	2
 FFLG		DS	1
-FDEXP		DS	1
-FDIG		DS	10
+FDEXP		DS	2
+FDP		DS	2
+FDIG		DS	17
+FDW		DS	17
 FDEG		DS	1
+FND		DS	1		;digits wanted
+FSGN		DS	1
+FFE		DS	1
+RFE		DS	1		;80h: X is shown as d.dddEnn, being too long
+		ENDIF
 		IF	CALCROM=0
 		INCLUDE	"../../../roms/src/v15jrp/panel/disvars.asm"	;the disassembler's own
 		ENDIF

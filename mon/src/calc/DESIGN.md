@@ -18,7 +18,7 @@ because this is a computer and not a calculator:
 - a **16-deep stack** that can be walked, where the 16C has four
   registers;
 - **words and reals on one stack**, with no mode to switch: Z80 words
-  with the Z80's flags, and single-precision reals with the scientific
+  with the Z80's flags, and double-precision reals with the scientific
   functions;
 - **constants and conversions**, the card's own addresses among them;
 - **help on whatever is in front of you**, one key away;
@@ -95,7 +95,7 @@ because that is how a Z80 opcode divides into its fields.
 A page of four bits with the number of its lowest bit keeps the place
 in view, and 4 and 6, which are no digits there, move between pages.
 
-**A real shows every digit.** Seven digits and an exponent do not fit
+**A real shows every digit.** Sixteen digits and an exponent do not fit
 either. The line slides over the digits with the exponent held at the
 right; and when the digits cannot all show beside the exponent, the
 first view is rounded to fit, so that what shows is always a true
@@ -145,39 +145,55 @@ take the signs and go toward 0, and on the fixed point line, where
 
 ## The reals
 
-`mon/src/calc/real.asm` is IEEE 754 single precision, written here:
-3.1 KB with its constants. The firmware's BASIC is an integer BASIC, so
+`mon/src/calc/real.asm` is IEEE 754 double precision, written here:
+4.9 KB with its constants. The firmware's BASIC is an integer BASIC, so
 there was no floating point in ROM to borrow, and others' published
-routines stay out of this repo, as `docs/layout.md` says.
+routines stay out of this repo, as `docs/layout.md` says. It was single
+precision first; seven digits were too few for a calculator, and the
+double replaced it outright, so there is one type of real.
 
-A real is unpacked into a 32-bit mantissa, eight bits more than it
-keeps, with the exponent and sign beside it. A result is rounded once,
-when it is stored.
+A real is unpacked into a 64-bit mantissa, eleven bits more than it
+keeps, with a 16-bit exponent and the sign beside it. Everything is
+done at those 64 bits: the functions' constants and the places they
+keep their workings are 64-bit too, so a function loses nothing until
+its answer is stored. A result is rounded once, then, to 53 bits: to
+the nearest, and to the even one of two as near, with a note kept of
+anything a sum lost below the 64. That makes add, subtract, multiply
+and divide the same as IEEE's to the last bit.
+
+There is no alternate register set in it (the card's interrupt uses
+that), and no number smaller than 2.2E-308: IEEE's smallest ones are 0
+here.
 
 | | how |
 |---|---|
-| add, subtract, multiply, divide, compare, whole part | shift and add over 32 bits; restoring division |
-| root | Newton's rule from half the exponent, 5 rounds |
+| add, subtract, multiply, divide, compare, whole part | shift and add over 64 bits, a byte of 0s skipped at once; restoring division |
+| root | Newton's rule from half the exponent, 7 rounds |
 | Ln, LoG | x = m 2^k, z = (m-1)/(m+1), a series in z² |
-| E to, 10 to, rAiSE | x = k ln 2 + r, ln 2 taken away in two parts, a series in r. A whole power is multiplied out, so 2 to the 10 is 1024 exactly |
+| E to, 10 to, rAiSE | x = k ln 2 + r, ln 2 taken away in two parts, a series in r. A whole power is squared and multiplied out, so 2 to the 10 is 1024 exactly; a power of ten comes from nine kept ones, 10 to the 1, 2, 4 ... 256 |
 | Sin CoS tAn | the nearest multiple of a right angle taken away, then a series. In degrees that is done in degrees, where it is exact: sin 180 is 0, cos 90 is 0 and tan 90 is `Err` |
 | AtAn ASin ACoS | two reductions, then a series |
-| decimal out | scaled to seven digits and rounded, or to fewer when asked; a whole number under 2^32 has every digit |
-| decimal in | the digits make a whole number, which is multiplied or divided once by a power of ten |
+| decimal out | scaled by those powers of ten to a whole number of sixteen digits; fewer digits are rounded from those, as decimal, so that a short reading agrees with the long one. The digits are kept until X changes: the display is drawn over and over |
+| decimal in | the digits make a 64-bit whole number, which goes up or down by those powers of ten |
 
-Against a PC's own single precision the functions are within 3 units in
-the last place, most within 1, over 400 random arguments each
-(`mon/src/calc/test`).
+The tests (`mon/src/calc/test`) compare with Python's doubles for the
+four sums, 11 696 of them, all the same; and for the functions with
+values worked out to 60 digits, since the C library's own are not
+always right to the last place. Of 2400 function results 2 were one
+place out. Decimal in agreed with Python on all 600 numbers tried, and
+decimal out on 599: with a big exponent, a number whose seventeenth
+digit on is 5000... can have its sixteenth one too low, the powers of
+ten being cut short at 64 bits and not rounded.
 
 ## Sizes
 
 | | |
 |---|---|
 | the core: stack, typing, lines, integer operations, tree, undo, LooK, reader | 7.6 KB |
-| reals and the scientific side | 5.3 KB |
+| reals and the scientific side | 7.2 KB |
 | help text and the manual | 4.5 KB |
-| variables | 1.2 KB of RAM |
-| in the firmware (`calcrom.asm`): the core, no reals, the panel's disassembler and HELP | 7.0 KB from `CALC_ORG`; variables 1.1 KB from `CALC_VARS` |
+| variables | 1.9 KB of RAM; a place on the stack is nine bytes, and undo keeps eight stacks |
+| in the firmware (`calcrom.asm`): the core, no reals, the panel's disassembler and HELP | 7.0 KB from `CALC_ORG`; variables 1.0 KB from `CALC_VARS` |
 
 The core is in the firmware's ROM (`calcrom.asm`), a view of the
 panel. The reals and the help could be loaded from the SD card into
@@ -207,5 +223,4 @@ Nothing in the code is written to as it runs.
 - **A terminal mode.** On the serial line the tree's names could be
   typed as words (`1234 56 add`), each result printed on one line in
   every base.
-- **Exact 32-bit integers** for the double operations, and a wider
-  real, if 7 digits turn out to be too few.
+- **Exact 32-bit integers** for the double operations.

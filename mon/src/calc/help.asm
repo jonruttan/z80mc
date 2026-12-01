@@ -63,7 +63,7 @@ HT_TREE		DB	"F5 oPEnS it",0,"uHErE You",0,"LEFt it",0,"8 2 uP doun",0
 		DB	"6 or d in",0,"4 or b out",0,"d or 5 doES",0,"7 HELP on it",0
 		DB	"F LEAVES",0
 		DB	0
-HT_REAL		DB	"r LinE: rEAL",0,"7 diGitS",0,"F4 F6 SLidE",0,"uord And rEAL",0
+HT_REAL		DB	"r LinE: rEAL",0,"16 diGitS",0,"F4 F6 SLidE",0,"uord And rEAL",0
 		DB	"MAhE A rEAL",0,"trEE: SCi",0,"ConSt Conv",0,"SEt: AnGLE",0
 		DB	"dEG or rAd",0,"Conv: int",0,"bACh to uord",0
 		DB	0
@@ -89,7 +89,7 @@ H_LN		DB	"LoG oF X",0,"bASE E",0,0
 H_LOG		DB	"LoG oF X",0,"bASE 10",0,0
 H_ETO		DB	"E to tHE X",0,0
 H_10TO		DB	"10 to tHE X",0,0
-H_FACT		DB	"X FACtoriAL",0,"0 to 34",0,0
+H_FACT		DB	"X FACtoriAL",0,"0 to 170",0,0
 H_FRAC		DB	"X AFtEr",0,"tHE Point",0,0
 H_INT		DB	"rEAL to uord",0,"touArd 0",0,0
 H_REAL		DB	"uord to rEAL",0,"SiGnEd on d",0,0
@@ -108,18 +108,18 @@ H_US2T		DB	"MiCroSEC to",0,"t StAtES",0,0
 H_BAUDUS	DB	"bAud to",0,"uS A bit",0,0
 H_CBCD		DB	"dECiMAL in",0,"HEX diGitS",0,0
 H_CIEEE		DB	"A rEAL And",0,"itS bYtES",0,0
-H_BITS		DB	"rEAL to tuo",0,"uordS",0,"HiGH in X",0,0
-H_FLOAT		DB	"tuo uordS",0,"to A rEAL",0,0
+H_BITS		DB	"rEAL AS A",0,"SinGLE: tuo",0,"uordS",0,"HiGH in X",0,0
+H_FLOAT		DB	"tuo uordS,",0,"A SinGLE,",0,"to A rEAL",0,0
 H_KMATH		DB	"nuMbErS",0,0
 H_KPHYS		DB	"nAturE",0,0
-H_KPI		DB	"3.141593",0,0
-H_KE		DB	"2.718282",0,0
-H_KRT2		DB	"1.414214",0,0
-H_KLN2		DB	"0.6931472",0,0
-H_KPHI		DB	"1.618034",0,"GoLdEn",0,0
-H_KC		DB	"LiGHt M/S",0,"299792448",0,"For ...458",0,0
+H_KPI		DB	"3.14159265",0,0
+H_KE		DB	"2.71828183",0,0
+H_KRT2		DB	"1.41421356",0,0
+H_KLN2		DB	"0.69314718",0,0
+H_KPHI		DB	"1.61803399",0,"GoLdEn",0,0
+H_KC		DB	"LiGHt M/S",0,"299792458",0,0
 H_KG		DB	"9.80665",0,"M/S/S",0,0
-H_KQ		DB	"1.602177E-19",0,"CouLoMb",0,0
+H_KQ		DB	"1.602176634E-19",0,"CouLoMb",0,0
 H_KCLOC		DB	"4000000 HZ",0,0
 H_KTICMS	DB	"1.024 MS",0,"A tiCh",0,0
 H_ANG		DB	"AnGLES in",0,"dEG or rAd",0,0

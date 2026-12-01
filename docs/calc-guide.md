@@ -151,7 +151,7 @@ opens on the one in use.
 | `rEAL` | `r` | the number as it counts; a real is typed here | `r 15877` |
 
 **The line you are on is the base you type in.** A real number has only
-three lines: `rEAL`, `HEX` (its four IEEE bytes) and `FLAGS`.
+three lines: `rEAL`, `HEX` (its eight IEEE bytes) and `FLAGS`.
 
 ### Binary
 
@@ -199,7 +199,7 @@ last key.
 | `SiGnEd` | 0-9 | -32768 to 32767, or -128 to 127 |
 | `bin` | 0 and 1 | a bit goes in at the right of the four shown; the bits from there up move along and those below stay. F+4 rubs out the bit there |
 | `oct` | 0-7 | six digits, three a byte. A byte over 377 says `too biG` at Enter |
-| `rEAL` | 0-9 | up to nine digits; see below |
+| `rEAL` | 0-9 | up to sixteen digits; see below |
 | `FiXEd` | 0-9 | typed as a decimal number, kept as 8.8: `1` `F` `5` is 0180 |
 | `FLAGS` `CHAr` `inSt` | none | a digit starts a number on the line last typed on |
 
@@ -240,21 +240,30 @@ On `HEX` all six letters are digits, and the sums are in the tree.
 
 ## Reals
 
-A real is a single-precision number: about seven digits, from about
-1E-38 to 3E38. Type one on the `rEAL` line, or on a decimal line by
-pressing the point.
+A real is a double-precision number, as a PC's are: sixteen digits,
+from about 2E-308 to 1.8E308. Type one on the `rEAL` line, or on a
+decimal line by pressing the point: up to sixteen digits, and three in
+the exponent.
 
 **How one shows.** `r   0.5`. A real shows every digit it has, and when
 they are more than six, **F+6 and F+4 slide them**: `r3.1415`,
-`r.14159`, `r415927`. Any other key brings it back to its start.
+`r.14159`, `r141592`, on to the sixteenth. Any other key brings it back
+to its start.
 
-With an exponent, the exponent stays at the right: `r2.5E10`. When the
+With an exponent, the exponent stays at the right: `r1.5E20`. When the
 digits do not fit beside it, the number is first shown rounded to what
-fits, and the slide then has every digit: 1.602177E-19 is `r 2E-19`,
-then `r1.E-19`, `r.6E-19`.
+fits, and the slide then has every digit: 1.602176634E-19 is
+`r 2E-19`, then `r1.E-19`, `r.6E-19`.
 
-Whole numbers up to 4294967295 show exactly. Others show seven digits,
-and from 0.001 to 9999999 without an exponent.
+A number with more than six places before the point is shown that way
+too, so that its first six are not taken for the whole of it:
+299792458 is `r   3E8`, and F+6 then slides over `299792458`. Past
+sixteen places before the point, and below 0.001, a number has an
+exponent however it is slid.
+
+Add, subtract, multiply and divide give what a PC's doubles give, to
+the last bit. 0.1 and 0.2 make 0.3 here because sixteen digits are
+shown, not seventeen.
 
 **Words and reals together.** Both live on the same stack. A word that
 meets a real in `Add`, `Sub`, `Prod`, `div`, `rESt` or `CP` becomes a
@@ -266,7 +275,8 @@ as a real. Logic, shifts and the other word operations on a real say
 |---|---|
 | real to word | `Conv`, `int`: toward 0; `Err` if it does not fit |
 | word to real | `Conv`, `rEAL`: on the `SiGnEd` line it keeps its sign |
-| see a real's bytes | its `HEX` line, `h40490F` and slide; or `Conv`, `iEEE`, `bitS` |
+| see a real's bytes | its `HEX` line, `h400921` and slide: all eight |
+| see it as a single-precision real | `Conv`, `iEEE`, `bitS` |
 
 **Angles** are in degrees until `SEt`, `AnGLE` says `rAd`. In degrees
 sin 180 is 0 and tan 90 is `Err`.
@@ -381,12 +391,12 @@ These work on reals; a word is taken as one.
 | `root` | square root | of a negative: `Err` |
 | `SQuArE` | X times X | |
 | `rECiP` | 1 over X | |
-| `rAiSE` | Y to the power X | a whole power is multiplied out, so 2 to the 10 is 1024 exactly |
+| `rAiSE` | Y to the power X | a whole power up to 255 is multiplied out, so 2 to the 10 is 1024 exactly; 10 to any whole power is exact too |
 | `Ln` | natural logarithm | of 0 or less: `Err` |
 | `LoG` | logarithm to base 10 | |
 | `E to` | e to the X | |
 | `10 to` | 10 to the X | |
-| `FACt` | X factorial | whole numbers 0 to 34 |
+| `FACt` | X factorial | whole numbers 0 to 170 |
 | `FrAC` | the part of X after the point | |
 
 ### CArrY
@@ -430,7 +440,7 @@ Sums wider than a word.
 | `LEn` | `in Cm` (inches to centimetres), `Cm in` |
 | `tiME` | `t uS` (T states to microseconds at 4 MHz), `uS t`, `bAud` (baud to microseconds a bit) |
 | `bCd` | `to bCd` (1234 becomes 1234 in hex digits), `bCd to` |
-| `iEEE` | `bitS` (a real's bytes as two words, the high in X), `FLoAt` (back again) |
+| `iEEE` | `bitS` (the real as a single-precision one, its four bytes as two words, the high in X; `Err` if a single cannot hold it), `FLoAt` (back again) |
 
 ### ConSt
 
@@ -438,8 +448,8 @@ Each pushes its number.
 
 | List | Items |
 |---|---|
-| `MAtH` | `Pi` 3.141593, `E` 2.718282, `root 2` 1.414214, `Ln 2` 0.6931472, `PHi` 1.618034 |
-| `PHYS` | `C LiGt` 299792448 m/s (single precision cannot hold ...458), `GrAv` 9.80665, `E CHG` 1.602177E-19 |
+| `MAtH` | `Pi` 3.141592653589793, `E` 2.718281828459045, `root 2` 1.414213562373095, `Ln 2` 0.6931471805599453, `PHi` 1.618033988749895 |
+| `PHYS` | `C LiGt` 299792458 m/s, `GrAv` 9.80665, `E CHG` 1.602176634E-19 |
 | `CArd` | `CLoC` 4000000, `tiC MS` 1.024, `bAud` 9600, `LEd` FFE0, `AnbAr` FFE7, `tiCS` FFF0, `tPA` 0100, `bdoS` 0005 |
 
 ### PEEh
@@ -585,12 +595,14 @@ the sum of the 256 bytes from 8000.
 
 ## Limits
 
-- Reals are single precision: seven digits. 0.1 is not exactly 0.1, and
-  the speed of light comes out as 299792448.
-- The functions are within about 3 units in the last digit, most
-  within 1.
-- A whole number over 9 digits, and anything with more than seven,
-  shows rounded.
+- Reals are double precision: sixteen digits. 0.1 is not exactly 0.1,
+  as on a PC.
+- The functions are right to the last digit nearly always, and within
+  one of it otherwise. `rAiSE` to a big answer, by a power that is not
+  whole, can be two out.
+- Numbers below 2.2E-308 are 0: there are none of the smaller ones a PC
+  has.
+- In the firmware's ROM there are no reals: they are in `CALC.HEX`.
 - `AbS` of -32768 is -32768: there is no 32768 in 16 bits.
 - On `FiXEd`, the `SCi` functions take the word as a whole number. Use
   `Conv` first.
