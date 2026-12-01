@@ -91,6 +91,17 @@ LDDRV_S		CALL	MAPIN
 SGO_S		EI
 		JP	0
 
+; Start a program loaded from the card, at HL, as the firmware's SD
+; menu does: with the RAM at 0000 (ZMCV15.ASM, HR_EXEC_GO_SUB).  Run
+; from a bank, the firmware stays where it is.
+HGO_S
+		IF	FWBANK = 0
+		LD	A,1
+		LD	(RRSTATE),A
+		OUT	(RAMROM),A
+		ENDIF
+		JP	(HL)
+
 STUBLEN		EQU	$ - STUBSRC
 
 ; Where each runs is set after the variables, in panel.asm.

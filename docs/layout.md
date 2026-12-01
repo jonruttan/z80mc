@@ -91,7 +91,7 @@ terminal). `panelrom.asm` is the panel's part, assembled on
 its own at 2A00 so that its names and the firmware's cannot collide; its
 variables are in RAM at E900-F4FF. Those addresses, the rest of the
 table of jumps at 2A00, and where a third block (the calculator, at
-6000) begins are in `mon/src/panel/api.inc`, which any of the parts may
+6200) begins are in `mon/src/panel/api.inc`, which any of the parts may
 INCLUDE.
 
 `v15jrp-bank15.bin` is the same pair built to run from RAM bank 15,

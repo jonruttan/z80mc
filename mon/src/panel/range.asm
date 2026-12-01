@@ -84,7 +84,28 @@ WRITEHI1	LD	HL,SYSRAM-1
 		OR	A
 		SBC	HL,DE
 		POP	HL
-		RET	NC
+		JR	C,WRITENO
+		IF	ROMBUILD
+		PUSH	HL		;in the firmware the panel's variables
+		LD	HL,VARBASE-1	;are apart from it: not on those either
+		OR	A
+		SBC	HL,DE
+		POP	HL
+		RET	NC		;it ends below them
+		PUSH	HL
+		PUSH	DE
+		LD	DE,VAREND
+		OR	A
+		SBC	HL,DE
+		POP	DE
+		POP	HL
+		RET	NC		;or begins above them
+		PUSH	HL
+		LD	HL,S_HELLO
+		JR	WRITESAY
+		ELSE
+		RET
+		ENDIF
 WRITENO		PUSH	HL
 WRITENO2	LD	HL,S_SYSRAM
 WRITESAY	CALL	SAYQ
