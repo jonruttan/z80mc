@@ -39,7 +39,7 @@ CALC_END
 
 		ORG	CALC_VARS
 		INCLUDE	"vars.asm"
-		IF	$ > 0FA00H
+		IF	CALC_VEND > 0FA00H
 		ERROR	the calculator's variables reach the monitor's stack
 		ENDIF
 
