@@ -3,7 +3,7 @@
 ;File: ZMCv15.asm, built by v15jrp.asm (the EPROM) or v15jrp-bank15.asm (RAM bank 15)
 ;
 ;This is the fork of v15jr (roms/src/v15jr) with the panel: BASIC is left out, and the panel
-;(mon/src/panel), which is assembled on its own and joined to this image, lies where it was: see
+;(roms/src/v15jrp/panel), which is assembled on its own and joined to this image, lies where it was: see
 ;FWP_INIT.  The C key of the front panel's monitor, B at the terminal's, and a card with no boards
 ;open it.
 ;
@@ -7151,14 +7151,15 @@ LED_FONT DB	%10000000, %10000110, %10001100, %10111100, %11010101, %10101000, %1
 
 
 
-;The panel (mon/src/panel) lies where BASIC did, assembled on its own by
+;The panel (roms/src/v15jrp/panel) lies where BASIC did, assembled on its own by
 ;panelrom.asm at PANELROM and joined to this image afterwards.  It begins
 ;with three jumps: off (after a reset), one turn of it, and on (the C key
 ;of this monitor's keypad), and a fourth for B at the terminal.  A card with
 ;no boards at all starts in it, where it started in BASIC.
-PANELROM	EQU	0x2A00
+		INCLUDE	../api.inc
+PANELROM	EQU	PNL_ORG
 
-PANELVARS	EQU	0xE900		;The panel's state: 5A on, A5 or A6 asked for (api.inc)
+PANELVARS	EQU	PNL_STATE	;The panel's state: 5A on, A5 or A6 asked for
 
 GO_BASIC	CALL	PANELROM+63	;B at the terminal: the panel, worked from the terminal
 		JP	MAIN_MENU
@@ -7191,7 +7192,17 @@ FWP_POLL1	PUSH	BC		;A caller of GET_CHAR keeps its registers
 		POP	BC
 		RET
 
-FWP_END					;Must not pass PANELROM
+FWP_END					;Must not pass the table
+	IF	(FWP_END-1) / FW_SPSAVE
+		ERROR	the firmware runs into its table for the panel (api.inc)
+	ENDIF
+
+;What the panel needs of this firmware, at fixed places just below it (api.inc).
+		ORG	FW_SPSAVE
+		DW	SP_ISR_SAVE
+		DW	LED_FONT
+		JP	INIT_FAT
+		JP	GO_SD_CARD
 
 
 

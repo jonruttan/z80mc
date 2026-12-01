@@ -194,7 +194,7 @@ FWATCH1		LD	HL,FWAS
 		LD	(FUSED),A
 		RET
 
-; A key from the keypad.  This is the panel's filter (mon/src/panel,
+; A key from the keypad.  This is the panel's filter (roms/src/v15jrp/panel,
 ; FWATCH and PRESS) and is to become one routine the two share.
 ; The ROM gives F alone (8F) when F is let go, but also when F is held
 ; long enough to repeat, and, after a shifted key, both when that key is

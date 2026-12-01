@@ -20,7 +20,7 @@
 		INCLUDE	"core.asm"
 		INCLUDE	"realmod.asm"
 		INCLUDE	"help.asm"
-		INCLUDE	"../panel/dis.asm"
+		INCLUDE	"../../../roms/src/v15jrp/panel/dis.asm"
 		INCLUDE	"vars.asm"
 
 		END	START

@@ -12,6 +12,7 @@
 /*/src/**/*.prn
 /*/src/**/*.sym
 /tools/src/cpmdisk/cpmdisk
+/roms/src/v15jrp/out/
 
 .DS_Store
 __pycache__/

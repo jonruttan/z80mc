@@ -3,7 +3,7 @@
 The panel turns the Z80 Membership Card's keypad and seven digits into a
 hex editor, a disassembler and a debugger. This guide is for using it.
 `docs/panel-card.md` is a quick-reference card of the keys, to print
-or keep open. `mon/src/panel/README.md` is the short reference, and the
+or keep open. `roms/src/v15jrp/panel/README.md` is the short reference, and the
 same information is on the card itself, under HELP, in `PANEL.HLP`.
 
 Contents:

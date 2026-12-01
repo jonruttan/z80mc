@@ -85,8 +85,11 @@ DINIT1		LD	(HL),A
 		LD	HL,FREE
 		LD	(DBEGIN),HL
 		LD	(RPC),HL
-		LD	DE,SPPAT	;where the ROM keeps the stack pointer an
-		LD	C,4		;interrupt came on: LD (nn),SP after SET 0,(HL)
+		IF	ROMBUILD
+		LD	DE,(FW_SPSAVE)	;where the ROM keeps the stack pointer an
+		ELSE			;interrupt came on: handed over, or found
+		LD	DE,SPPAT	;after SET 0,(HL), LD (nn),SP
+		LD	C,4
 		CALL	FINDPAT
 		LD	DE,0
 		JR	C,DINIT2
@@ -97,6 +100,7 @@ DINIT1		LD	(HL),A
 		LD	E,(HL)
 		INC	HL
 		LD	D,(HL)
+		ENDIF
 DINIT2		LD	(SPSAVEP),DE
 ; A fresh stack for the program, with a return to URET on it.
 DSTACK		LD	HL,USTK+USTK_N-2
@@ -107,6 +111,7 @@ DSTACK		LD	HL,USTK+USTK_N-2
 		DEC	HL
 		LD	(RSSP),HL
 		JP	SNAP		;so the registers open on PC until a step
+		IF	ROMBUILD = 0
 SPPAT		DB	0CBH,0C6H,0EDH,73H
 
 ; HL = where the C bytes at DE first are in the ROM; CY when nowhere.
@@ -132,6 +137,7 @@ FINDPAT3	POP	DE
 		JR	C,FINDPAT1
 		SCF
 		RET
+		ENDIF
 
 ;----------------------------------------------------------------------
 ; The timed step.
