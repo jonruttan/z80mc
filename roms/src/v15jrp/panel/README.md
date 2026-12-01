@@ -42,7 +42,7 @@ disassembler), the panel's variables that others use, at fixed places
 (the display's text and lamps, the address, the view), and the start of
 the calculator's block. It is EQUs only, so any block may INCLUDE it,
 and the panel checks them against itself when it is assembled. A block
-at 6200 that begins `ZC` is the calculator: C then goes round to it
+at 6300 that begins `ZC` is the calculator: C then goes round to it
 after the debug view (`cALc`), its keys and its display go to that
 block, and F+C there comes back to the byte view. With no such block
 the views go round as before.
@@ -126,10 +126,14 @@ staying on the same instruction:
 - By name. 8 and 2 move through ten groups of mnemonics (it says the
   group: `LoAd`, `brAnch`, `Arith`, `LoGic`, `bit`, `rot`, `ShiFt`,
   `bLoc`, `in out`, `CPU`), and 4 and 6 through a group's mnemonics. D
-  or 5 goes into one. Its forms are grouped by first operand: 8 and 2
-  go from one first operand to the next (`LD b,` to `LD A,`), in the
-  order the opcode table first has them, and 4 and 6 go along the forms
-  with that operand. D or 5 takes the form showing; B goes back to the
+  or 5 goes into one, which shows a whole instruction, `LD A,b`. 8 and
+  2 change its first operand and 4 and 6 its second, both in one order:
+  the registers A B C D E H L, the pairs HL BC DE SP, I and R, then
+  memory (HL) (BC) (DE) (nn), then a number; conditions NZ Z NC C PO PE
+  P M. Changing the first keeps the second where it can. 9 goes to the
+  next sort of second operand (a register, memory, a number), or of the
+  first where the second has but one. A value shows as `n`, `nn`, `d`
+  or `Ad`. D or 5 takes the instruction showing; B goes back to the
   mnemonics.
 - By octal, `176 LD A,(HL)`: the opcode as x y z. 8 and 2 change y, 4
   and 6 change z, 1 and 3 go round the quarters of the table and the CB

@@ -45,7 +45,7 @@ next stops the build.
 | 0000-29F5 | the firmware |
 | 29F6-29FF | its table for the panel: where the interrupt keeps the stack pointer, its font, and jumps to the SD card's start and boot |
 | 2A00- | the panel's block. It begins with a table of jumps: three for the firmware, then what another block may call |
-| 6200-7FFF | the calculator's block (`mon/src/calc`), when it is joined |
+| 6300-7FFF | the calculator's block (`mon/src/calc`), when it is joined |
 | E900-F4FF | the panel's variables |
 | F500-F9FF | the calculator's variables |
 | FA00-FAFE | the monitor's stack |

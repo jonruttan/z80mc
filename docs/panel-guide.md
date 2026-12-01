@@ -192,25 +192,24 @@ this is enough to use it.
 
 1. `1`, then `C` `0` `0` `0`, then `F+D`: the code view at C000.
 2. **LD A,01.** `F` opens the chooser, on `Ld`. `D` goes into it; it
-   says `LiSt` for a few seconds, then shows the first form, `Ld bC,0`.
-   `2` steps through the first operands: `Ld (bC)`, `Ld b,00`, and on
-   the third press `Ld A,(b`. Now `6` goes along the forms that begin
-   `LD A,`: three presses show `Ld A,00`, which is LD A,n. `D` takes it.
-   It asks `n`: type `0` `1`, then `F+D`. The code view comes back at
-   `C002`.
-3. **LD B,03.** `F`, `D`, then `2` twice: `Ld b,00`. `D`, then `0` `3`,
-   `F+D`. Now at `C004`.
+   says `LiSt` for a few seconds, then shows `Ld A,A`. The first
+   operand is already A. `9` goes to the next sort of second operand:
+   once for memory, `Ld A,(H`, and again for a number, `Ld A,n`. `D`
+   takes it. It asks `n`: type `0` `1`, then `F+D`. The code view comes
+   back at `C002`.
+3. **LD B,03.** `F`, `D`, then `2` for the next first operand, `Ld b,A`,
+   and `9` twice as before: `Ld b,n`. `D`, then `0` `3`, `F+D`. Now at
+   `C004`.
 4. **ADD A,A.** `F`. The chooser is on `Ld`, in the group `LoAd`; `2`
    twice moves down two groups, to `Arith`, and shows its first
-   mnemonic, `Add`. `D` goes in. `2` once: `Add A,b`. `6` seven times
-   goes along the registers to `Add A,A`. `D` takes it; it needs no
-   value. Now at `C005`.
+   mnemonic, `Add`. `D` goes in and shows `Add A,A` at once. `D` takes
+   it; it needs no value. Now at `C005`.
 5. **DJNZ C004.** `F`, then `8` once, back up to the group `brAnch`,
    which shows `JP`. `6` twice: `dJnZ`. `D`: it has only one form, so
    it asks straight away where it goes, `Ad C005`. Type `C` `0` `0`
    `4`, then `F+D`. The chooser works out the distance. Now at `C007`.
 6. **RET.** `F`: the chooser is still on `dJnZ`. `6` twice: `rEt`. `D`
-   shows `rEt nZ`; `2` twice gets to plain `rEt`. `D` takes it.
+   shows plain `rEt`, the first of its forms. `D` takes it.
 
 To check it, `1`, `C000`, `F+D`, and read down with `2`: `C000 Ld`,
 `C002 Ld`, `C004 Ad`, `C005 dJ`, `C007 rE`. Slide with `6` to see the
@@ -481,13 +480,33 @@ The mnemonics are in ten groups.
 3. `D` or `5` goes into a mnemonic. It says `LiSt` for a few seconds
    while it finds the forms. A mnemonic with only one form is taken
    straight away.
-4. The forms are grouped by their first operand: every `LD A,…`
-   together, then every `LD C,…`. `8` and `2` go from one first operand
-   to the next, in the order the opcode table first has them: for LD,
-   `bC`, `(bC)`, `b`, `A`, `C`, `dE`, and so on.
-5. `4` and `6` go along the forms with that first operand, in the
-   order of the opcode table: registers go B C D E H L (HL) A.
-6. `D` or `5` takes the form showing. `B` goes back to the mnemonics.
+
+Inside a mnemonic the display shows a whole instruction, `Ld A,b`, and
+the keys change its operands:
+
+| Keys | |
+|---|---|
+| 8, 2 | the first operand: `Ld A,` `Ld b,` `Ld C,` ... |
+| 4, 6 | the second operand: `Ld A,b` `Ld A,C` `Ld A,d` ... |
+| 9 | the next sort of operand: a register, memory, a number |
+| D, 5 | take the instruction showing |
+| B | back to the mnemonics |
+
+**The order is the same for both operands:** the registers `A b C d E H
+L`, then the pairs `HL bC dE SP`, then `i` and `r`; then memory, `(HL)
+(bC) (dE) (nn)`; then a number. Conditions go `nZ Z nC C Po PE P M`. A
+form with no operand, like plain `rEt`, comes first.
+
+**Changing the first operand keeps the second** where there is such an
+instruction: from `Ld A,b`, `2` gives `Ld b,b`.
+
+**9 is the short way.** From `Ld A,A`, `9` goes to `Ld A,(HL)` and `9`
+again to `Ld A,n`, instead of stepping through every register. Where
+the second operand has only one sort, 9 does the same for the first.
+
+**A value shows as a letter, not a number:** `n` for a byte, `nn` for
+16 bits, `d` for the distance in `(IX+d)`, and `Ad` for where a jump or
+call goes. You type the value after taking the instruction.
 
 ### By octal
 
@@ -966,7 +985,8 @@ As the byte view, except:
 | 0 | swap HL, IX, IY | the same |
 | 1, 3 | | the quarter before, after |
 | 2, 8 | the next group, or first operand | change y |
-| 4, 6 | along the mnemonics, or forms | change z |
+| 4, 6 | along the mnemonics, or the second operand | change z |
+| 9 | the next sort of operand | |
 | 5, D | go in; take it | take it |
 | 7 | help | help |
 | A | to octal | to names |
