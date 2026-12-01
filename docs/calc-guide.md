@@ -86,8 +86,7 @@ last. To add 12 and 34 in hex:
 | `1` `2` | `h  0012` | the first number |
 | F+D | `h  0012` | Enter: it is kept, and the next number starts afresh |
 | `3` `4` | `h  0034` | the second |
-| F+5 | `bASE` | the tree of operations, at its first list |
-| `2` | `AritH` | down one |
+| F+5 | `AritH` | the tree of operations, at its first list |
 | `D` | `Add` | into the list; `Add` is first |
 | `D` | `Add`, then `h  0046` | do it |
 
@@ -133,20 +132,23 @@ The rest is in the tree under `StAC`:
 
 One number is shown a line at a time, each line a way of reading it.
 **F+8 and F+2 go round the lines**, and each says its name as it comes.
-F+5, `bASE` lists the same lines by name and opens on the one in use.
+F+2 goes down this table and F+8 up it, round and round, so the lines
+used most are nearest `HEX`: `CHAr` is F+2 twice, and `rEAL` is F+8
+once. F+5, `bASE` lists the same lines by name, in the same order, and
+opens on the one in use.
 
 | Says | Letter | Shows | Example for 3E05 |
 |---|---|---|---|
 | `HEX` | `h` | hexadecimal | `h  3E05` |
 | `dEC` | `u` | decimal, without a sign | `u 15877` |
-| `SiGnEd` | `d` | decimal, with its sign | `d 15877` |
-| `bin` | `b` | binary, four bits at a time | `b0 0101` |
-| `oct` | `o` | octal, three digits a byte | `o076005` |
-| `rEAL` | `r` | the number as it counts; a real is typed here | `r 15877` |
-| `FLAGS` | `F` | the Z80's flags | `F------` |
 | `CHAr` | `c` | the low byte's code and its character | `c05  ^E` |
+| `bin` | `b` | binary, four bits at a time | `b0 0101` |
+| `SiGnEd` | `d` | decimal, with its sign | `d 15877` |
 | `inSt` | `i` | the bytes read as a Z80 instruction | `iLD A,0` |
+| `oct` | `o` | octal, three digits a byte | `o076005` |
+| `FLAGS` | `F` | the Z80's flags | `F------` |
 | `FiXEd` | `q` | 8.8 fixed point | `q62.019` |
+| `rEAL` | `r` | the number as it counts; a real is typed here | `r 15877` |
 
 **The line you are on is the base you type in.** A real number has only
 three lines: `rEAL`, `HEX` (its four IEEE bytes) and `FLAGS`.
@@ -290,19 +292,19 @@ inside it. A small mark beside it means the item has a list of its own.
 A list of settings (`bASE`, `SizE`, `AnGLE`) opens on what is set.
 
 ```
-bASE    HEX dEC SiGnEd bin oct rEAL FLAGS CHAr inSt FiXEd
 AritH   Add Sub Prod div rESt nEG AbS inC dEC JrEL
-StAC    LooK SuAP droP roLL LASt CLr CLEAr
 LoGiC   And or Xor CPL
 SHiFt   SLA SrA SrL rLC rrC rL rr
 bit     bit SEt rES onES LEAd tAiL LEFt riGht FLiP hiLo nibS SiGn
-SCi     Sin CoS tAn ASin ACoS AtAn root SQuArE rECiP rAiSE Ln LoG E to 10 to FACt FrAC
-CArrY   AdC SbC CP dAA SCF CCF
-bLoc    SuM Cr16
-dbL     d Prod  d div  d rESt
+StAC    LooK SuAP droP roLL LASt CLr CLEAr
+bASE    HEX dEC CHAr bin SiGnEd inSt oct FLAGS FiXEd rEAL
 Conv    int rEAL  AnGLE  tEMP  LEn  tiME  bCd  iEEE
-ConSt   MAtH  PHYS  CArd
 PEEh    bYtE PAir  Put bY  Put PA
+CArrY   AdC SbC CP dAA SCF CCF
+dbL     d Prod  d div  d rESt
+bLoc    SuM Cr16
+ConSt   MAtH  PHYS  CArd
+SCi     Sin CoS tAn ASin ACoS AtAn root SQuArE rECiP rAiSE Ln LoG E to 10 to FACt FrAC
 SEt     SizE  AnGLE
 HELP    StArt hEYS tYPinG bASES StACh trEE rEALS FLAGS rECord
 ```
@@ -556,11 +558,12 @@ written as a line, with the lamps after it as dots and stars.
 |---|---|
 | `4` `0` `0` `0` F+D | `h  4000` |
 | `1` `0` `0` | `h  0100` |
-| F+5 `2` `D` `2` `D` | `Sub`, `h  3F00` |
+| F+5 `D` `2` `D` | `Sub`, `h  3F00` |
 | F+2 | `dEC`, `u 16128` |
 
-**How many 256ths is 1.5?** F+8 from `HEX` to `FiXEd`, then `1` `F`
-`5` F+D shows `q1.5000`. F+2 back to `HEX`: `h  0180`.
+**How many 256ths is 1.5?** F+8 twice from `HEX`, past `rEAL`, to
+`FiXEd`, then `1` `F` `5` F+D shows `q1.5000`. F+2 twice back to
+`HEX`: `h  0180`.
 
 **A JR from 8000 back to itself.** `8` `0` `0` `0` F+D F+D, then
 F+5, `AritH`, `JrEL`: `h  00FE`. The byte to store is FE.

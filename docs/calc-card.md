@@ -20,7 +20,7 @@ is the key F.
 | F+5 | The tree of operations; D or 5 does one |
 | F+A | Again: the last operation (or the recording) once more |
 | F+3 | Undo (8 kept); while typing, drops the number |
-| F+8 / F+2 | The base: the line above / below, round and round |
+| F+8 / F+2 | The base: the line above / below in the table below, round and round |
 | F+4 / F+6 | Slide a number too long for six places. bin: the nibble to the left / right. Typing: F+4 rubs out |
 | F+7 | Help on what is in front of you (in the tree and LooK: 7) |
 | F+9 | Record keys; F+9 again stops, and F+A plays them |
@@ -36,14 +36,14 @@ The left digit says which. A word has all ten; a real has `r`, `h` and
 |---|---|---|---|---|---|
 | `h` | hex | 0-F | digits | digit | digit |
 | `u` | unsigned | 0-9 | + - x / | tens: `1E4` | point: a real |
-| `d` | signed | 0-9 | + - x / | sign; `EE` tens | point: a real |
-| `b` | binary | 0 1; 4 6 move a nibble | | | |
-| `o` | octal, byte by byte | 0-7 | | | |
-| `r` | real | 0-9 | + - x / | sign; `EE` exponent, then E its sign | point |
-| `F` | flags `S Z h P n C` | | C: carry | | |
 | `c` | low byte as a char | | | | |
+| `b` | binary | 0 1; 4 6 move a nibble | | | |
+| `d` | signed | 0-9 | + - x / | sign; `EE` tens | point: a real |
 | `i` | X as an opcode | | | | |
+| `o` | octal, byte by byte | 0-7 | | | |
+| `F` | flags `S Z h P n C` | | C: carry | | |
 | `q` | 8.8 fixed point | 0-9 | + - x / | sign | point |
+| `r` | real | 0-9 | + - x / | sign; `EE` exponent, then E its sign | point |
 
 On `F`, `c` and `i` a digit starts a number on the line last typed on.
 
@@ -59,8 +59,8 @@ On `F`, `c` and `i` a digit starts a number on the line last typed on.
 | F | Back to the number |
 
 ```
-bASE  AritH  StAC  LoGiC  SHiFt  bit  SCi  CArrY
-bLoc  dbL    Conv  ConSt  PEEh   SEt  HELP
+AritH  LoGiC  SHiFt  bit  StAC  bASE  Conv  PEEh
+CArrY  dbL    bLoc   ConSt  SCi  SEt   HELP
 ```
 
 ## In LooK (`StAC`, `LooK`)

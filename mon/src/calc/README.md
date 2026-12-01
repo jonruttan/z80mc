@@ -95,7 +95,7 @@ several keys, as in the panel. F+keys are the commands:
 |---|---|
 | F+D | enter |
 | F+5 | the tree of operations, open where it was left: 8 / 2 up and down, 6 or D in, 4 or B out, D does it |
-| F+8 / F+2 | the base: `HEX` `dEC` `SiGnEd` `bin` `oct` `rEAL` `FLAGS` `CHAr` `inSt` `FiXEd`, round and round. Also `F+5 > bASE`. A real has `rEAL`, `HEX` (its four bytes) and `FLAGS` |
+| F+8 / F+2 | the base: `HEX` `dEC` `CHAr` `bin` `SiGnEd` `inSt` `oct` `FLAGS` `FiXEd` `rEAL`, round and round, the most used nearest `HEX` (`LORDER` in `core.asm`). Also `F+5 > bASE`. A real has `rEAL`, `HEX` (its four bytes) and `FLAGS` |
 | F+4 / F+6 | slide a real's digits; the binary line's nibble to the left / right. While typing, F+4 rubs out |
 | F+A | again: the last operation, or the recording |
 | F+C | in the firmware, the panel's next view; on its own, nothing. Swap is `F+5 > StAC > SuAP` |
