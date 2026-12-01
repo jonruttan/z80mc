@@ -280,3 +280,37 @@ the line to the right, code view, menu, running, and the firmware's
 beep.
 
 F+0 is the card's reset and F+E the firmware's soft reset.
+
+## From a terminal
+
+The console works the panel too (`term.asm`). What the display shows is
+written to it as a line whenever it changes, the seven characters and
+then the lamps, `*` for one lit:
+
+    C000 3E ......
+    Ad C000 .*....
+
+| Type | |
+|---|---|
+| 0-9, a-f | the keys |
+| / then a key | F+key |
+| Return | D: enter |
+| Esc | B: back |
+| Backspace | 4: left, or rub out |
+| ? | 7: help |
+| the arrows | 8, 2, 4, 6 |
+
+Return, Esc, Backspace, ? and the arrows are the plain key where every
+key is a command and the key with F where digits are data, so they mean
+the same in every view. A mark of the menu is written `-`, or `>` when
+the item has a list under it; the code view's marks are `-`, `_` and
+`=` as on the display.
+
+In the firmware, `B` at the monitor's menu opens the panel from the
+terminal. While the panel is on, the console is the panel's: the
+monitor reads nothing until SYS, End. A program the panel runs has the
+console for itself while it runs. Opened from the keypad, the panel
+writes nothing to the terminal until a key comes from it.
+
+A key from the terminal stops a trace, but not a run: only the keypad,
+a breakpoint or the program's return does that.

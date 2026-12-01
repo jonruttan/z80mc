@@ -143,6 +143,14 @@ low right segment: a list under this item.
 
 Hold F while reading for the line of how many, `03 - 14`.
 
+## From a terminal
+
+`B` at the monitor's menu opens it. `0`-`9` `a`-`f` are the keys, `/`
+then a key is F+key, Return is D, Esc is B, Backspace is 4, `?` is
+help, and the arrows are 8 2 4 6. Return, Esc, Backspace, `?` and the
+arrows work the same in every view. The display is written as a line,
+with the lamps after it: `C000 3E ......`.
+
 ## The lamps
 
 1 F held, 2 entry, 3 half a byte or more to the right, 4 code, 5 menu,

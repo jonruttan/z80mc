@@ -79,9 +79,12 @@ overlap. `v15jrp.asm` is the firmware's part, built with `FWPANEL` set:
 BASIC is left out, and the C key of the firmware's front-panel monitor,
 which did nothing, opens the panel. The firmware's monitor still has the
 keypad after a reset; the panel's SYS, End goes back to it by a soft
-reset. The firmware calls the panel at three addresses: 2A00 after a
-reset (the panel is off), 2A03 whenever it is waiting for a character
-(one turn of the panel, if it is on), and 2A06 from the C key. `panelrom.asm` is the panel's part, assembled on
+reset. The firmware calls the panel at four addresses: 2A00 after a
+reset (the panel is off), 2A03 before it reads a character (one turn of
+the panel, if it is on; while it is, the console's characters are the
+panel's and the monitor reads none), 2A06 from the C key, and 2A3F from
+B at the monitor's menu, where BASIC was (the panel, worked from the
+terminal). `panelrom.asm` is the panel's part, assembled on
 its own at 2A00 so that its names and the firmware's cannot collide; its
 variables are in RAM at E900-F4FF. Those addresses, the rest of the
 table of jumps at 2A00, and where a third block (the calculator, at

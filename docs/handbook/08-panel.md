@@ -379,3 +379,18 @@ ACROSS KEYS
 F0 RESET
 FE MONITOR
 ```
+
+## From a terminal {TERM}
+
+The console's keys work the panel, and the display is written to it as
+a line. B at the monitor's menu opens the panel there.
+
+```panel
+0-9 A-F KEYS
+/ KEY = F KEY
+RETURN = D
+ESC = B
+BKSP = 4
+? = HELP
+ARROWS 8246
+```

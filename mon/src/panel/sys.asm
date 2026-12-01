@@ -203,6 +203,8 @@ SDBOOT1		PUSH	HL
 		LDIR
 		LD	A,1		;the keys and the display back to the ROM
 		CALL	VLED_UPDATE
+		XOR	A		;and the console: the panel is off
+		LD	(PSTATE),A
 		POP	HL
 		LD	DE,0		;a return from it is a reset
 		PUSH	DE

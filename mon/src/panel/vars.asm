@@ -18,6 +18,12 @@ MSGBUF		DS	8
 		INCLUDE	"disvars.asm"
 SHARED_END
 
+PBUSY		DS	1		;in a turn
+TERMON		DS	1		;the display is written to the terminal
+ESCST		DS	1		;terminal: 1 after Esc, 2 after Esc [
+ESCN		DS	1		;turns left to wait after an Esc
+SLASH		DS	1		;a / was typed: the next key is with F
+LASTOUT		DS	8		;the lamps and the line last written
 NIB		DS	1		;the high digit typed, or FF
 FUSED		DS	1		;this hold of F has shifted a key, or repeated
 FWAS		DS	1		;F was down when last looked at
