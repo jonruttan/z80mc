@@ -208,6 +208,14 @@ CFORMS1		CALL	CFOK
 		INC	HL
 		LD	A,(COP)
 		LD	(HL),A
+		CALL	CFKEY
+		LD	C,A
+		LD	A,(FCOUNT)
+		LD	E,A
+		LD	D,0
+		LD	HL,FKEYS
+		ADD	HL,DE
+		LD	(HL),C
 		LD	HL,FCOUNT
 		INC	(HL)
 CFORMS3		LD	HL,COP
@@ -218,6 +226,7 @@ CFORMS3		LD	HL,COP
 		LD	A,(HL)
 		CP	3
 		JR	C,CFORMS1
+		CALL	CFGROUP
 		XOR	A
 ; Go to form A of the list.
 CFSET		LD	(FI),A
@@ -229,6 +238,105 @@ CFSET		LD	(FI),A
 		LD	(COP),A
 		XOR	A
 		LD	(COFF),A
+		RET
+
+; A = a key for the first operand of the instruction in DTXT: its
+; first three characters mixed into seven bits.  Two operands of one
+; mnemonic do not share a key (H and AF do, and SP and NZ, but no
+; mnemonic has both).
+CFKEY		LD	HL,DTXT
+CFKEY1		LD	A,(HL)
+		OR	A
+		RET	Z
+		INC	HL
+		CP	' '
+		JR	NZ,CFKEY1
+		LD	BC,0300H
+CFKEY2		LD	A,(HL)
+		OR	A
+		JR	Z,CFKEY3
+		CP	','
+		JR	Z,CFKEY3
+		LD	E,A
+		LD	A,C
+		RLCA
+		ADD	A,E
+		LD	C,A
+		INC	HL
+		DJNZ	CFKEY2
+CFKEY3		LD	A,C
+		AND	7FH
+		RET
+
+; Put the forms with the same first operand together: the operands in
+; the order they first come in the opcode table, and each one's forms in
+; the table's order.  A key becomes its operand's rank, 80 up, and the
+; list is sorted on that, a form never passing one of its own rank.
+CFGROUP		LD	A,(FCOUNT)
+		CP	2
+		RET	C
+		LD	B,A
+		LD	C,80H
+		LD	HL,FKEYS
+CFG1		LD	A,(HL)
+		OR	A
+		JP	M,CFG4		;ranked already
+		PUSH	HL
+		PUSH	BC
+		LD	D,A
+CFG2		LD	A,(HL)
+		CP	D
+		JR	NZ,CFG3
+		LD	(HL),C
+CFG3		INC	HL
+		DJNZ	CFG2
+		POP	BC
+		POP	HL
+		INC	C
+CFG4		INC	HL
+		DJNZ	CFG1
+CFG5		LD	A,(FCOUNT)
+		DEC	A
+		LD	B,A
+		LD	HL,FKEYS
+		LD	DE,FLIST
+		LD	C,0		;nothing moved yet
+CFG6		LD	A,(HL)
+		INC	HL
+		CP	(HL)
+		JR	C,CFG8
+		JR	Z,CFG8
+		PUSH	BC
+		LD	C,(HL)		;the two ranks change places,
+		LD	(HL),A
+		DEC	HL
+		LD	(HL),C
+		INC	HL
+		PUSH	HL
+		LD	H,D		;and the two forms
+		LD	L,E
+		INC	HL
+		INC	HL
+		LD	B,2
+CFG7		LD	A,(DE)
+		LD	C,(HL)
+		LD	(HL),A
+		LD	A,C
+		LD	(DE),A
+		INC	HL
+		INC	DE
+		DJNZ	CFG7
+		DEC	DE
+		DEC	DE
+		POP	HL
+		POP	BC
+		LD	C,1
+CFG8		INC	DE
+		INC	DE
+		DJNZ	CFG6
+		LD	A,C
+		OR	A
+		JR	NZ,CFG5
 		RET
 
 ; HL = entry A of the list.

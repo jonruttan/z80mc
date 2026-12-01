@@ -83,7 +83,10 @@ reset. The firmware calls the panel at three addresses: 2A00 after a
 reset (the panel is off), 2A03 whenever it is waiting for a character
 (one turn of the panel, if it is on), and 2A06 from the C key. `panelrom.asm` is the panel's part, assembled on
 its own at 2A00 so that its names and the firmware's cannot collide; its
-variables are in RAM at E900-F4FF.
+variables are in RAM at E900-F4FF. Those addresses, the rest of the
+table of jumps at 2A00, and where a third block (the calculator, at
+6000) begins are in `mon/src/panel/api.inc`, which any of the parts may
+INCLUDE.
 
 `v15jrp-bank15.bin` is the same pair built to run from RAM bank 15,
 for sdtools' `fw`: asmx writes each part's binary without padding, so

@@ -334,6 +334,7 @@ goes on to the right.
 6 4 SLIDE
 F6 F4 BY 1
 5 B BACK
+D SUBHEADS
 F LEAVE
 HOLD F: LINE
 OF HOW MANY

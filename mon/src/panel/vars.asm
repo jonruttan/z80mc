@@ -6,22 +6,27 @@
 ;----------------------------------------------------------------------
 ; panel.asm
 
+; Shared with the other blocks of the firmware's image: these keep
+; their places (api.inc, which main.asm checks them against).
 PSTATE		DS	1		;in the firmware: P_OFF, P_ASKED or P_ON
 VIEW		DS	1		;V_BYTE, V_MENU, V_ENTRY, V_CODE or V_READ
 ADDR		DS	2		;the address being looked at
+ANN		DS	1		;the lamps, as DRAW works them out
+TXT		DS	7		;the seven characters to show
+EVAL		DS	2		;entry: the value
+MSGBUF		DS	8
+		INCLUDE	"disvars.asm"
+SHARED_END
+
 NIB		DS	1		;the high digit typed, or FF
 FUSED		DS	1		;this hold of F has shifted a key, or repeated
 FWAS		DS	1		;F was down when last looked at
-ANN		DS	1		;the lamps, as DRAW works them out
-TXT		DS	7		;the seven characters to show
 
 MSGON		DS	1		;something is being said
 MSGP		DS	2		;what
 MSGT		DS	2		;until when
-MSGBUF		DS	8
 
-EVAL		DS	2		;entry: the value
-ELABEL		DS	2		;its label
+ELABEL		DS	2		;entry: its label
 EDONE		DS	2		;what takes it
 EDIG		DS	1		;a digit has been typed
 EBACK		DS	1		;the view to go back to
@@ -38,6 +43,7 @@ MNAME		DS	LBUF_LEN	;and its name
 MBACK		DS	1		;the view to go back to
 MKEEP		DS	1		;the menu was left open: 1 in a list, 2 in the reader
 HVIEW		DS	1		;the view help was asked for in
+HNAMEP		DS	2		;the name of the page asked for
 LOOKV		DS	1		;B goes back to the list a look came from
 
 RWHO		DS	1		;reader: the heading,
@@ -60,9 +66,7 @@ UNDOS		DS	3*UNDO_MAX
 STACK
 
 ;----------------------------------------------------------------------
-; dis.asm
-
-		INCLUDE	"disvars.asm"
+; dis.asm: among the shared ones, above
 
 ;----------------------------------------------------------------------
 ; help.asm
@@ -186,6 +190,7 @@ CNV		DS	1		;a jump's value: 1 byte or 2
 FCOUNT		DS	1		;the forms listed,
 FI		DS	1		;the one showing,
 FLIST		DS	2*FL_MAX	;and each one's table and opcode
+FKEYS		DS	FL_MAX		;and its first operand's key, then rank
 CKBUF		DS	16
 CLINE		DS	40
 

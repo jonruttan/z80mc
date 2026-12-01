@@ -36,6 +36,19 @@ C key opens the panel; SYS, End in the menu goes back to the monitor
 `panelrom-bank15.asm` is that block for a firmware run from RAM bank 15,
 to try it without burning an EPROM.
 
+`api.inc` is what the blocks of the firmware's image know of each other:
+the table of jumps the panel's block begins with (its three entries for
+the firmware, then routines another block may call: the hex writers,
+messages, an entry prompt, memory as the views see it, the
+disassembler), the panel's variables that others use, at fixed places
+(the display's text and lamps, the address, the view), and the start of
+the calculator's block. It is EQUs only, so any block may INCLUDE it,
+and the panel checks them against itself when it is assembled. A block
+at 6000 that begins `ZC` is the calculator: C then goes round to it
+after the debug view (`cALc`), its keys and its display go to that
+block, and F+C there comes back to the byte view. With no such block
+the views go round as before.
+
 ## Run
 
 On the card, or in x-z80mc: send `panel.hex` with the monitor's `H`, then
@@ -115,9 +128,11 @@ staying on the same instruction:
 - By name. 8 and 2 move through ten groups of mnemonics (it says the
   group: `LoAd`, `brAnch`, `Arith`, `LoGic`, `bit`, `rot`, `ShiFt`,
   `bLoc`, `in out`, `CPU`), and 4 and 6 through a group's mnemonics. D
-  or 5 goes into one: 4 and 6 go along its forms, in the order of the
-  opcode table, and 8 and 2 jump to the next first operand (`LD A,` to
-  `LD b,`). D or 5 takes the form showing; B goes back to the mnemonics.
+  or 5 goes into one. Its forms are grouped by first operand: 8 and 2
+  go from one first operand to the next (`LD b,` to `LD A,`), in the
+  order the opcode table first has them, and 4 and 6 go along the forms
+  with that operand. D or 5 takes the form showing; B goes back to the
+  mnemonics.
 - By octal, `176 LD A,(HL)`: the opcode as x y z. 8 and 2 change y, 4
   and 6 change z, 1 and 3 go round the quarters of the table and the CB
   and ED tables (`cb106`, `Ed260`).
@@ -207,7 +222,8 @@ the menu and code lamps both lit.
 
 | Keys | |
 |---|---|
-| 2, 8 | the next line, the one before |
+| 2, 8 | the next line, the one before; 2 at the last line goes on into the headings under this one, when it has some |
+| D | into the headings under this one |
 | 6, 4 | slide a long line a window; with F, a character |
 | 4 at the line's start, 5, B | back to the heading |
 | F | leave the menu, to open here again |
@@ -230,7 +246,7 @@ code lamps lit. The program's registers are the ones the monitor shows.
 | 9 | set or clear a breakpoint at PC |
 | 1 | set PC |
 | F+4, F+6 | slide the line |
-| 5, 7, B, C | the menu, help, the code view at PC, the byte view |
+| 5, 7, B, C | the menu, help, the code view at PC, the next view (the byte view) |
 
 The registers are a list: 8 and 2 move, D or 5 changes the one shown, 6
 shows the bytes where it points (B comes back), B or 4 goes back. It opens on the first one the last step changed. After
