@@ -190,6 +190,7 @@ CNV		DS	1		;a jump's value: 1 byte or 2
 FCOUNT		DS	1		;the forms listed,
 FI		DS	1		;the one showing,
 FLIST		DS	2*FL_MAX	;and each one's table and opcode
+FKEYS		DS	FL_MAX		;and its first operand's key, then rank
 CKBUF		DS	16
 CLINE		DS	40
 

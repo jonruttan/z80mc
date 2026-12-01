@@ -138,42 +138,78 @@ page for whatever view you are in.
 
 ## 4. A first session
 
-This enters an eight-byte program, reads it back as instructions, and
-runs it under the debugger. It uses address C000, which is free however
-the panel was started.
+The monitor already lets you key bytes into memory. What it cannot do is
+tell you what those bytes mean, or work them out for you: for that you
+need the instruction chart and a sheet of paper. This session does both
+without them. It reads code that is already in the machine as
+instructions, writes a small program by choosing its instructions from
+lists, and runs it under the debugger. You look up no opcode and type no
+opcode.
+
+### Read what is already there
+
+The firmware's own code starts at 0000.
+
+1. `F+1` asks for an address: `Ad` and the current one. Type `0` `0`
+   `0` `0`, then `F+D` to take it. The byte view shows `0000 F3`: a
+   byte, as the monitor would show it.
+2. `F+C` twice: the display says `AScii`, then `codE`. The code view
+   shows the same place as an instruction, `0000 di`, with lamp 4 lit.
+   F3 is DI.
+3. `2` moves to the next instruction: `0001 JP`. Lamp 3 says the line
+   goes on. `6` slides it: five presses show `JP 0100`. `4` slides it
+   back.
+4. `D` follows the jump. It says `-> 0100` and shows what is there,
+   `0100 iM`. `2` reads on down the firmware's start-up code, `0102 Ld`
+   and so on. `8` goes back up.
+5. `B` comes back to the jump you followed, `0001 JP`.
+
+That is the disassembler: point it at any address, in ROM or RAM, and
+read. `D` and `B` follow calls and jumps and come back, 16 deep.
+
+### Write a program by choosing
 
 The program doubles the number 1 three times:
 
-    C000  3E 01     LD   A,01
-    C002  06 03     LD   B,03
-    C004  87        ADD  A,A
-    C005  10 FD     DJNZ C004
-    C007  C9        RET
+    C000  LD   A,01
+    C002  LD   B,03
+    C004  ADD  A,A
+    C005  DJNZ C004
+    C007  RET
 
-### Enter it
+It goes at C000, which is free however the panel was started. `F` in
+the code view opens the chooser, which writes an instruction at the
+address and moves on to the next one. Section 9 is the full account;
+this is enough to use it.
 
-1. `F+1` asks for an address: `Ad` and the current one.
-2. Type `C` `0` `0` `0`, then `F+D` to take it. The byte view shows
-   `C000` and the byte there.
-3. Type `3` `E`. After the 3 the display shows `C000 3_` with the bar
-   blinking and lamp 3 lit; after the E the byte is stored and the view
-   moves on to `C001`.
-4. Type the rest: `0 1`, `0 6`, `0 3`, `8 7`, `1 0`, `F D`, `C 9`. The F
-   in `FD` is F pressed and let go on its own.
+1. `1`, then `C` `0` `0` `0`, then `F+D`: the code view at C000.
+2. **LD A,01.** `F` opens the chooser, on `Ld`. `D` goes into it; it
+   says `LiSt` for a few seconds, then shows the first form, `Ld bC,0`.
+   `2` steps through the first operands: `Ld (bC)`, `Ld b,00`, and on
+   the third press `Ld A,(b`. Now `6` goes along the forms that begin
+   `LD A,`: three presses show `Ld A,00`, which is LD A,n. `D` takes it.
+   It asks `n`: type `0` `1`, then `F+D`. The code view comes back at
+   `C002`.
+3. **LD B,03.** `F`, `D`, then `2` twice: `Ld b,00`. `D`, then `0` `3`,
+   `F+D`. Now at `C004`.
+4. **ADD A,A.** `F`. The chooser is on `Ld`, in the group `LoAd`; `2`
+   twice moves down two groups, to `Arith`, and shows its first
+   mnemonic, `Add`. `D` goes in. `2` once: `Add A,b`. `6` seven times
+   goes along the registers to `Add A,A`. `D` takes it; it needs no
+   value. Now at `C005`.
+5. **DJNZ C004.** `F`, then `8` once, back up to the group `brAnch`,
+   which shows `JP`. `6` twice: `dJnZ`. `D`: it has only one form, so
+   it asks straight away where it goes, `Ad C005`. Type `C` `0` `0`
+   `4`, then `F+D`. The chooser works out the distance. Now at `C007`.
+6. **RET.** `F`: the chooser is still on `dJnZ`. `6` twice: `rEt`. `D`
+   shows `rEt nZ`; `2` twice gets to plain `rEt`. `D` takes it.
 
-The view is now at `C008`.
+To check it, `1`, `C000`, `F+D`, and read down with `2`: `C000 Ld`,
+`C002 Ld`, `C004 Ad`, `C005 dJ`, `C007 rE`. Slide with `6` to see the
+operands.
 
-If you mistype, `F+3` undoes the last byte stored and says how many
-undos are left. `F+B` drops a half-typed byte.
-
-### Read it back
-
-1. `F+1`, `C000`, `F+D` to go back to the start.
-2. `F+C` twice: the display says `AScii`, then `codE`. The code view
-   shows `C000 Ld`, with lamp 4 lit and lamp 3 saying the line goes on.
-3. `6` slides the line: five presses show `Ld A,01`. `4` slides it back.
-4. `2` moves to the next instruction: `C002 Ld`, `C004 Ad`, `C005 dJ`,
-   `C007 rE`. `8` goes back up.
+If you take the wrong instruction, `3` undoes it a byte at a time, and
+`B` or `F` inside the chooser cancels without writing.
 
 ### Run it under the debugger
 
@@ -437,10 +473,12 @@ The mnemonics are in ten groups.
 3. `D` or `5` goes into a mnemonic. It says `LiSt` for a few seconds
    while it finds the forms. A mnemonic with only one form is taken
    straight away.
-4. `4` and `6` go along the forms, in the order of the opcode table:
-   registers go B C D E H L (HL) A.
-5. `8` and `2` jump to the next form whose first operand is different:
-   from `LD A,…` to `LD b,…`.
+4. The forms are grouped by their first operand: every `LD A,…`
+   together, then every `LD C,…`. `8` and `2` go from one first operand
+   to the next, in the order the opcode table first has them: for LD,
+   `bC`, `(bC)`, `b`, `A`, `C`, `dE`, and so on.
+5. `4` and `6` go along the forms with that first operand, in the
+   order of the opcode table: registers go B C D E H L (HL) A.
 6. `D` or `5` takes the form showing. `B` goes back to the mnemonics.
 
 ### By octal
@@ -658,7 +696,10 @@ Menu: HELP. It says `rEAd` while it reads the card.
 **The menu shows headings.** Walk them like any menu. `6` goes into a
 heading's sub-headings; if it has none, `6` opens its text.
 
-**D or 5 on a heading reads its text**, in the reader.
+**D or 5 on a heading reads its text**, in the reader. A heading that
+has sub-headings often has only a line or two of its own, an
+introduction: OPS has two. The rest is under its sub-headings. From the
+reader, `2` at the last line, or `D` anywhere, goes on into them.
 
 ### The reader
 
@@ -668,6 +709,7 @@ are lit, and lamp 3 when the line goes on to the right.
 | Keys | |
 |---|---|
 | 2, 8 | the next line, the one before |
+| 2 at the last line, D | on into the headings under this one |
 | 6, 4 | slide a long line by a display's worth |
 | F+6, F+4 | slide it by one character |
 | 4 at the start of a line, 5, B | back to the heading |
@@ -859,6 +901,7 @@ As the byte view, except:
 | Key | |
 |---|---|
 | 2, 8 | the next line, the one before |
+| 2 at the last line, D | into the headings under this one |
 | 4, 6 | slide by a display's worth |
 | F+4, F+6 | slide by one character |
 | 5, B | back to the heading |

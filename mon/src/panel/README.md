@@ -128,9 +128,11 @@ staying on the same instruction:
 - By name. 8 and 2 move through ten groups of mnemonics (it says the
   group: `LoAd`, `brAnch`, `Arith`, `LoGic`, `bit`, `rot`, `ShiFt`,
   `bLoc`, `in out`, `CPU`), and 4 and 6 through a group's mnemonics. D
-  or 5 goes into one: 4 and 6 go along its forms, in the order of the
-  opcode table, and 8 and 2 jump to the next first operand (`LD A,` to
-  `LD b,`). D or 5 takes the form showing; B goes back to the mnemonics.
+  or 5 goes into one. Its forms are grouped by first operand: 8 and 2
+  go from one first operand to the next (`LD b,` to `LD A,`), in the
+  order the opcode table first has them, and 4 and 6 go along the forms
+  with that operand. D or 5 takes the form showing; B goes back to the
+  mnemonics.
 - By octal, `176 LD A,(HL)`: the opcode as x y z. 8 and 2 change y, 4
   and 6 change z, 1 and 3 go round the quarters of the table and the CB
   and ED tables (`cb106`, `Ed260`).
@@ -220,7 +222,8 @@ the menu and code lamps both lit.
 
 | Keys | |
 |---|---|
-| 2, 8 | the next line, the one before |
+| 2, 8 | the next line, the one before; 2 at the last line goes on into the headings under this one, when it has some |
+| D | into the headings under this one |
 | 6, 4 | slide a long line a window; with F, a character |
 | 4 at the line's start, 5, B | back to the heading |
 | F | leave the menu, to open here again |

@@ -1313,17 +1313,24 @@ READKEY		LD	A,B
 		JP	JUMPTAB
 
 READCMDS	DW	ERR,ERR,RDOWN,ERR,RLEFT,RBACK,RRIGHT,OPENHELP
-		DW	RUP,ERR,ERR,RBACK,ERR,ERR,ERR,RHIDE
+		DW	RUP,ERR,ERR,RBACK,ERR,RINTO,ERR,RHIDE
 
 RDOWN		LD	A,(RLINE)
 		INC	A
 		LD	HL,RCOUNT
 		CP	(HL)
-		RET	NC
+		JR	NC,RINTO	;past the last line: on into the headings
 		LD	(RLINE),A
 		XOR	A
 		LD	(ROFF),A
 		JP	HNEXT
+; D, or 2 at the last line: the headings under the one being read, when
+; it has some.  Its text is only its first lines; the rest is in them.
+RINTO		LD	A,(MKIDS)
+		OR	A
+		RET	Z
+		CALL	RBACK
+		JP	MIN
 RUP		LD	A,(RLINE)
 		OR	A
 		RET	Z
