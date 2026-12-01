@@ -205,6 +205,13 @@ START1		XOR	A
 		LD	(VIEW),A
 		LD	(PBUSY),A
 		LD	(TERMON),A
+		LD	(NOTIMER),A
+		LD	A,(HW_LIST)	;without the front panel board there is no
+		RRCA			;1 ms interrupt, so no clock
+		JR	C,START2
+		LD	A,1
+		LD	(NOTIMER),A
+START2		XOR	A
 		LD	(ESCST),A
 		LD	(SLASH),A
 		LD	(LASTOUT),A
@@ -1446,7 +1453,17 @@ DRAW		CALL	BLANK
 		LD	A,(MSGON)
 		OR	A
 		JR	Z,DRAWOUT
-		LD	HL,(TICS)
+		LD	A,(NOTIMER)
+		OR	A
+		JR	Z,DRAWTIMED
+		LD	HL,MSGON	;no clock: it shows for one turn, which
+		LD	A,(HL)		;writes it to the terminal
+		LD	(HL),2
+		CP	2
+		JR	NZ,DRAWMSG
+		LD	(HL),0
+		JR	DRAWOUT
+DRAWTIMED	LD	HL,(TICS)
 		LD	DE,(MSGT)
 		OR	A
 		SBC	HL,DE

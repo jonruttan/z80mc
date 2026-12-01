@@ -20,6 +20,7 @@ SHARED_END
 
 PBUSY		DS	1		;in a turn
 TERMON		DS	1		;the display is written to the terminal
+NOTIMER		DS	1		;no front panel board: no clock, no keypad
 ESCST		DS	1		;terminal: 1 after Esc, 2 after Esc [
 ESCN		DS	1		;turns left to wait after an Esc
 SLASH		DS	1		;a / was typed: the next key is with F
