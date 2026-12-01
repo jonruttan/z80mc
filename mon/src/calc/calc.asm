@@ -1,6 +1,7 @@
 ;======================================================================
 ; calc.asm -- the programmer's calculator, on its own and whole: run
-; from the v1.5 monitor at 8000.  The design is docs/calc.md.
+; from the v1.5 monitor at 8000.  The guide is docs/calc-guide.md;
+; DESIGN.md here has the reasons.
 ;
 ;	x -l asm -- -C Z80 -o calc.hex calc.asm
 ;

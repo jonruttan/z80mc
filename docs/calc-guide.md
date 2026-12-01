@@ -2,8 +2,8 @@
 
 A programmer's and scientific calculator for the Z80 Membership Card's
 front panel: sixteen keys, seven digits and seven lamps. This guide is
-for using it. Why it is the way it is, is in [calc.md](calc.md); how it
-is built, in [mon/src/calc](../mon/src/calc/README.md).
+for using it. The source, and the notes on why it is the way it is, are
+in [mon/src/calc](../mon/src/calc/README.md).
 
 - [Starting it](#starting-it)
 - [The panel](#the-panel)

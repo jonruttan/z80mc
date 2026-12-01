@@ -1,8 +1,8 @@
 # The calculator: design notes
 
-Why the calculator is the way it is, and how it works inside. To use
-it, read [the user's guide](calc-guide.md); for the source's layout,
-[mon/src/calc](../mon/src/calc/README.md).
+For someone changing the calculator: why it is the way it is, and how
+it works inside. To use it, read [the user's guide](../../../docs/calc-guide.md);
+for the files and how to build them, the [README](README.md).
 
 This began as the design written before any code. What it said about
 keys and behaviour is now in the guide, which describes the program as
