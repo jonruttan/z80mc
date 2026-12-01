@@ -409,8 +409,11 @@ function listing(page, lo, hi, pre,    op, mn) {
     }
 }
 
-# A panel block of the given lines, split at "|". With no lines there is
-# no block: a heading with sub-headings need not have one.
+# A panel block of the given paragraphs, split at "|". The panel shows a
+# line of any length and slides along it, so each paragraph is one line
+# of the block: whole sentences in capitals, with no "|" in them. With
+# no text there is no block: a heading with sub-headings need not have
+# one.
 function hint(lines,    n, i, f) {
     if (lines == "")
         return
@@ -501,7 +504,8 @@ function full_grid(    hi, lo, row) {
     }
 }
 
-# One quarter of the unprefixed page. lines is its panel text.
+# One quarter of the unprefixed page. lines is its panel text, one or
+# two paragraphs for hint().
 function base_topic(x, name, text, lines) {
     w("### Opcodes " name " {" name "}")
     w("")
@@ -549,7 +553,13 @@ function index_topic(pre, reg,    page, x) {
     w("`ADD A,(" reg "+d)`, `ADC A,(" reg "+d)` and `SBC A,(" reg "+d)` without the `A,`:")
     w("`86 ADD (" reg "+D)`.")
     w("")
-    hint(pre " THEN OP|HL IS " reg "|(HL) IS (" reg "+D)|D AFTER OP")
+    hint(pre " BEFORE AN INSTRUCTION THAT USES HL MAKES IT USE " reg " INSTEAD, AND " \
+         "TURNS (HL) INTO (" reg "+D). THE OFFSET BYTE D COMES STRAIGHT AFTER THE " \
+         "OPCODE, BEFORE ANY N: " pre " 36 D N IS LD (" reg "+D),N." \
+         "|H AND L STILL MEAN H AND L BESIDE (" reg "+D): " pre " 66 D IS " \
+         "LD H,(" reg "+D). EX DE,HL AND THE BLOCK INSTRUCTIONS IGNORE THE PREFIX. " \
+         "ONLY THE OPCODES THE PREFIX CHANGES ARE LISTED, AND ADD, ADC AND SBC " \
+         "ARE WRITTEN WITHOUT THE A, AS IN 86 ADD (" reg "+D).")
     for (x = 0; x < 4; x++)
         leaves(page, x * 64, x * 64 + 63, "###", pre)
 }
@@ -568,7 +578,10 @@ function index_cb_topic(pre, reg,    page, x) {
     w("")
     w("On the panel the operand, always `(" reg "+d)`, is left off each line.")
     w("")
-    hint(pre " CB D OP|ALL (" reg "+D)")
+    hint(pre " CB OPCODES ARE FOUR BYTES, AND THE OFFSET COMES BEFORE THE OPCODE: " \
+         pre " CB, THEN D, THEN THE OPCODE. SO BIT 0,(" reg "+5) IS " pre " CB 05 46." \
+         "|EVERY ROW ACTS ON (" reg "+D), SO THE OPERAND IS LEFT OFF: 06 RLC IS " \
+         "RLC (" reg "+D). ONLY THESE FORMS ARE DOCUMENTED.")
     for (x = 0; x < 4; x++)
         leaves(page, x * 64, x * 64 + 63, "###", pre " CB")
 }
@@ -597,7 +610,13 @@ function build() {
     w("to a line. Where a page has few documented opcodes, rows that follow one")
     w("another share a list and the quarters may be left out.")
     w("")
-    hint("Z80 OPCODES|BY HEX DIGIT")
+    hint("EVERY DOCUMENTED Z80 INSTRUCTION IS LISTED HERE BY OPCODE. EACH ROW IS " \
+         "THE OPCODE IN HEX, THEN THE INSTRUCTION. FLAGS AND FULLER DESCRIPTIONS " \
+         "ARE WITH EACH INSTRUCTION IN THE CPU DOMAIN." \
+         "|TO FIND AN OPCODE, CHOOSE ITS PAGE, THEN THE QUARTER OF THE PAGE IT IS " \
+         "IN, SUCH AS 40-7F, THEN ITS ROW OF EIGHT, SUCH AS 48-4F. WHERE A PAGE " \
+         "HAS FEW DOCUMENTED OPCODES, ROWS SHARE A LIST AND THE QUARTERS MAY BE " \
+         "LEFT OUT. UNDOCUMENTED OPCODES ARE NOT LISTED.")
     w("## Legend {LEGEND}")
     w("")
     w("- `n`: an 8-bit value, the byte after the opcode.")
@@ -617,7 +636,18 @@ function build() {
     w("the operand letters in capitals: `NN`, `N`, `E`, `D`. The bytes, the")
     w("octal and the T-states are only in the lists here.")
     w("")
-    hint("N 8 BIT|NN 16 BIT|NN LO FIRST|E JR OFFSET|D IX/IY OFFSET")
+    hint("EACH ROW IS THE OPCODE IN HEX, THEN THE INSTRUCTION. THE LETTERS N, NN, " \
+         "E AND D IN AN INSTRUCTION STAND FOR BYTES THAT FOLLOW THE OPCODE." \
+         "|N IS AN 8 BIT VALUE, THE BYTE AFTER THE OPCODE. NN IS A 16 BIT VALUE, " \
+         "TWO BYTES AFTER THE OPCODE, LOW BYTE FIRST, SO LD HL,1234 IS 21 34 12." \
+         "|E IS A RELATIVE JUMP: ONE SIGNED BYTE AFTER THE OPCODE, COUNTED FROM " \
+         "THE ADDRESS OF THE NEXT INSTRUCTION. 18 FE IS A JR THAT JUMPS TO " \
+         "ITSELF. D IS THE SIGNED OFFSET IN (IX+D) AND (IY+D), FROM -128 TO +127." \
+         "|R IN THE TEXT OF THESE PAGES STANDS FOR A REGISTER. THE OPCODES NUMBER " \
+         "THE REGISTERS B C D E H L (HL) AND A AS 0 TO 7, SO A ROW OF EIGHT " \
+         "OPCODES OFTEN RUNS THROUGH THEM IN THAT ORDER." \
+         "|THE LENGTH IN BYTES, THE OCTAL FORM AND THE TIME IN T-STATES ARE NOT " \
+         "ON THE PANEL. THEY ARE IN THE OPCODE LISTS OF THE HANDBOOK ITSELF.")
 
     w("## The unprefixed page {BASE}")
     w("")
@@ -626,7 +656,10 @@ function build() {
     w("")
     full_grid()
     w("")
-    hint("CB PREFIX|DD PREFIX|ED PREFIX|FD PREFIX")
+    hint("THE UNPREFIXED PAGE HOLDS THE 256 SINGLE BYTE OPCODES. AN INSTRUCTION " \
+         "WITH OPERANDS TAKES MORE BYTES AFTER THE OPCODE." \
+         "|FOUR OF THESE BYTES ARE PREFIXES THAT OPEN FURTHER PAGES: CB, DD, ED " \
+         "AND FD. THE BYTE AFTER A PREFIX IS LOOKED UP ON THAT PREFIX'S PAGE.")
 
     # The paragraphs of the topics below are filled by wrap(), so where
     # their pieces are split here does not matter.
@@ -635,23 +668,34 @@ function build() {
         "INC and DEC, 8-bit immediate loads, and the accumulator rotates and " \
         "flag operations. z picks the type of operation and y (or p and q) its " \
         "operands.",
-        "LD INC DEC JR")
+        "OPCODES 00-3F ARE THE RELATIVE JUMPS, THE 16 BIT LOADS AND ADDS, THE " \
+        "INDIRECT LOADS, INC AND DEC, THE 8 BIT IMMEDIATE LOADS, AND THE " \
+        "ACCUMULATOR ROTATES AND FLAG OPERATIONS.")
     base_topic(1, "40-7F",
         "x = 1: `LD r[y],r[z]`, every register to every register. The one " \
         "slot that would be `LD (HL),(HL)`, 76, is `HALT`. Octal makes this " \
         "page easy: 1yz copies register z into register y, with " \
         "B C D E H L (HL) A numbered 0 to 7.",
-        "LD R,R|76 HALT")
+        "OPCODES 40-7F ARE LD R,R, FROM EVERY REGISTER TO EVERY REGISTER. THE " \
+        "ONE SLOT THAT WOULD BE LD (HL),(HL), 76, IS HALT." \
+        "|EACH ROW OF EIGHT LOADS ONE REGISTER FROM B C D E H L (HL) AND A IN " \
+        "TURN. THE ROWS THEMSELVES RUN THROUGH THE REGISTERS IN THE SAME ORDER, " \
+        "FROM LD B AT 40-47 TO LD A AT 78-7F.")
     base_topic(2, "80-BF",
         "x = 2: the eight arithmetic and logic operations on A, with y the " \
         "operation (ADD ADC SUB SBC AND XOR OR CP) and z the register (B C D " \
         "E H L (HL) A).",
-        "ADD ADC SUB|SBC AND XOR|OR CP")
+        "OPCODES 80-BF ARE THE EIGHT ARITHMETIC AND LOGIC OPERATIONS ON A. EACH " \
+        "ROW OF EIGHT IS ONE OPERATION, IN THE ORDER ADD, ADC, SUB, SBC, AND, " \
+        "XOR, OR, THEN CP." \
+        "|WITHIN A ROW THE OPERAND IS B C D E H L (HL) AND A IN TURN.")
     base_topic(3, "C0-FF",
         "x = 3: conditional and plain returns, jumps and calls, PUSH and POP, " \
         "the immediate forms of the eight ALU operations, the RST restarts, " \
         "and the four prefix bytes.",
-        "RET JP CALL|PUSH POP RST")
+        "OPCODES C0-FF ARE THE CONDITIONAL AND PLAIN RETURNS, JUMPS AND CALLS, " \
+        "PUSH AND POP, THE IMMEDIATE FORMS OF THE EIGHT ARITHMETIC AND LOGIC " \
+        "OPERATIONS, THE RST RESTARTS, AND THE FOUR PREFIX BYTES.")
 
     w("## The CB page {CB}")
     w("")
@@ -659,27 +703,41 @@ function build() {
     w("and the test, reset and set of any bit of any register. z is the")
     w("register, B C D E H L (HL) A as 0 to 7, in every quarter of the page.")
     w("")
-    hint("CB THEN OP|2 BYTES")
+    hint("THE CB PAGE IS TWO BYTES, CB THEN THE OPCODE. IT HOLDS THE ROTATES AND " \
+         "SHIFTS OF ANY REGISTER, AND THE TEST, RESET AND SET OF ANY BIT OF ANY " \
+         "REGISTER." \
+         "|IN EVERY QUARTER OF THE CB PAGE A ROW OF EIGHT RUNS THROUGH THE " \
+         "REGISTERS B C D E H L (HL) AND A IN TURN.")
     cb_topic(0, "00-3F", "rotates and shifts",
         "x = 0: rotate or shift r[z]; y is the operation " \
         "(RLC RRC RL RR SLA SRA, -, SRL). y = 6 is the undocumented SLL.",
-        "ROTATE SHIFT")
+        "CB 00-3F ROTATE OR SHIFT A REGISTER. EACH ROW OF EIGHT IS ONE " \
+        "OPERATION, IN THE ORDER RLC, RRC, RL, RR, SLA, SRA, THEN SRL AT 38-3F. " \
+        "THE ROW 30-37 IS THE UNDOCUMENTED SLL AND IS NOT LISTED.")
     cb_topic(1, "40-7F", "bit tests",
         "x = 1: `BIT y,r[z]` sets Z when bit y of the register is 0.",
-        "BIT 0-7,R")
+        "CB 40-7F ARE THE BIT TESTS. BIT WITH A BIT NUMBER AND A REGISTER SETS " \
+        "THE Z FLAG WHEN THAT BIT OF THE REGISTER IS 0. EACH ROW OF EIGHT TESTS " \
+        "ONE BIT, FROM BIT 0 AT 40-47 TO BIT 7 AT 78-7F.")
     cb_topic(2, "80-BF", "bit resets",
         "x = 2: `RES y,r[z]` clears bit y.",
-        "RES 0-7,R")
+        "CB 80-BF ARE THE BIT RESETS. RES WITH A BIT NUMBER AND A REGISTER " \
+        "CLEARS THAT BIT OF THE REGISTER. EACH ROW OF EIGHT CLEARS ONE BIT, " \
+        "FROM BIT 0 AT 80-87 TO BIT 7 AT B8-BF.")
     cb_topic(3, "C0-FF", "bit sets",
         "x = 3: `SET y,r[z]` sets bit y.",
-        "SET 0-7,R")
+        "CB C0-FF ARE THE BIT SETS. SET WITH A BIT NUMBER AND A REGISTER SETS " \
+        "THAT BIT OF THE REGISTER. EACH ROW OF EIGHT SETS ONE BIT, FROM BIT 0 " \
+        "AT C0-C7 TO BIT 7 AT F8-FF.")
 
     w("## The ED page {ED}")
     w("")
     w("Two bytes or more, `ED` then the opcode. Only two parts of the page are")
     w("documented: most of 40-7F, and the sixteen block instructions in A0-BB.")
     w("")
-    hint("ED THEN OP")
+    hint("THE ED PAGE IS TWO BYTES OR MORE, ED THEN THE OPCODE. ONLY TWO PARTS OF " \
+         "THE PAGE ARE DOCUMENTED: MOST OF 40-7F, AND THE SIXTEEN BLOCK " \
+         "INSTRUCTIONS IN A0-BB.")
     w("### ED 40-7F {40-7F}")
     w("")
     w("Two bytes or more, `ED` then the opcode: port I/O through C, 16-bit")
@@ -692,7 +750,13 @@ function build() {
     w("")
     listing("ed", 64, 127, "ED ")                  # 40-7F
     w("")
-    hint("IN OUT ADC SBC|LD NEG IM RETI")
+    hint("ED 40-7F HOLD PORT INPUT AND OUTPUT THROUGH C, 16 BIT ARITHMETIC WITH " \
+         "CARRY, 16 BIT LOADS TO AND FROM MEMORY FOR EVERY PAIR, NEG, THE " \
+         "INTERRUPT RETURNS AND MODES, THE I AND R REGISTERS, AND THE DECIMAL " \
+         "DIGIT ROTATES." \
+         "|ED 63 AND ED 6B, THE LOADS FOR HL, DO THE SAME AS 22 AND 2A BUT ARE " \
+         "SLOWER. THE OTHER SLOTS OF ED 40-7F MOSTLY REPEAT THE LISTED ONES AND " \
+         "ARE UNDOCUMENTED.")
     leaves("ed", 64, 127, "####", "ED")
 
     w("### ED A0-BB, block {A0-BB}")
@@ -707,7 +771,11 @@ function build() {
     w("")
     listing("ed", 160, 191, "ED ")                 # A0-BF
     w("")
-    hint("A0-AF ONCE|B0-BF REPEAT")
+    hint("ED A0-BB ARE THE SIXTEEN BLOCK INSTRUCTIONS. A0-A3 STEP UP ONCE AND " \
+         "A8-AB STEP DOWN ONCE. B0-B3 REPEAT UPWARDS AND B8-BB REPEAT DOWNWARDS." \
+         "|IN EACH OF THOSE FOUR GROUPS THE OPCODES COPY MEMORY TO MEMORY, " \
+         "COMPARE A WITH MEMORY, INPUT FROM PORT C TO MEMORY, AND OUTPUT FROM " \
+         "MEMORY TO PORT C, IN THAT ORDER.")
     leaves("ed", 160, 191, "####", "ED")
 
     index_topic("DD", "IX")

@@ -24,8 +24,11 @@
 # The front panel reads a page one line at a time, so a page holds eight
 # codes: each run of 32 codes (16 for the hex digits) is a heading with
 # its pages under it, one table and one panel block to a page. A panel
-# line is the code first, then what it is: "41 A", "0D CR ^M", and in
-# the font "41 A FE", the byte last.
+# line of a page is a row, the code first, then what it is: "41 A",
+# "0D CR ^M", and in the font "41 A FE", the byte last. The panel text of
+# a heading over a run is not rows but a paragraph or two of whole
+# sentences in capitals, each paragraph one line of any length, which the
+# panel slides along.
 #
 # It is plain POSIX awk, so the BSD awk on macOS and gawk --posix give the
 # same result. All the work is done in BEGIN; there is no input.
@@ -33,7 +36,8 @@
 # Append one line to the part being built.
 function emit(s) { body = body s "\n" }
 
-# Collect one line for the panel block that follows a table.
+# Collect one line for the next panel block: a row of a table, or a
+# whole paragraph of a heading's text.
 function pline(s) { panel = panel s "\n" }
 
 # A heading depth levels down, with its id in braces, and the blank line
@@ -113,7 +117,7 @@ function control(name, meaning) {
   nctl++
 }
 
-# The heading over a run of 32 codes: its text and its few panel lines,
+# The heading over a run of 32 codes: its text and its panel paragraphs,
 # which are in panel already.
 function ascii_group(lo, title, text) {
   heading(3, range(lo, lo + 31), title)
@@ -151,23 +155,23 @@ function ascii_page(lo,    c) {
 function ascii_part(    block, c) {
   for (block = 0; block < 128; block += 32) {
     if (block == 0) {
-      pline("03 ETX ^C")
-      pline("0A LF ^J")
-      pline("0D CR ^M")
-      pline("1B ESC ^[")
+      pline("CODES 00-1F, THE FIRST 32, ARE THE CONTROL CODES. EACH ROW IS THE " \
+        "CODE, ITS NAME, THEN THE KEY TO PRESS WITH CTRL HELD, SO 0D CR ^M IS " \
+        "CARRIAGE RETURN, TYPED AS CTRL AND M.")
       ascii_group(block, "Control codes 00-1F", \
         "The first 32 codes are the control codes. Key is the key to press with\n" \
         "Ctrl held.")
     } else if (block == 32) {
-      pline("20 SPACE")
-      pline("30-39 0-9")
+      pline("CODES 20-3F ARE THE SPACE, PUNCTUATION AND THE DIGITS. THE SPACE IS " \
+        "20 AND THE DIGITS 0 TO 9 ARE 30-39.")
       ascii_group(block, "Codes 20-3F", "Space, punctuation and the digits.")
     } else if (block == 64) {
-      pline("41-5A A-Z")
+      pline("CODES 40-5F ARE THE CAPITALS, A TO Z AT 41-5A, WITH @ BEFORE THEM " \
+        "AND PUNCTUATION AFTER.")
       ascii_group(block, "Codes 40-5F", "The capitals, with `@` before them and punctuation after.")
     } else {
-      pline("61-7A a-z")
-      pline("7F DEL ^?")
+      pline("CODES 60-7F ARE THE SMALL LETTERS, AT 61-7A, WITH ` BEFORE THEM AND " \
+        "PUNCTUATION AND DEL AFTER. DEL IS 7F.")
       ascii_group(block, "Codes 60-7F", \
         "The small letters, with `` ` `` before them and punctuation and DEL\n" \
         "after.")
@@ -263,8 +267,11 @@ function font_part(    h0, f0, i, v, b, block, c, what) {
   emit("`LD H,29h : LD L,A : LD A,(HL)` turns a value 0-F in A into its pattern")
   emit("(ASM 4938-4942). These are the same bytes as the digits and capitals in")
   emit("the character font below.")
-  pline("2900 DIGIT 0")
-  pline("290F DIGIT F")
+  pline("LED_HEX AT 2900-290F IS THE ROM'S OWN TABLE OF PATTERNS FOR THE HEX " \
+    "DIGITS 0 TO F. EACH ROW IS THE DIGIT, THEN ITS PATTERN BYTE. THEY ARE THE " \
+    "SAME BYTES AS THE DIGITS AND CAPITALS IN THE CHARACTER FONT.")
+  pline("THE DIGIT IS THE LOW BYTE OF ITS PATTERN'S ADDRESS, SO LD H,29 THEN " \
+    "LD L,A THEN LD A,(HL) TURNS A VALUE 0 TO F IN A INTO ITS PATTERN.")
   emit_panel()
   for (block = 0; block < 16; block += 8) {
     heading(4, sprintf("%X-%X", block, block + 7), sprintf("Digits %X-%X", block, block + 7))
@@ -289,7 +296,10 @@ function font_part(    h0, f0, i, v, b, block, c, what) {
     # Each source line holds 8 codes, so a run of 32 is four lines.
     emit(sprintf("%s, from `LED_FONT` (ASM %d-%d), at %04X-%04X.", what,
       f0 + (block - 32) / 8, f0 + (block - 32) / 8 + 3, 10496 + block, 10496 + block + 31))
-    pline(sprintf("AT %04X-%04X", 10496 + block, 10496 + block + 31))
+    pline(sprintf("THE FONT FOR CODES %s, %s, IS AT %04X-%04X IN LED_FONT. EACH " \
+      "ROW IS THE CODE, THE CHARACTER, THEN ITS PATTERN BYTE.",
+      range(block, block + 31), (block == 32 ? "THE " : "") toupper(what),
+      10496 + block, 10496 + block + 31))
     emit_panel()
     for (c = block; c < block + 32; c += 8)
       font_page(c, f0)
