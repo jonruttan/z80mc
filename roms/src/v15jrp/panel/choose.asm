@@ -5,8 +5,9 @@
 ; them, staying on the same instruction:
 ;
 ;	by name	a group of mnemonics (8 2) and its mnemonics (4 6); D or
-;		5 goes into one, where 4 and 6 go along its forms and 8
-;		and 2 jump to the next first operand; D or 5 takes it
+;		5 goes into one, where 8 and 2 change the first operand,
+;		4 and 6 the second, and 9 goes to the next sort of
+;		operand; D or 5 takes it
 ;	by octal the opcode as x y z: 8 2 change y, 4 6 change z, 1 3 the
 ;		quarter of the table and the CB and ED tables
 ;
@@ -21,7 +22,7 @@
 CW_TOP		EQU	0
 CW_FORMS	EQU	1
 CW_OCT		EQU	2
-FL_MAX		EQU	128		;forms listed for a mnemonic
+FL_MAX		EQU	104		;forms listed for a mnemonic: LD has 96
 CG_N		EQU	10		;groups
 
 ;----------------------------------------------------------------------
@@ -192,6 +193,27 @@ CFORMS		LD	HL,S_LIST
 		LD	(CIDX),A
 		LD	(CPAGE),A
 		LD	(COP),A
+		CALL	CMNAT		;a jump, call or return has conditions, and
+		LD	A,(HL)		;C is one of them there
+		INC	HL
+		LD	C,(HL)
+		INC	HL
+		LD	B,(HL)
+		CP	'J'
+		JR	Z,CFORMS0
+		CP	'C'
+		JR	NZ,CFORMS0A
+		LD	A,C
+		CP	'A'
+		JR	CFORMS0
+CFORMS0A	CP	'R'
+		JR	NZ,CFORMS0
+		LD	A,B
+		CP	'T'
+CFORMS0		LD	A,0
+		JR	NZ,CFORMS0B
+		INC	A
+CFORMS0B	LD	(CCOND),A
 CFORMS1		CALL	CFOK
 		JR	NZ,CFORMS3
 		CALL	CBUILD
@@ -208,14 +230,12 @@ CFORMS1		CALL	CFOK
 		INC	HL
 		LD	A,(COP)
 		LD	(HL),A
-		CALL	CFKEY
-		LD	C,A
+		CALL	CKEYS		;where its operands come in their order
 		LD	A,(FCOUNT)
-		LD	E,A
-		LD	D,0
-		LD	HL,FKEYS
-		ADD	HL,DE
-		LD	(HL),C
+		CALL	CKAT
+		LD	(HL),D
+		CALL	CK2
+		LD	(HL),E
 		LD	HL,FCOUNT
 		INC	(HL)
 CFORMS3		LD	HL,COP
@@ -226,7 +246,7 @@ CFORMS3		LD	HL,COP
 		LD	A,(HL)
 		CP	3
 		JR	C,CFORMS1
-		CALL	CFGROUP
+		CALL	CFSORT
 		XOR	A
 ; Go to form A of the list.
 CFSET		LD	(FI),A
@@ -240,103 +260,187 @@ CFSET		LD	(FI),A
 		LD	(COFF),A
 		RET
 
-; A = a key for the first operand of the instruction in DTXT: its
-; first three characters mixed into seven bits.  Two operands of one
-; mnemonic do not share a key (H and AF do, and SP and NZ, but no
-; mnemonic has both).
-CFKEY		LD	HL,DTXT
-CFKEY1		LD	A,(HL)
+; The forms are put in order by their first operand and then their
+; second, so 8 and 2 go through the first and 4 and 6 through the
+; second.  An operand's rank is its sort in the top two bits, 00 a
+; register or a condition, 40 memory, 80 a number, and its place in
+; that below: CRTAB for a name, the value for a number.
+
+; D, E = the ranks of the two operands of the instruction in DTXT; 0
+; where there is none, so the form without one comes first.
+CKEYS		LD	HL,DTXT
+CKEYS1		LD	A,(HL)
 		OR	A
-		RET	Z
+		JR	Z,CKEYS3
 		INC	HL
 		CP	' '
-		JR	NZ,CFKEY1
-		LD	BC,0300H
-CFKEY2		LD	A,(HL)
-		OR	A
-		JR	Z,CFKEY3
+		JR	NZ,CKEYS1
+		CALL	CRANK
+		PUSH	AF
+		LD	A,(HL)
 		CP	','
-		JR	Z,CFKEY3
-		LD	E,A
-		LD	A,C
-		RLCA
-		ADD	A,E
-		LD	C,A
+		LD	A,0
+		JR	NZ,CKEYS2
 		INC	HL
-		DJNZ	CFKEY2
-CFKEY3		LD	A,C
-		AND	7FH
+		CALL	CRANK
+CKEYS2		LD	E,A
+		POP	AF
+		LD	D,A
+		RET
+CKEYS3		LD	DE,0
 		RET
 
-; Put the forms with the same first operand together: the operands in
-; the order they first come in the opcode table, and each one's forms in
-; the table's order.  A key becomes its operand's rank, 80 up, and the
-; list is sorted on that, a form never passing one of its own rank.
-CFGROUP		LD	A,(FCOUNT)
+; A = the rank of the operand at HL, which moves on to its , or end.
+CRANK		LD	C,0
+		LD	A,(HL)
+		CP	'('
+		JR	NZ,CRANK1
+		INC	HL
+		LD	C,40H		;memory
+CRANK1		LD	A,(HL)
+		CP	'9'+1
+		JR	NC,CRANK3
+		SUB	'0'		;a number: 00 08 10 ... 38 in their order
+		JR	NC,CRANK2
+		XOR	A
+CRANK2		ADD	A,A
+		LD	B,A
+		INC	HL
+		LD	A,(HL)
+		CP	'8'
+		LD	A,B
+		JR	NZ,CRANK2A
+		INC	A
+CRANK2A		OR	80H
+		JR	CRANK6
+CRANK3		LD	D,A		;a name: its two letters in CRTAB
+		INC	HL
+		LD	A,(HL)
+		CP	'A'
+		JR	NC,CRANK3A
+		LD	A,' '
+CRANK3A		LD	E,A
+		PUSH	HL
+		LD	HL,CRTAB
+		LD	B,0
+		LD	A,(CCOND)
+		OR	A
+		JR	Z,CRANK4
+		LD	HL,CRTAB+2*CR_COND
+		LD	B,CR_COND
+CRANK4		LD	A,(HL)
+		INC	HL
+		CP	D
+		JR	NZ,CRANK5
+		LD	A,(HL)
+		CP	E
+		JR	Z,CRANK5A
+CRANK5		INC	HL
+		INC	B
+		LD	A,B
+		CP	CR_N
+		JR	C,CRANK4
+		LD	B,3FH		;not a name it knows: last
+CRANK5A		POP	HL
+		LD	A,B
+CRANK6		BIT	6,C
+		JR	Z,CRANK7
+		CP	80H		;(nn) after the registers that point
+		JR	C,CRANK6A
+		LD	A,3EH
+CRANK6A		AND	3FH
+		OR	40H
+CRANK7		LD	B,A
+CRANK8		LD	A,(HL)
+		OR	A
+		JR	Z,CRANK9
+		CP	','
+		JR	Z,CRANK9
+		INC	HL
+		JR	CRANK8
+CRANK9		LD	A,B
+		RET
+CR_COND		EQU	16		;the conditions begin here
+CR_N		EQU	24
+CRTAB		DB	"A B C D E H L HLBCDESPIXIYAFI R "
+		DB	"NZZ NCC POPEP M "
+
+; Sort the forms on their two ranks: a bubble sort, as there are few.
+CFSORT		LD	A,(FCOUNT)
 		CP	2
 		RET	C
-		LD	B,A
-		LD	C,80H
-		LD	HL,FKEYS
-CFG1		LD	A,(HL)
-		OR	A
-		JP	M,CFG4		;ranked already
-		PUSH	HL
-		PUSH	BC
-		LD	D,A
-CFG2		LD	A,(HL)
-		CP	D
-		JR	NZ,CFG3
-		LD	(HL),C
-CFG3		INC	HL
-		DJNZ	CFG2
-		POP	BC
-		POP	HL
-		INC	C
-CFG4		INC	HL
-		DJNZ	CFG1
-CFG5		LD	A,(FCOUNT)
+CFSORT1		LD	A,(FCOUNT)
 		DEC	A
 		LD	B,A
 		LD	HL,FKEYS
 		LD	DE,FLIST
-		LD	C,0		;nothing moved yet
-CFG6		LD	A,(HL)
+		XOR	A
+		LD	(CMOVED),A
+CFSORT2		PUSH	BC
+		LD	A,(HL)
 		INC	HL
 		CP	(HL)
-		JR	C,CFG8
-		JR	Z,CFG8
-		PUSH	BC
-		LD	C,(HL)		;the two ranks change places,
-		LD	(HL),A
 		DEC	HL
-		LD	(HL),C
+		JR	C,CFSORT6
+		JR	NZ,CFSORT3
+		PUSH	HL		;the same first: by the second
+		CALL	CK2
+		LD	A,(HL)
 		INC	HL
+		CP	(HL)
+		POP	HL
+		JR	C,CFSORT6
+		JR	Z,CFSORT6
+CFSORT3		CALL	CFSWAP		;the two change places: the ranks,
 		PUSH	HL
-		LD	H,D		;and the two forms
+		CALL	CK2
+		CALL	CFSWAP
+		LD	H,D		;and the forms
 		LD	L,E
 		INC	HL
 		INC	HL
 		LD	B,2
-CFG7		LD	A,(DE)
+CFSORT4		LD	A,(DE)
 		LD	C,(HL)
 		LD	(HL),A
 		LD	A,C
 		LD	(DE),A
 		INC	HL
 		INC	DE
-		DJNZ	CFG7
+		DJNZ	CFSORT4
 		DEC	DE
 		DEC	DE
 		POP	HL
-		POP	BC
-		LD	C,1
-CFG8		INC	DE
+		LD	A,1
+		LD	(CMOVED),A
+CFSORT6		INC	HL
 		INC	DE
-		DJNZ	CFG6
-		LD	A,C
+		INC	DE
+		POP	BC
+		DJNZ	CFSORT2
+		LD	A,(CMOVED)
 		OR	A
-		JR	NZ,CFG5
+		JR	NZ,CFSORT1
+		RET
+CFSWAP		LD	A,(HL)
+		INC	HL
+		LD	C,(HL)
+		LD	(HL),A
+		DEC	HL
+		LD	(HL),C
+		RET
+
+; HL = form A's first rank; CK2 moves HL from a first rank to its second.
+CKAT		LD	HL,FKEYS
+		ADD	A,L
+		LD	L,A
+		RET	NC
+		INC	H
+		RET
+CK2		PUSH	DE
+		LD	DE,FL_MAX
+		ADD	HL,DE
+		POP	DE
 		RET
 
 ; HL = entry A of the list.
@@ -437,7 +541,7 @@ CHWAYS		DW	CTOPCMDS,CFRMCMDS,COCTCMDS
 CTOPCMDS	DW	ERR,ERR,CGDOWN,ERR,CMLEFT,CENTER,CMRIGHT,ERR
 		DW	CGUP,ERR,ERR,CHCANCEL,ERR,CENTER,ERR,ERR
 CFRMCMDS	DW	CSWAP,ERR,CROWDN,ERR,CFLEFT,CTAKE,CFRIGHT,ERR
-		DW	CROWUP,ERR,ERR,CFBACK,ERR,CTAKE,ERR,ERR
+		DW	CROWUP,CSORT,ERR,CFBACK,ERR,CTAKE,ERR,ERR
 COCTCMDS	DW	CSWAP,CQPREV,CYDOWN,CQNEXT,CZLEFT,CTAKE,CZRIGHT,ERR
 		DW	CYUP,ERR,ERR,CHCANCEL,ERR,CTAKE,ERR,ERR
 
@@ -548,16 +652,34 @@ CFBACK		XOR	A
 		LD	(CIDX),A
 		RET
 
-; The forms: 4 and 6 along them.
+; The forms: 4 and 6 through the second operand, 8 and 2 through the
+; first, and 9 to the next sort of operand.
+
 CFRIGHT		LD	A,(FI)
+		CALL	CKAT
+		LD	C,(HL)
+		LD	A,(FI)
 		INC	A
 		LD	HL,FCOUNT
 		CP	(HL)
 		RET	NC
+		LD	E,A
+		CALL	CKAT
+		LD	A,(HL)
+		CP	C
+		RET	NZ		;the first operand's last
+		LD	A,E
 		JR	CFGO
 CFLEFT		LD	A,(FI)
 		OR	A
 		RET	Z
+		CALL	CKAT
+		LD	C,(HL)
+		DEC	HL
+		LD	A,(HL)
+		CP	C
+		RET	NZ
+		LD	A,(FI)
 		DEC	A
 CFGO		PUSH	AF
 		XOR	A
@@ -565,60 +687,113 @@ CFGO		PUSH	AF
 		POP	AF
 		JP	CFSET
 
-; 8 and 2: on to the next form whose first operand is another, or back.
-CROWDN		CALL	CKEEP
-CROWDN1		LD	A,(FI)
-		INC	A
-		LD	HL,FCOUNT
-		CP	(HL)
-		RET	NC
-		CALL	CFGO
-		CALL	CSAME
+; 2: the next first operand.
+CROWDN		LD	A,(FI)
+		LD	E,A
+		CALL	CKAT
+		LD	C,(HL)
+CROWDN1		INC	E
+		LD	A,(FCOUNT)
+		CP	E
+		RET	Z		;this is the last
+		LD	A,E
+		CALL	CKAT
+		LD	A,(HL)
+		CP	C
 		JR	Z,CROWDN1
-		RET
-CROWUP		CALL	CKEEP
-CROWUP1		LD	A,(FI)
+		JR	CGROUP
+; 8: the one before: back to its last form, then to its first.
+CROWUP		LD	A,(FI)
+		LD	E,A
+		CALL	CKAT
+		LD	C,(HL)
+CROWUP1		LD	A,E
 		OR	A
-		RET	Z
-		DEC	A
-		CALL	CFGO
-		CALL	CSAME
+		RET	Z		;this is the first
+		DEC	E
+		DEC	HL
+		LD	A,(HL)
+		CP	C
 		JR	Z,CROWUP1
-		RET
+		LD	C,A
+CROWUP2		LD	A,E
+		OR	A
+		JR	Z,CGROUP
+		DEC	HL
+		LD	A,(HL)
+		CP	C
+		JR	NZ,CGROUP
+		DEC	E
+		JR	CROWUP2
+; To the first operand whose forms begin at E: the form with the second
+; operand that is showing, if it has that one, or else its first.
+CGROUP		LD	A,(FI)
+		CALL	CKAT
+		CALL	CK2
+		LD	B,(HL)		;B = the second operand showing
+		LD	A,E
+		CALL	CKAT
+		LD	C,(HL)
+		LD	D,E		;D = the form to try
+CGROUP1		PUSH	HL
+		CALL	CK2
+		LD	A,(HL)
+		POP	HL
+		CP	B
+		JR	Z,CGROUP2
+		INC	D
+		INC	HL
+		LD	A,(FCOUNT)
+		CP	D
+		JR	Z,CGROUP3
+		LD	A,(HL)
+		CP	C
+		JR	Z,CGROUP1
+CGROUP3		LD	D,E
+CGROUP2		LD	A,D
+		JR	CFGO
 
-; Keep the showing form's text as far as its first comma.
-CKEEP		CALL	CBUILD
-		LD	HL,DTXT
-		LD	DE,CKBUF
-		LD	B,15
-CKEEP1		LD	A,(HL)
-		OR	A
-		JR	Z,CKEEP2
-		CP	','
-		JR	Z,CKEEP2
-		LD	(DE),A
-		INC	HL
-		INC	DE
-		DJNZ	CKEEP1
-CKEEP2		XOR	A
-		LD	(DE),A
-		RET
-; Z when the showing form begins as the one kept does.
-CSAME		CALL	CBUILD
-		LD	HL,DTXT
-		LD	DE,CKBUF
-CSAME1		LD	A,(DE)
-		OR	A
-		JR	Z,CSAME2
-		CP	(HL)
-		RET	NZ
-		INC	HL
-		INC	DE
-		JR	CSAME1
-CSAME2		LD	A,(HL)
-		OR	A
-		RET	Z
-		CP	','
+; 9: the next sort of second operand (a register, memory, a number) of
+; this first operand; if it has but one sort, the next sort of first.
+CSORT		LD	A,(FI)
+		LD	E,A
+		CALL	CKAT
+		LD	C,(HL)
+		CALL	CK2
+		LD	B,(HL)
+CSORT1		CALL	CSTEP
+		JR	Z,CSORT2
+		LD	A,E
+		CALL	CKAT
+		LD	A,(HL)
+		CP	C
+		JR	NZ,CSORT1
+		CALL	CK2
+		LD	A,(HL)
+		XOR	B
+		AND	0C0H
+		JR	Z,CSORT1
+		LD	A,E
+		JP	CFGO
+CSORT2		CALL	CSTEP
+		JP	Z,ERR
+		LD	A,E
+		CALL	CKAT
+		LD	A,(HL)
+		XOR	C
+		AND	0C0H
+		JR	Z,CSORT2
+		LD	A,E
+		JP	CFGO
+; E to the next form, round from the last to the first; Z when that is
+; the one showing.
+CSTEP		INC	E
+		LD	A,(FCOUNT)
+		CP	E
+		JR	NZ,CSTEP1
+		LD	E,0
+CSTEP1		LD	A,(FI)
+		CP	E
 		RET
 
 ; 0: HL, then IX, then IY, where the instruction has one.
@@ -914,6 +1089,7 @@ DRAWCH		LD	HL,ANN
 DRAWCH1		PUSH	AF
 		PUSH	DE
 		CALL	CBUILD
+		CALL	CPLACE
 		POP	DE
 		POP	AF
 		CP	CW_OCT
@@ -996,6 +1172,104 @@ DRAWCH8		LD	A,(HL)
 		LD	HL,ANN
 		SET	AN_ALTER,(HL)
 		RET
+; Where the instruction in DTXT takes a value the disassembler has
+; written the 0 the chooser gave it; say what goes there instead: n, nn,
+; d after a +, or Ad where a jump goes.
+CPLACE		LD	C,1		;C = the bytes that are not values
+		LD	A,(CPAGE)
+		OR	A
+		JR	Z,CPLACE0
+		INC	C
+		CP	2
+		JR	Z,CPLACE0A
+CPLACE0		LD	A,(CIDX)
+		OR	A
+		JR	Z,CPLACE0A
+		INC	C
+CPLACE0A	LD	A,(DLEN)
+		SUB	C
+		RET	Z
+		RET	C
+		LD	HL,DTXT
+		LD	D,H
+		LD	E,L
+		LD	C,0		;C = the character before
+CPLACE1		LD	A,(HL)
+		OR	A
+		JR	Z,CPLACE9
+		LD	A,C
+		CP	' '
+		JR	Z,CPLACE2
+		CP	','
+		JR	Z,CPLACE2
+		CP	'('
+		JR	Z,CPLACE2
+		CP	'+'
+		JR	NZ,CPLACE7
+CPLACE2		PUSH	HL		;B = the hex digits that begin here
+		LD	B,0
+CPLACE3		LD	A,(HL)
+		CALL	CISHEX
+		JR	NC,CPLACE4
+		INC	HL
+		INC	B
+		JR	CPLACE3
+CPLACE4		POP	HL
+		LD	A,B
+		CP	4
+		JR	Z,CPLACE5
+		CP	2
+		JR	NZ,CPLACE7
+		LD	A,(HL)
+		CP	'A'
+		JR	NC,CPLACE7	;BC, DE, AF
+		INC	HL
+		INC	HL
+		LD	A,C
+		CP	'+'
+		LD	A,'d'
+		JR	Z,CPLACE6
+		LD	A,'n'
+		JR	CPLACE6
+CPLACE5		INC	HL
+		INC	HL
+		INC	HL
+		INC	HL
+		LD	A,(DHAS)
+		OR	A
+		LD	A,'n'
+		JR	Z,CPLACE5A
+		LD	A,'A'
+		LD	(DE),A
+		INC	DE
+		LD	A,'d'
+		JR	CPLACE6
+CPLACE5A	LD	(DE),A
+		INC	DE
+CPLACE6		LD	(DE),A
+		INC	DE
+		LD	C,A
+		JR	CPLACE1
+CPLACE7		LD	A,(HL)
+		LD	(DE),A
+		LD	C,A
+		INC	HL
+		INC	DE
+		JR	CPLACE1
+CPLACE9		LD	(DE),A
+		RET
+; CY when A is a hex digit.
+CISHEX		CP	'0'
+		CCF
+		RET	NC
+		CP	'9'+1
+		RET	C
+		CP	'A'
+		CCF
+		RET	NC
+		CP	'F'+1
+		RET
+
 DRAWOCT		ADD	A,'0'
 		LD	(DE),A
 		INC	DE

@@ -65,7 +65,8 @@ After the address: `-` a breakpoint, `_` PC, `=` both.
 | Keys | By name | By octal, `176 Ld A,(HL)` |
 |---|---|---|
 | 8 / 2 | The group; inside a mnemonic, the first operand | y |
-| 4 / 6 | The mnemonic; inside one, along its forms | z |
+| 4 / 6 | The mnemonic; inside one, the second operand | z |
+| 9 | Inside a mnemonic: the next sort of operand (register, memory, number) | |
 | 1 / 3 | | The quarter of the table, then CB, ED |
 | D or 5 | Into the mnemonic; then take the form | Take it |
 | A | To octal | To names |
@@ -75,6 +76,9 @@ After the address: `-` a breakpoint, `_` PC, `=` both.
 ```
 LoAd  brAnch  Arith  LoGic  bit  rot  ShiFt  bLoc  in out  CPU
 ```
+
+Operands go `A b C d E H L`, `HL bC dE SP`, then memory `(HL) (bC) (dE)
+(nn)`, then a number. A value shows as `n`, `nn`, `d` or `Ad`.
 
 Then it asks for what the instruction needs, `n`, `d`, `nn` or `Ad`,
 writes it over what is there, and moves on.
