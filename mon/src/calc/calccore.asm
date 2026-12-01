@@ -7,10 +7,12 @@
 ;	x -l asm -- -C Z80 -o calccore.hex calccore.asm
 ;======================================================================
 
+CALCROM		EQU	0
+
 		INCLUDE	"core.asm"
 		INCLUDE	"noreal.asm"
 		INCLUDE	"nohelp.asm"
-		INCLUDE	"../panel/dis.asm"
+		INCLUDE	"../../../roms/src/v15jrp/panel/dis.asm"
 		INCLUDE	"vars.asm"
 
 		END	START

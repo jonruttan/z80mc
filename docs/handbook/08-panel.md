@@ -1,10 +1,10 @@
 # The panel {PANEL}
 
-The panel is the program in `mon/src/panel`: a hex editor, a
+The panel is the program in `roms/src/v15jrp/panel`: a hex editor, a
 disassembler and a debugger worked from the keypad and the seven
 digits. This domain is its own instructions, a page for each view, so
 they can be read on the card. In any view, 7 (F+7 where the digits are
-data) opens the page for that view. `mon/src/panel/README.md` says the
+data) opens the page for that view. `roms/src/v15jrp/panel/README.md` says the
 same things at more length.
 
 ```panel
@@ -381,6 +381,26 @@ STAYS DOWN
 ACROSS KEYS
 F0 RESET
 FE MONITOR
+```
+
+## The calculator {CALC}
+
+When the firmware's image has the calculator (`mon/src/calc`), C goes
+round to it after the debug view, and F+C leaves it. It is RPN on a
+16-deep stack, with the Z80's flags; plain keys are digits in the base
+of the line shown. F+7 there opens this page. In the ROM it has words
+only, no reals. [The user's guide](../calc-guide.md) has the rest, and
+[the card](../calc-card.md) every key.
+
+```panel
+F5 TREE
+FD ENTER
+FA AGAIN
+F3 UNDO
+F8 F2 BASE
+FB CLEAR
+F9 RECORD
+FC NEXT VIEW
 ```
 
 ## From a terminal {TERM}

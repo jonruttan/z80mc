@@ -190,12 +190,16 @@ N_BEEP		DB	"on    ","oFF   "
 
 ; Start the SD card, as the monitor's S does: its code is found by its
 ; first bytes (ZMCV15.ASM 5040: DI, LD HL,0038, LD DE,0038, LD BC,..).
+		IF	ROMBUILD
+SDBOOT		LD	HL,FW_SDBOOT	;in the firmware it is handed over (api.inc)
+		ELSE
 SDBOOT		LD	DE,BOOTPAT
 		LD	C,8
 		CALL	FINDPAT
 		JR	NC,SDBOOT1
 		LD	HL,S_NOTHERE
 		JP	SAYQ
+		ENDIF
 SDBOOT1		PUSH	HL
 		LD	HL,BOOTNAME	;the file it runs is the one last opened,
 		LD	DE,FILENAME	;which HELP changes: put the ROM's own back
@@ -209,7 +213,9 @@ SDBOOT1		PUSH	HL
 		LD	DE,0		;a return from it is a reset
 		PUSH	DE
 		JP	(HL)
+		IF	ROMBUILD = 0
 BOOTPAT		DB	0F3H,21H,38H,00H,11H,38H,00H,01H
+		ENDIF
 BOOTNAME	DB	"Z80MC_GOHEX"
 
 ; A hard reset: 0000 with no reason given (ZMCV15.ASM 571-579).

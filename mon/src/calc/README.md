@@ -16,7 +16,7 @@ It has a 16-deep stack that holds words (8 or 16 bits) and reals (IEEE
 Z80's own flags, the scientific functions, constants and conversions,
 undo, again, recording, LooK and help. `real.asm` is the floating
 point, written here. The `inSt` line reads X's bytes as an instruction,
-with the panel's disassembler (`../panel/dis.asm`).
+with the panel's disassembler (`roms/src/v15jrp/panel/dis.asm`).
 
 ## The files
 
@@ -28,6 +28,7 @@ with the panel's disassembler (`../panel/dis.asm`).
 | `help.asm` | the help text and the manual. 4.5 KB |
 | `vars.asm` | every variable, in one block: 1.2 KB of RAM |
 | `calccore.asm` | the core alone, with `noreal.asm` and `nohelp.asm` standing in: no reals, and help says it is on the SD card |
+| `calcrom.asm` | the core as a block of the firmware's EPROM at 6200, a view of the panel: below |
 
 The core calls the reals through a few names (`RITEM`, `DOOPR`, `RDIGIT`,
 `DPOINT`, `RRUB`, `QCONV`, `DLR1`, `LOOKR`) and the lists `M_SCI`,
@@ -37,6 +38,10 @@ texts and `M_HELP`. Whatever supplies those names is the module.
 ## Build
 
     x -l asm -- -C Z80 -o calc.hex calc.asm
+
+`CALCROM` says which: 0 in `calc.asm` and `calccore.asm`, 1 in
+`calcrom.asm`. The few places they differ are `IF CALCROM` in
+`core.asm` and `vars.asm`.
 
 ## Run
 
@@ -55,6 +60,27 @@ and on a CP/M card it is CP/M's loader (`resources/sdcard/Z80MC_GO.HEX`).
 F+E goes back to the monitor, and `G8000` again comes back to the same
 stack.
 
+## In the firmware
+
+`calcrom.asm` is the core as the third block of the firmware's image,
+meeting the panel at the addresses in `roms/src/v15jrp/api.inc`. Built
+from this folder:
+
+    asmx -e -C Z80 -o calcrom.hex calcrom.asm
+
+and joined after the firmware and the panel with `hexjoin.awk`; for
+the bank-15 image, `-b 6200H-7FFFH` makes the binary that goes in at
+6200. `roms/src/v15jrp/build.sh` does not join it yet. It begins `ZC`, so the panel finds it:
+C goes round to it after the debug view (`cALc`), and F+C goes on to
+the byte view. The panel gives it every key and shows what it draws,
+on the display and on a terminal, so it has no loop or serial line of
+its own. It has words only: there is room in 6200-7FFF for the core and
+not the reals. F+7 opens the panel's HELP at the page `CALC`
+(`docs/handbook/08-panel.md`), and `inSt` uses the panel's
+disassembler. Its variables are at F500. The panel calls its start
+each time the panel is opened, and that keeps the stack, as `G8000`
+does on its own.
+
 ## Keys
 
 Plain keys are digits in the line's base. F can stay down across
@@ -67,7 +93,7 @@ several keys, as in the panel. F+keys are the commands:
 | F+8 / F+2 | the base: `HEX` `dEC` `SiGnEd` `bin` `oct` `rEAL` `FLAGS` `CHAr` `inSt` `FiXEd`, round and round. Also `F+5 > bASE`. A real has `rEAL`, `HEX` (its four bytes) and `FLAGS` |
 | F+4 / F+6 | slide a real's digits; the binary line's nibble to the left / right. While typing, F+4 rubs out |
 | F+A | again: the last operation, or the recording |
-| F+C | nothing yet: it switches view across the app. Swap is `F+5 > StAC > SuAP` |
+| F+C | in the firmware, the panel's next view; on its own, nothing. Swap is `F+5 > StAC > SuAP` |
 | F+3 | undo (8 are kept) |
 | F+B | clear: drops a number being typed, else clears X; twice running, clears the stack |
 | F+7 | help on what is in front of you (plain 7 in the tree). In help: 2 / 8 lines, 6 / 4 slide a window (with F, one character), 4 at the start, 5 or B back, F leaves, D goes to the manual (`F+5 > HELP`) |

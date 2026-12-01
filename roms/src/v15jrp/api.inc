@@ -30,6 +30,14 @@ PNL_TURN	EQU	PNL_ORG+3	;one turn of the panel, if it is on.  CY when the
 					;panel has the console
 PNL_ASK		EQU	PNL_ORG+6	;turn it on (from the monitor's C key)
 
+; The firmware's table for the panel, which ends where the panel's
+; block begins: what the panel as a program for RAM has to search a ROM
+; for (panel.asm), the firmware here hands over.
+FW_SPSAVE	EQU	PNL_ORG-10	;a word: where the interrupt keeps the stack pointer
+FW_FONT		EQU	PNL_ORG-8	;a word: its font for ASCII 20-7F
+FW_INITFAT	EQU	PNL_ORG-6	;JP: start the SD card's file system; NZ when it failed
+FW_SDBOOT	EQU	PNL_ORG-3	;JP: boot the SD card, as S does at the terminal
+
 ; For another block.  Unless it says otherwise a routine keeps no
 ; register.  Call them from the panel's turn only (from CALC_KEY or
 ; CALC_DRAW), not from an interrupt.

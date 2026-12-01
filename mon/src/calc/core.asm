@@ -8,7 +8,7 @@
 ; RPN on a 16-deep stack.  Plain keys are digits in the base of the line
 ; shown; F+keys are the commands:
 ;	F+D	Enter: X up into Y		F+5	the tree of operations
-;	F+A	again: the last operation	F+C	swap X and Y
+;	F+A	again: the last operation	F+C	the panel's next view (ROM)
 ;	F+3	undo				F+8 F+2	the line above, below
 ;	F+4 F+6	page the binary line; while typing F+4 rubs out
 ;	F+7	help on what is shown		F+9	record keys (F+A plays)
@@ -118,6 +118,26 @@ SEG_C		EQU	40H
 
 MAGIC_V		EQU	0CA1CH
 
+; The file that INCLUDEs this one sets CALCROM:
+;	calc.asm, calccore.asm	0: a program for RAM at 8000, with its
+;			own loop, display and serial line
+;	calcrom.asm	1: a block for the firmware's EPROM at CALC_ORG,
+;			a view of the panel (roms/src/v15jrp/api.inc), which
+;			gives it the keys and shows what it draws
+		IF	CALCROM
+
+		ORG	CALC_ORG
+		DB	'Z','C',CALC_V	;CALC_MAGIC, CALC_VERSION
+		JP	CINIT		;CALC_INIT
+		JP	CKEY		;CALC_KEY
+		JP	DRAW		;CALC_DRAW
+
+; A key from the panel: C as the ROM gave it.
+CKEY		LD	A,C
+		JP	KEY
+
+		ELSE
+
 		ORG	8000H
 
 START		LD	SP,STACK
@@ -129,8 +149,25 @@ START		LD	SP,STACK
 		OUT	(RAMROM),A
 START0		XOR	A
 		CALL	VLED_UPDATE
-		LD	HL,(MAGIC)
-		LD	DE,MAGIC_V+STACK
+		CALL	CINIT
+		LD	HL,S_HELLO
+		LD	DE,800
+		CALL	SAY
+
+MAIN		CALL	DRAW
+		CALL	SERIN
+		CALL	ESCTIME
+		CALL	FWATCH
+		CALL	VIC_KEY
+		JR	Z,MAIN
+		CALL	KEYROM
+		JR	MAIN
+
+		ENDIF
+
+; The stack is kept from one start to the next; the rest starts afresh.
+CINIT		LD	HL,(MAGIC)
+		LD	DE,MAGIC_V+VARS_END
 		OR	A
 		SBC	HL,DE
 		JR	Z,WARM
@@ -146,7 +183,7 @@ CLR1		LD	(HL),0
 		LD	(CSIZE),A
 		LD	A,L_R
 		LD	(RLINE),A
-		LD	HL,MAGIC_V+STACK
+		LD	HL,MAGIC_V+VARS_END
 		LD	(MAGIC),HL
 WARM		LD	HL,VARS		;everything else starts afresh
 		LD	BC,VARS_END-VARS
@@ -160,23 +197,14 @@ CLR2		LD	(HL),0
 		LD	(CLIFT),A
 		LD	A,0FFH
 		LD	(LASTOUT),A
-		LD	HL,S_HELLO
-		LD	DE,800
-		CALL	SAY
-
-MAIN		CALL	DRAW
-		CALL	SERIN
-		CALL	ESCTIME
-		CALL	FWATCH
-		CALL	VIC_KEY
-		JR	Z,MAIN
-		CALL	KEYROM
-		JR	MAIN
+		RET
 
 ;----------------------------------------------------------------------
 ; A key, A as the ROM gives it.  F+9 starts and stops recording; while
-; recording, every other key is kept too.
+; recording, every other key is kept too.  In the ROM the panel has
+; filtered the keys already.
 
+		IF	CALCROM=0
 ; Note F newly going down: a new hold, with nothing shifted in it yet.
 FWATCH		LD	A,(KEYSCAN)
 		AND	0F0H
@@ -194,7 +222,7 @@ FWATCH1		LD	HL,FWAS
 		LD	(FUSED),A
 		RET
 
-; A key from the keypad.  This is the panel's filter (mon/src/panel,
+; A key from the keypad.  This is the panel's filter (roms/src/v15jrp/panel,
 ; FWATCH and PRESS) and is to become one routine the two share.
 ; The ROM gives F alone (8F) when F is let go, but also when F is held
 ; long enough to repeat, and, after a shifted key, both when that key is
@@ -235,6 +263,7 @@ KEYROM1		AND	10H
 		INC	HL		;KEYDOWN: let another key count while F
 		LD	(HL),0		;stays down
 KEYROM2		LD	A,C
+		ENDIF
 
 KEY		LD	C,A
 		CP	99H
@@ -348,7 +377,14 @@ CALCKEY		CALL	SHIFTED
 		JP	JUMPTAB
 
 CCMDS		DW	ERR,ERR,LDOWN,UNDO,LEFT,OPENTREE,RIGHT,OPENHELP
-		DW	LUP,ERR,AGAIN,BACK,ERR,ENTER,ERR,ERR
+		DW	LUP,ERR,AGAIN,BACK,NEXTVIEW,ENTER,ERR,ERR
+
+; F+C: the panel's next view, as C is there.  On its own there is none.
+		IF	CALCROM
+NEXTVIEW	EQU	PNL_NEXT
+		ELSE
+NEXTVIEW	JP	ERR
+		ENDIF
 
 ENTER		CALL	ENDTYP
 		RET	C
@@ -2436,6 +2472,11 @@ TREEHELP	CALL	ITEM
 		LD	L,A
 		JR	SHOWHELP
 LOOKHELP	LD	HL,H_LOOK
+		IF	CALCROM
+SHOWHELP	LD	HL,S_HPAGE	;the panel's HELP, from the card: its
+		JP	PNL_HELP	;page on the calculator
+S_HPAGE		DB	"CALC",0
+		ELSE
 SHOWHELP	LD	(HLPP),HL
 		LD	A,(VIEW)
 		LD	(HBACK),A
@@ -2445,6 +2486,7 @@ SHOWHELP	LD	(HLPP),HL
 		LD	A,V_HELP
 		LD	(VIEW),A
 		RET
+		ENDIF
 
 ; The panel's reader keys: 2 / 8 the next and the last line, 6 / 4 slide
 ; a window (with F, one character), 4 at the line's start, 5, B or 7
@@ -2613,6 +2655,17 @@ DRAWOUTA	LD	A,(RECON)
 		OR	A
 		JR	Z,DRAWOUTB
 		SET	AN_REC,(HL)
+		IF	CALCROM
+DRAWOUTB	LD	HL,TXT		;the panel shows them, and writes them to
+		LD	DE,PNL_TXT	;the terminal; it lights F held itself
+		LD	BC,7
+		LDIR
+		LD	HL,PNL_ANN
+		LD	A,(ANN)
+		OR	(HL)
+		LD	(HL),A
+		RET
+		ELSE
 DRAWOUTB	LD	A,(KEYSCAN)
 		AND	0F0H
 		CP	90H
@@ -2644,6 +2697,7 @@ DRAWOUT3	LD	(DE),A
 		LD	(LED_ANBAR),A
 		EI
 		RET
+		ENDIF
 
 DRAWS		DW	DRAWCALC,DRAWTREE,DRAWLOOK,DRAWHELP
 
@@ -3215,8 +3269,10 @@ DRAWH2		LD	A,(HL)
 
 ;----------------------------------------------------------------------
 ; The serial line.  What the display shows is written as a line whenever
-; it changes; keys come in as characters.
+; it changes; keys come in as characters.  In the ROM the panel does
+; both.
 
+		IF	CALCROM=0
 MIRROR		LD	HL,TXT		;the same as last time?
 		LD	DE,LASTOUT
 		LD	B,8
@@ -3368,6 +3424,7 @@ HEXVAL		LD	A,C
 		RET	C
 		ADD	A,10
 		RET
+		ENDIF
 
 ;----------------------------------------------------------------------
 ; Saying something: the string at HL, up to a 0, for DE milliseconds.
@@ -3764,10 +3821,12 @@ S_PLAY		DB	"PLAY",0
 S_PICK		DB	"PiCh",0
 
 ; The firmware's font, ASCII 20-7F (ZMCV15.ASM 7070), bits 0-6 the
-; segments D E F B A G C, bit 7 the TX line.
+; segments D E F B A G C, bit 7 the TX line.  In the ROM the panel's.
+		IF	CALCROM=0
 FONT		DB	080H,086H,08CH,0BCH,0D5H,0A8H,0A9H,084H,097H,0D9H,094H,0A6H,0C1H,0A0H,081H,0AAH
 		DB	0DFH,0C8H,0BBH,0F9H,0ECH,0F5H,0F7H,0D8H,0FFH,0FCH,091H,0D1H,083H,0A1H,0C1H,0BAH
 		DB	0FBH,0FEH,0E7H,097H,0EBH,0B7H,0B6H,0D7H,0EEH,0C8H,0CBH,0AEH,087H,0EAH,0DEH,0DFH
 		DB	0BEH,0FCH,0A2H,0F5H,096H,0CFH,0CFH,0CFH,0E0H,0EDH,09BH,097H,0E4H,0D9H,09CH,081H
 		DB	088H,0FBH,0E7H,0A3H,0EBH,0BFH,0B6H,0FDH,0E6H,0C0H,0CBH,0AEH,086H,0EAH,0E2H,0E3H
 		DB	0BEH,0FCH,0A2H,0F5H,0A7H,0C3H,0C3H,0C3H,0E0H,0EDH,09BH,097H,086H,0D9H,090H,0EBH
+		ENDIF

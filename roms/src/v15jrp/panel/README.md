@@ -17,26 +17,24 @@ registers, tracing. Notes and the extra lines come next.
 
 ## Build
 
+    sh ../build.sh
+
+builds everything into `../out/` (`../README.md`). `main.asm` is the
+panel; `panel.asm` builds it as a program for RAM at 8000, `PANEL.HEX`,
+which runs under any v1.5 firmware and searches the ROM for the three
+things of the firmware's it needs. `panelrom.asm` builds the same code
+as a block for this fork's EPROM, where it takes the place of BASIC and
+is handed those by the firmware; `panelrom-bank15.asm` is that block
+for a firmware run from RAM bank 15. To build the program alone:
+
     x -l asm -- -C Z80 -o panel.hex panel.asm
 
-with [x-asm](https://github.com/jonruttan/x-asm). ASMX makes the same
-file, and a listing:
+with [x-asm](https://github.com/jonruttan/x-asm), or with ASMX, which
+makes the same file and a listing:
 
     asmx -e -w -C Z80 -o panel.hex -l panel.lst panel.asm
 
-`main.asm` is the panel; `panel.asm` builds it as this program for RAM
-at 8000. `panelrom.asm` builds the same code as a block for the
-firmware's EPROM, where it takes the place of BASIC. There the
-firmware's own front-panel monitor has the keypad after a reset, and its
-C key opens the panel; SYS, End in the menu goes back to the monitor
-(`docs/layout.md`, `v15jrp`):
-
-    asmx -e -w -C Z80 -o panelrom.hex panelrom.asm
-
-`panelrom-bank15.asm` is that block for a firmware run from RAM bank 15,
-to try it without burning an EPROM.
-
-`api.inc` is what the blocks of the firmware's image know of each other:
+`../api.inc` is what the blocks of the firmware's image know of each other:
 the table of jumps the panel's block begins with (its three entries for
 the firmware, then routines another block may call: the hex writers,
 messages, an entry prompt, memory as the views see it, the

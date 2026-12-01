@@ -1,7 +1,7 @@
 ;======================================================================
 ; vars.asm - every variable of the calculator, in one block.  As a RAM
-; program it follows the code; for a ROM, an ORG before it puts it in
-; RAM.
+; program it follows the code, with the stack; for the ROM, calcrom.asm
+; puts it at CALC_VARS, and the panel's disassembler has its own.
 ;======================================================================
 
 ;----------------------------------------------------------------------
@@ -101,7 +101,9 @@ FFLG		DS	1
 FDEXP		DS	1
 FDIG		DS	10
 FDEG		DS	1
-		INCLUDE	"../panel/disvars.asm"	;the disassembler's own
+		IF	CALCROM=0
+		INCLUDE	"../../../roms/src/v15jrp/panel/disvars.asm"	;the disassembler's own
+		ENDIF
 FUSED		DS	1		;this hold of F has shifted a key, or repeated
 FWAS		DS	1		;F was down when last looked at
 CLRPREV		DS	1
@@ -109,5 +111,7 @@ VARS_END
 RECBUF		DS	REC_MAX
 UNDOS		DS	UNDO_N*SNAPLEN
 
+		IF	CALCROM=0
 		DS	128
 STACK
+		ENDIF
