@@ -2421,7 +2421,7 @@ PUT_HL   equ 007Ah
 ```
 
 The addresses are fixed for v1.5 and v1.5.1 (LST 9683-9749;
-JR 7451-7517). Call through the table only: the routines behind it move between builds.
+JR 7467-7534). Call through the table only: the routines behind it move between builds.
 
 ```panel
 GIVE EACH ROM ROUTINE A NAME BY EQU, THEN CALL IT. CALL THROUGH THE ENTRY TABLE ONLY. ITS ADDRESSES ARE FIXED FOR V15 AND V151, BUT THE ROUTINES BEHIND IT CHANGE PLACE FROM BUILD TO BUILD.
