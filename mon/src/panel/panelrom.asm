@@ -8,6 +8,7 @@
 ; says how the two images are joined.
 
 ROMBUILD	EQU	1
+FWBANK		EQU	0
 PANELORG	EQU	2A00H
 
 		ORG	PANELORG

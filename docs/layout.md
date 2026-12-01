@@ -68,6 +68,9 @@ From the program's folder, with asmx:
     cd roms/src/v15jr && asmx -e -C Z80 -o v15jrp-fw.hex v15jrp.asm
     cd mon/src/panel && asmx -e -C Z80 -o panelrom.hex panelrom.asm
     awk -f tools/src/hex/hexjoin.awk roms/src/v15jr/v15jrp-fw.hex mon/src/panel/panelrom.hex > roms/src/v15jr/v15jrp.hex
+    cd roms/src/v15jr && asmx -e -C Z80 -b 0-7FFFH -o v15jrp-bank15.bin v15jrp-bank15.asm
+    cd mon/src/panel && asmx -e -C Z80 -b 2A00H-7FFFH -o panelrom-bank15.bin panelrom-bank15.asm
+    dd if=mon/src/panel/panelrom-bank15.bin of=roms/src/v15jr/v15jrp-bank15.bin bs=1 seek=10752 conv=notrunc
     cd cpm/src/sd && asmx -e -C Z80 -b 0x100 -o cpm-sd.bin cpm-sd.asmx
 
 `v15jrp.hex` is v15jr with the panel (`mon/src/panel`) in place of
@@ -78,6 +81,13 @@ reset and at 2A03 whenever it is waiting for a character, on a card with
 the front panel board. `panelrom.asm` is the panel's part, assembled on
 its own at 2A00 so that its names and the firmware's cannot collide; its
 variables are in RAM at E900-F4FF.
+
+`v15jrp-bank15.bin` is the same pair built to run from RAM bank 15,
+for sdtools' `fw`: asmx writes each part's binary without padding, so
+`dd` puts the panel's at 2A00 (10752) in the firmware's. Run from a
+bank, the panel's views reach other memory as the firmware's `GET_MEM`
+does: SYS, Lo on rAM is another page of the RAM, and on roM it is the
+EPROM in the socket, not the firmware that is running.
 
 `v15jr.asm` is the EPROM. `v15jr-bank15.asm` is the same firmware built
 to run from RAM bank 15 (`OUT CC,15` with port C1 bit 0 set), for

@@ -47,7 +47,9 @@ SYSAPPLY	LD	A,(HW_LIST)
 		AND	02H
 		RET	Z
 		LD	A,(LOPAGE)
-		OUT	(ACE_OUT),A
+		IF	FWBANK = 0
+		OUT	(ACE_OUT),A	;run from a bank, the firmware keeps its own
+		ENDIF			;selected: the stubs select the views'
 		ADD	A,A
 		LD	HL,LOMODE
 		OR	(HL)
