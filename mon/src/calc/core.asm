@@ -1360,6 +1360,12 @@ SAYITEM		LD	DE,5
 		JP	SAY
 
 JPHL		JP	(HL)
+
+; The disassembler reads each byte through this.  On its own the
+; calculator has all of memory in front of it; in the firmware the
+; panel's RDHL reads memory as its views see it.
+RDHL		LD	A,(HL)
+		RET
 JPIY		JP	(IY)
 
 ; The Z80 does it: A or HL is loaded, the flags put back, the routine
@@ -3016,7 +3022,7 @@ DLI1		LD	A,L
 		XOR	A
 		LD	(IBUF+1),A
 DLI2		LD	HL,IBUF
-		CALL	DIS0
+		CALL	DIS
 		LD	A,(DHAS)
 		OR	A
 		JR	Z,DLI4

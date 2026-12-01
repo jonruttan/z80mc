@@ -101,6 +101,7 @@ FFLG		DS	1
 FDEXP		DS	1
 FDIG		DS	10
 FDEG		DS	1
+		INCLUDE	"../panel/disvars.asm"	;the disassembler's own
 FUSED		DS	1		;this hold of F has shifted a key, or repeated
 FWAS		DS	1		;F was down when last looked at
 CLRPREV		DS	1
