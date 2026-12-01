@@ -383,6 +383,26 @@ F0 RESET
 FE MONITOR
 ```
 
+## The calculator {CALC}
+
+When the firmware's image has the calculator (`mon/src/calc`), C goes
+round to it after the debug view, and F+C leaves it. It is RPN on a
+16-deep stack, with the Z80's flags; plain keys are digits in the base
+of the line shown. F+7 there opens this page. In the ROM it has words
+only, no reals. [The user's guide](../calc-guide.md) has the rest, and
+[the card](../calc-card.md) every key.
+
+```panel
+F5 TREE
+FD ENTER
+FA AGAIN
+F3 UNDO
+F8 F2 BASE
+FB CLEAR
+F9 RECORD
+FC NEXT VIEW
+```
+
 ## From a terminal {TERM}
 
 The console's keys work the panel, and the display is written to it as
