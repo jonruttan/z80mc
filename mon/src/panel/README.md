@@ -235,6 +235,10 @@ of NOPs. A trace does about 500 instructions a second. What to know:
   instead. If the program never comes back, the panel takes them out
   when it is next started.
 - The card's interrupt uses HL', so HL' does not last, here or anywhere.
+- If a program run from here has to be reset (F+0), the panel is still
+  in memory but the monitor has the keys: start it again with `G8000`,
+  or from the SD menu. Until then the first key pressed is taken by what
+  is left of the panel's key hook, which lets go of it.
 
 F can stay down between shifted keys: it only counts as F when it is
 pressed and let go on its own.
