@@ -1,5 +1,8 @@
 # calc
 
+**To use it, read [the user's guide](../../../docs/calc-guide.md).** This
+file is about the source.
+
 The programmer's calculator of [docs/calc.md](../../../docs/calc.md), on
 its own: the keypad and the seven digits, run from the v1.5 monitor. It
 takes the keys and the display from the firmware (`VLED_UPDATE` with

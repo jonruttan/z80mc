@@ -1,5 +1,8 @@
 # The calculator
 
+This is the design: what it is and why. To use the calculator, read
+[the user's guide](calc-guide.md).
+
 A design sketch for the front panel's calculator. No Z80 code has been
 written for it yet. It started from the HP-16C: RPN, the four bases, word
 size, bit operations and the CPU's flags. It goes further where the
