@@ -56,7 +56,9 @@ LOOKV		DS	1		;B goes back to the list a look came from
 RWHO		DS	1		;reader: the heading,
 RCOUNT		DS	1		;its lines of text,
 RLINE		DS	1		;the one shown
-ROFF		DS	1		;and how far it is slid
+ROFF		DS	1		;and how far it is slid along what MNAME has,
+RSKIP		DS	2		;which is the line from this character on,
+RLEN		DS	2		;of a line this long
 
 HOFF		DS	1		;code view: how far the line is slid
 LINE		DS	32		;the code line
@@ -93,6 +95,9 @@ LSTART		DS	3		;where the last line began
 LIND		DS	1		;its indent
 LANY		DS	1
 LPTR		DS	2
+LSKIP		DS	2		;characters of the line still to leave out
+LLEN		DS	2		;its length so far
+LFIRST		DS	1		;its first character
 LBUF		DS	LBUF_LEN	;the last line
 
 NHEADS		DS	1		;headings in the open domain

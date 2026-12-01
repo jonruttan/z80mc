@@ -141,7 +141,8 @@ low right segment: a list under this item.
 | 4 at the start, 5 or B | Reading: back to the heading |
 | F | Back to the view; HELP opens here again |
 
-Hold F while reading for the line of how many, `03 - 14`.
+Hold F while reading for the line of how many, `03 - 14`; slid into a
+long line, the window of how many, `2 oF 18`.
 
 ## From a terminal
 
