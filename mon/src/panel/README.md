@@ -36,6 +36,19 @@ C key opens the panel; SYS, End in the menu goes back to the monitor
 `panelrom-bank15.asm` is that block for a firmware run from RAM bank 15,
 to try it without burning an EPROM.
 
+`api.inc` is what the blocks of the firmware's image know of each other:
+the table of jumps the panel's block begins with (its three entries for
+the firmware, then routines another block may call: the hex writers,
+messages, an entry prompt, memory as the views see it, the
+disassembler), the panel's variables that others use, at fixed places
+(the display's text and lamps, the address, the view), and the start of
+the calculator's block. It is EQUs only, so any block may INCLUDE it,
+and the panel checks them against itself when it is assembled. A block
+at 6000 that begins `ZC` is the calculator: C then goes round to it
+after the debug view (`cALc`), its keys and its display go to that
+block, and F+C there comes back to the byte view. With no such block
+the views go round as before.
+
 ## Run
 
 On the card, or in x-z80mc: send `panel.hex` with the monitor's `H`, then
@@ -230,7 +243,7 @@ code lamps lit. The program's registers are the ones the monitor shows.
 | 9 | set or clear a breakpoint at PC |
 | 1 | set PC |
 | F+4, F+6 | slide the line |
-| 5, 7, B, C | the menu, help, the code view at PC, the byte view |
+| 5, 7, B, C | the menu, help, the code view at PC, the next view (the byte view) |
 
 The registers are a list: 8 and 2 move, D or 5 changes the one shown, 6
 shows the bytes where it points (B comes back), B or 4 goes back. It opens on the first one the last step changed. After

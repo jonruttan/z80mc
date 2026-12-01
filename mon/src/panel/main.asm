@@ -68,6 +68,7 @@ V_TEXT		EQU	7
 V_STR		EQU	8
 V_LINE		EQU	9
 V_CHOOSE	EQU	10
+V_CALC		EQU	11		;the calculator, when it is in the image
 
 OP_COL		EQU	5		;code view: the instruction starts here, after "8100 "
 STACK_N		EQU	16		;places kept on the ways back
@@ -83,6 +84,7 @@ SEG_C		EQU	40H
 UNDO_MAX	EQU	64		;changes kept for undo; a power of two
 
 ; The file that INCLUDEs this one sets ROMBUILD and the ORG:
+; The file that INCLUDEs this one INCLUDEs api.inc first.
 ;	panel.asm	ROMBUILD 0: a program for RAM at 8000, its variables
 ;			after it
 ;	panelrom.asm	ROMBUILD 1: a block for the firmware's EPROM, its
@@ -91,7 +93,7 @@ UNDO_MAX	EQU	64		;changes kept for undo; a power of two
 ; (panelrom-bank15.asm), which changes how the views reach low memory
 ; (stubs.asm).
 ; The code writes nothing into itself either way.
-VARBASE		EQU	0E900H		;E900-F4FF is the panel's; the calculator's follows
+VARBASE		EQU	PNL_VARS	;E900-F4FF is the panel's; the calculator's follows
 
 		IF	ROMBUILD
 ; In the firmware the block begins with its three entries, and the panel
@@ -106,6 +108,27 @@ VARBASE		EQU	0E900H		;E900-F4FF is the panel's; the calculator's follows
 		JP	PRESET
 		JP	PTURN
 		JP	PASK
+; And then what other blocks of the image may call (api.inc, which has
+; the rules for each).  The order is fixed.
+PSERVICES	JP	HEX2
+		JP	HEX4
+		JP	HEXDIG
+		JP	DEC2
+		JP	JUMPTAB
+		JP	SAY
+		JP	SAYQ
+		JP	ERR
+		JP	ASK
+		JP	BLANK
+		JP	RDHL
+		JP	WRHL
+		JP	DIS
+		JP	TOGGLE
+		JP	OPENMENU
+		JP	GOADDR
+		JP	OPENHELPN
+		JP	SHOWAT
+PSERVEND
 
 P_OFF		EQU	0
 P_ASKED		EQU	1
@@ -182,6 +205,10 @@ START1		XOR	A
 		LD	(NIB),A
 		LD	HL,FREE
 		LD	(ADDR),HL
+		IF	ROMBUILD
+		CALL	CALCHERE
+		CALL	Z,CALC_INIT
+		ENDIF
 		LD	HL,S_HELLO
 		LD	DE,1000
 		JP	SAY
@@ -264,7 +291,7 @@ PRESS2		LD	A,C
 		LD	HL,KEYS
 		JP	JUMPTAB
 
-KEYS		DW	BYTEKEY,MENUKEY,ENTRYKEY,CODEKEY,READKEY,DBGKEY,LISTKEY,BYTEKEY,STRKEY,LINEKEY,CHKEY
+KEYS		DW	BYTEKEY,MENUKEY,ENTRYKEY,CODEKEY,READKEY,DBGKEY,LISTKEY,BYTEKEY,STRKEY,LINEKEY,CHKEY,CALCKEY
 
 ; Is it shifted?  NC when F was held.
 SHIFTED		LD	A,C
@@ -520,6 +547,9 @@ TOGGLE		CALL	NONIB
 		CP	V_CODE
 		JP	Z,SAYQ
 		LD	HL,S_VDBG
+		CP	V_DBG
+		JP	Z,SAYQ
+		LD	HL,S_VCALC
 		JP	SAYQ
 TOGGLE1		LD	A,(VIEW)
 		OR	A
@@ -528,10 +558,39 @@ TOGGLE1		LD	A,(VIEW)
 		JR	Z,CODEV
 		CP	V_CODE
 		JP	Z,DBGV
+		IF	ROMBUILD
+		CP	V_DBG		;after the debug view the calculator, if the
+		JR	NZ,BYTEV	;image has one
+		CALL	CALCHERE
+		JR	NZ,BYTEV
+		LD	A,V_CALC
+		LD	(VIEW),A
+		RET
+		ENDIF
 
 BYTEV		XOR	A
 		LD	(VIEW),A
 		RET
+
+; For another block (api.inc, PNL_SHOW): the byte view at HL.
+SHOWAT		CALL	GOADDR
+		JR	BYTEV
+
+; The calculator's block (api.inc): a key and the display go to it while
+; it is the view.
+		IF	ROMBUILD
+; Z when the image has a calculator.
+CALCHERE	LD	HL,(CALC_MAGIC)
+		LD	DE,'Z' + 256*'C'
+		OR	A
+		SBC	HL,DE
+		RET
+CALCKEY		JP	CALC_KEY
+DRAWCALC	JP	CALC_DRAW
+		ELSE
+CALCKEY		JP	ERR		;the RAM program has no calculator
+DRAWCALC	RET
+		ENDIF
 CODEV		LD	A,V_CODE
 		LD	(VIEW),A
 		RET
@@ -1098,6 +1157,17 @@ RHIDE		LD	A,2		;and from the reader
 ; docs/handbook/08-panel.md).  Without that file it is the list of
 ; domains; without the page, the domain's list.
 OPENHELP	LD	A,(VIEW)
+		LD	L,A
+		ADD	A,A
+		ADD	A,L
+		ADD	A,A		;*6
+		LD	E,A
+		LD	D,0
+		LD	HL,HVTAB
+		ADD	HL,DE
+; And for another block (api.inc, PNL_HELP): the page named at HL.
+OPENHELPN	LD	(HNAMEP),HL
+		LD	A,(VIEW)
 		LD	(HVIEW),A
 		LD	A,(MBACK)
 		PUSH	AF
@@ -1158,21 +1228,15 @@ OPENH6		LD	A,(MCOUNT)
 OPENH7		XOR	A
 		JP	MSETI
 
-; Z when the heading the menu is on is the page for view HVIEW.
-HVMATCH		LD	A,(HVIEW)
-		LD	L,A
-		ADD	A,A
-		ADD	A,L
-		ADD	A,A		;*6
-		LD	E,A
-		LD	D,0
-		LD	HL,HVTAB
-		ADD	HL,DE
-		EX	DE,HL
+; Z when the heading the menu is on is the page asked for: the name at
+; HNAMEP, six characters, or fewer up to a space or a 0.
+HVMATCH		LD	DE,(HNAMEP)
 		LD	HL,MNAME
 		LD	B,6
 HVMATCH1	LD	A,(DE)
 		CP	' '
+		JR	Z,HVMATCH2
+		OR	A
 		JR	Z,HVMATCH2
 		CP	(HL)
 		RET	NZ
@@ -1185,7 +1249,7 @@ HVMATCH2	LD	A,(HL)
 
 ; The page for each view, in the views' order.
 HVTAB		DB	"BYTE  ","TREE  ","ENTRY ","CODE  ","READER"
-		DB	"DEBUG ","REGS  ","ASCII ","FIND  ","LINES ","INST  "
+		DB	"DEBUG ","REGS  ","ASCII ","FIND  ","LINES ","INST  ","CALC  "
 S_PANEL		DB	"PANEL   "
 
 ; D or 5: run it, read it, or go into it.
@@ -1400,7 +1464,7 @@ DRAWOUT3	LD	(DE),A
 		EI
 		RET
 
-DRAWS		DW	DRAWBYTE,DRAWMENU,DRAWENTRY,DRAWCODE,DRAWREAD,DRAWDBG,DRAWLIST,DRAWTEXT,DRAWSTR,DRAWLINE,DRAWCH
+DRAWS		DW	DRAWBYTE,DRAWMENU,DRAWENTRY,DRAWCODE,DRAWREAD,DRAWDBG,DRAWLIST,DRAWTEXT,DRAWSTR,DRAWLINE,DRAWCH,DRAWCALC
 
 ; "8100 LD A,05", slid HOFF along, but never so far that its end leaves
 ; the right-hand digit.
@@ -1829,6 +1893,7 @@ S_VBYTE		DB	"bYtE",0
 S_VTEXT		DB	"AScii",0
 S_VCODE		DB	"codE",0
 S_VDBG		DB	"dEbuG",0
+S_VCALC		DB	"cALc",0
 S_ERR		DB	"Err",0
 S_CANCEL	DB	"Cancel",0
 S_NOUNDO	DB	"no undo",0
@@ -1878,6 +1943,52 @@ LDDRV		EQU	STUBRAM + (LDDRV_S - STUBSRC)
 SGO		EQU	STUBRAM + (SGO_S - STUBSRC)
 
 VAREND
+
+; The places api.inc gives must be the ones things are at.
+		IF	ROMBUILD
+		IF	PSERVICES - PNL_HEX2
+		ERROR	api.inc: the panel's table has moved
+		ENDIF
+		IF	PSERVEND - PNL_TABLE_END
+		ERROR	api.inc: the panel's table has changed length
+		ENDIF
+		IF	PSTATE - PNL_STATE
+		ERROR	api.inc: PNL_STATE
+		ENDIF
+		IF	VIEW - PNL_VIEW
+		ERROR	api.inc: PNL_VIEW
+		ENDIF
+		IF	ADDR - PNL_ADDR
+		ERROR	api.inc: PNL_ADDR
+		ENDIF
+		IF	ANN - PNL_ANN
+		ERROR	api.inc: PNL_ANN
+		ENDIF
+		IF	TXT - PNL_TXT
+		ERROR	api.inc: PNL_TXT
+		ENDIF
+		IF	EVAL - PNL_EVAL
+		ERROR	api.inc: PNL_EVAL
+		ENDIF
+		IF	MSGBUF - PNL_MSGBUF
+		ERROR	api.inc: PNL_MSGBUF
+		ENDIF
+		IF	DLEN - PNL_DLEN
+		ERROR	api.inc: PNL_DLEN
+		ENDIF
+		IF	DHAS - PNL_DHAS
+		ERROR	api.inc: PNL_DHAS
+		ENDIF
+		IF	DTARG - PNL_DTARG
+		ERROR	api.inc: PNL_DTARG
+		ENDIF
+		IF	DTXT - PNL_DTXT
+		ERROR	api.inc: PNL_DTXT
+		ENDIF
+		IF	AN_SHIFT - PNL_AN_SHIFT
+		ERROR	api.inc: the lamps' bits
+		ENDIF
+		ENDIF
 
 ; Where the editor starts: the page after the program and its variables.
 		IF	ROMBUILD

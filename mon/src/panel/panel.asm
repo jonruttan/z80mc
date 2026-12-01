@@ -9,6 +9,7 @@
 ROMBUILD	EQU	0
 FWBANK		EQU	0
 
+		INCLUDE	"api.inc"
 		ORG	8000H
 		INCLUDE	"main.asm"
 
