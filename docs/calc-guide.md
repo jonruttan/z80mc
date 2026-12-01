@@ -28,11 +28,16 @@ in [mon/src/calc](../mon/src/calc/README.md).
 
 The calculator is a program for the v1.5 firmware, loaded at 8000.
 
-- **From an SD card.** Copy `calc.hex` to the card as `Z80MC_GO.HEX` and
-  the card runs it at reset. Under another name, choose `S` at the
-  monitor, then `L`, and type the name.
+- **From an SD card.** Copy `calc.hex` to the card as `CALC.HEX`. At
+  the firmware's SD menu (`? >`), type `CALC.HEX`. It loads and starts.
+  From the monitor, `S` gets to that menu.
 - **Over the serial line.** At the monitor press `H`, send `calc.hex`
   as text with CR LF line ends, then type `G8000`.
+
+**Do not name it `Z80MC_GO.HEX`.** That is the file the card runs by
+itself at reset, and on a CP/M card it is CP/M's loader: writing the
+calculator over it leaves the card unable to start CP/M. The card's own
+copy is `resources/sdcard/Z80MC_GO.HEX` if it has to be put back.
 
 It says `CALC` and shows `h  0000`.
 

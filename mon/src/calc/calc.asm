@@ -6,7 +6,8 @@
 ;	x -l asm -- -C Z80 -o calc.hex calc.asm
 ;
 ; Load calc.hex with the monitor's H and start it with G8000, or put it
-; on an SD card as Z80MC_GO.HEX.
+; on an SD card as CALC.HEX and name it at the firmware's SD menu.  Not
+; as Z80MC_GO.HEX: that is the card's own start-up file, CP/M's loader.
 ;
 ;	core.asm	the calculator: keys, lines, integer operations
 ;	realmod.asm	reals and the scientific functions (real.asm)
