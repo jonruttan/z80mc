@@ -228,7 +228,11 @@ the menu and code lamps both lit.
 | 4 at the line's start, 5, B | back to the heading |
 | F | leave the menu, to open here again |
 
-Holding F for a second shows which line of how many, `03 - 14`.
+A line may be any length, a whole paragraph: the reader keeps 64
+characters of it and reads on from the card, or back, as it slides.
+
+Holding F for a second shows which line of how many, `03 - 14`, or,
+once slid into a line, which window of how many, `2 oF 18`.
 
 ## Debugging
 

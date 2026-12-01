@@ -720,7 +720,12 @@ are lit, and lamp 3 when the line goes on to the right.
 | 4 at the start of a line, 5, B | back to the heading |
 | F | leave, keeping the place |
 
-Hold F for a second to see which line of how many: `03 - 14`.
+A line can be a whole paragraph: 6 and 4 slide through it a display at
+a time, and lamp 3 stays lit until its end shows.
+
+Hold F for a second to see which line of how many, `03 - 14`. Once you
+have slid into a line it shows which window of how many instead,
+`2 oF 18`.
 
 ### Help on this view
 
@@ -777,6 +782,7 @@ list, so the other pages are one step away.
 | `no Sio` | that setting needs the SIO board |
 | `not FIt` | that is not fitted, or not in this firmware |
 | `03 - 14` | with F held in the reader: line 3 of 14 |
+| `2 oF 18` | with F held in the reader, slid into a line: the second display's worth of 18 |
 
 ## 14. Limits, and getting out of trouble
 

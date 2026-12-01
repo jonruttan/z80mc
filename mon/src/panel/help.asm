@@ -35,7 +35,7 @@ SB_SIZE		EQU	28		;4 bytes
 DOMS_MAX	EQU	16		;domains
 HEADS_MAX	EQU	255		;headings in a domain
 HEAD_LEN	EQU	5		;an index entry: line offset (3), indent, text lines
-LBUF_LEN	EQU	64		;the longest line kept; the rest is dropped
+LBUF_LEN	EQU	64		;as much of a line as is kept at once
 
 ROOT		EQU	0FFH		;the heading above a file's top headings
 
@@ -564,14 +564,21 @@ HLINE1		PUSH	BC
 		RET
 
 ; The next line of text into MNAME: read on from the last.
-HNEXT		CALL	FLINE
+; A line of text may be longer than LBUF: the reader has it from its
+; character RSKIP on, and reads it again when the slide leaves that.
+; RLEN = the whole line's length.
+HNEXT		LD	HL,(RSKIP)
+		LD	(LSKIP),HL
+		CALL	FLINES
 		JR	C,HNEXT1
-		LD	A,(LBUF)
+		LD	A,(LFIRST)
 		OR	A
 		JR	Z,HNEXT
 		CP	';'
 		JR	Z,HNEXT
-HNEXT1		LD	HL,LBUF
+HNEXT1		LD	HL,(LLEN)
+		LD	(RLEN),HL
+		LD	HL,LBUF
 		; and on into HNAME
 
 ; MNAME = the line at HL, with characters the font lacks as ?.
@@ -602,7 +609,15 @@ HSEEK		CALL	HEAD
 
 ; A line from FPOS into LBUF, up to a 0, without its indent and line
 ; end; LIND = its indent, LSTART = where it began.  CY at the file's end.
-FLINE		LD	HL,(FPOS)
+; LFIRST = its first character, or 0, and LLEN its length.  LBUF takes
+; what fits; FLINES first leaves out LSKIP characters.
+FLINE		LD	HL,0
+		LD	(LSKIP),HL
+FLINES		LD	HL,0
+		LD	(LLEN),HL
+		XOR	A
+		LD	(LFIRST),A
+		LD	HL,(FPOS)
 		LD	(LSTART),HL
 		LD	A,(FPOS+2)
 		LD	(LSTART+2),A
@@ -634,13 +649,28 @@ FLINE2		LD	A,(LANY)
 		LD	HL,LIND
 		INC	(HL)
 		JR	FLINE1
-FLINE3		LD	A,2
+FLINE3		LD	HL,(LLEN)
+		LD	A,H
+		OR	L
+		JR	NZ,FLINE3A
+		LD	A,C
+		LD	(LFIRST),A
+FLINE3A		INC	HL
+		LD	(LLEN),HL
+		LD	A,2
 		LD	(LANY),A
-		LD	HL,(LPTR)
+		LD	HL,(LSKIP)
+		LD	A,H
+		OR	L
+		JR	Z,FLINE3B
+		DEC	HL
+		LD	(LSKIP),HL
+		JR	FLINE1
+FLINE3B		LD	HL,(LPTR)
 		LD	DE,LBUF+LBUF_LEN-1
 		OR	A
 		SBC	HL,DE
-		JR	NC,FLINE1	;full: the rest is dropped
+		JR	NC,FLINE1	;full: the rest is not kept
 		ADD	HL,DE
 		LD	(HL),C
 		INC	HL

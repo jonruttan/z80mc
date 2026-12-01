@@ -1342,9 +1342,11 @@ READOPEN	LD	(RWHO),A
 		LD	(RLINE),A
 		LD	A,V_READ
 		LD	(VIEW),A
-RLOAD		XOR	A
+RLOAD		LD	HL,0
+		LD	(RSKIP),HL
+		XOR	A
 		LD	(ROFF),A
-		LD	A,(RLINE)
+RLOADS		LD	A,(RLINE)
 		LD	B,A
 		LD	A,(RWHO)
 		JP	HLINE
@@ -1364,6 +1366,9 @@ RDOWN		LD	A,(RLINE)
 		LD	(RLINE),A
 		XOR	A
 		LD	(ROFF),A
+		LD	H,A
+		LD	L,A
+		LD	(RSKIP),HL
 		JP	HNEXT
 ; D, or 2 at the last line: the headings under the one being read, when
 ; it has some.  Its text is only its first lines; the rest is in them.
@@ -1386,33 +1391,75 @@ RSTEP		LD	B,READ_W
 		LD	B,1
 		RET
 
+; The line may be longer than MNAME holds: MNAME has it from character
+; RSKIP on, and the window is ROFF along that.
 RRIGHT		CALL	RSTEP
-		LD	HL,MNAME	;C = how far the line can slide
-		XOR	A
-		PUSH	BC
-		LD	BC,LBUF_LEN
-		CPIR
-		LD	A,LBUF_LEN-1-READ_W
-		SUB	C
-		POP	BC
+		LD	HL,(RLEN)	;DE = how far the line can slide
+		LD	DE,READ_W
+		OR	A
+		SBC	HL,DE
 		RET	C
 		RET	Z
-		LD	C,A
-		LD	A,(ROFF)
-		ADD	A,B
-		CP	C
-		JR	C,RRIGHT1
-		LD	A,C
-RRIGHT1		LD	(ROFF),A
-		RET
-RLEFT		CALL	RSTEP
-		LD	A,(ROFF)
+		EX	DE,HL
+		CALL	RABS
+		LD	C,B
+		LD	B,0
+		ADD	HL,BC
+		PUSH	HL
 		OR	A
+		SBC	HL,DE
+		POP	HL
+		JR	C,RGO
+		EX	DE,HL
+		JR	RGO
+RLEFT		CALL	RSTEP
+		CALL	RABS
+		LD	A,H
+		OR	L
 		JR	Z,RLEFT2
-		SUB	B
-		JR	NC,RLEFT1
-		XOR	A
-RLEFT1		LD	(ROFF),A
+		PUSH	BC
+		LD	C,B
+		LD	B,0
+		OR	A
+		SBC	HL,BC
+		POP	BC
+		JR	NC,RGO
+		LD	HL,0
+; The window to character HL of the line: within what MNAME has, or else
+; the line is read again from 28 characters before it.
+RGO		PUSH	HL
+		LD	DE,(RSKIP)
+		OR	A
+		SBC	HL,DE
+		JR	C,RGO1
+		LD	A,H
+		OR	A
+		JR	NZ,RGO1
+		LD	A,L
+		CP	LBUF_LEN-1-READ_W
+		JR	NC,RGO1
+		LD	(ROFF),A
+		POP	HL
+		RET
+RGO1		POP	HL
+		LD	DE,28
+		OR	A
+		SBC	HL,DE
+		LD	A,E
+		JR	NC,RGO2
+		ADD	HL,DE		;near its start: from the start
+		LD	A,L
+		LD	HL,0
+RGO2		LD	(ROFF),A
+		LD	(RSKIP),HL
+		JP	RLOADS
+; HL = where the window is in the line.
+RABS		LD	HL,(RSKIP)
+		LD	A,(ROFF)
+		ADD	A,L
+		LD	L,A
+		RET	NC
+		INC	H
 		RET
 RLEFT2		CALL	SHIFTED
 		RET	NC
@@ -1711,7 +1758,25 @@ DRAWREAD	LD	HL,ANN
 		LD	H,A
 		LD	DE,TXT
 		LD	B,READ_W
-		JR	DRAWMENU4
+DRAWREAD1	LD	A,(HL)
+		OR	A
+		JR	Z,DRAWREAD2
+		LD	(DE),A
+		INC	HL
+		INC	DE
+		DJNZ	DRAWREAD1
+DRAWREAD2	CALL	RABS		;more of the line to the right?
+		LD	DE,READ_W
+		ADD	HL,DE
+		EX	DE,HL
+		LD	HL,(RLEN)
+		OR	A
+		SBC	HL,DE
+		RET	C
+		RET	Z
+		LD	HL,ANN
+		SET	AN_ALTER,(HL)
+		RET
 
 ; F held, past a repeat or a shifted key, shows where a view without an
 ; address is: "Ad 8600", or in the reader the line of how many, "03 - 14".
@@ -1729,7 +1794,43 @@ PEEK		LD	A,(KEYSCAN)
 		CP	V_READ
 		RET	NZ
 		CALL	BLANK
-		LD	A,(RLINE)
+		CALL	RABS		;slid into a line: the window of how
+		LD	A,H		;many, "2 oF 18"
+		OR	L
+		JR	Z,PEEKLN
+		LD	DE,READ_W+6
+		ADD	HL,DE
+		CALL	DIV7
+		PUSH	AF
+		LD	HL,(RLEN)
+		LD	DE,6
+		ADD	HL,DE
+		CALL	DIV7
+		CALL	PEEKN
+		LD	DE,TXT+5
+		CALL	DEC2
+		LD	HL,(L_OF)
+		LD	(TXT+2),HL
+		POP	AF
+		CALL	PEEKN
+		CP	10
+		LD	DE,TXT
+		JP	NC,DEC2
+		ADD	A,'0'
+		LD	(DE),A
+		RET
+; A = HL / 7, 255 at the most.
+DIV7		XOR	A
+		LD	DE,7
+DIV7A		OR	A
+		SBC	HL,DE
+		RET	C
+		INC	A
+		JR	NZ,DIV7A
+		DEC	A
+		RET
+L_OF		DB	"oF"
+PEEKLN		LD	A,(RLINE)
 		INC	A
 		CALL	PEEKN
 		LD	DE,TXT
