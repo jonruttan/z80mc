@@ -1,9 +1,11 @@
 # calc
 
 **To use it, read [the user's guide](../../../docs/calc-guide.md).** This
-file is about the source.
+file is about the source: its files and how to build and run them.
+[DESIGN.md](DESIGN.md) has why it is the way it is and how it works
+inside.
 
-The programmer's calculator of [docs/calc.md](../../../docs/calc.md), on
+The programmer's calculator on
 its own: the keypad and the seven digits, run from the v1.5 monitor. It
 takes the keys and the display from the firmware (`VLED_UPDATE` with
 A = 0) and draws every digit itself.
