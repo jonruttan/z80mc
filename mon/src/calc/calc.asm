@@ -132,7 +132,7 @@ START		LD	SP,STACK
 START0		XOR	A
 		CALL	VLED_UPDATE
 		LD	HL,(MAGIC)
-		LD	DE,MAGIC_V
+		LD	DE,MAGIC_V+STACK
 		OR	A
 		SBC	HL,DE
 		JR	Z,WARM
@@ -148,7 +148,7 @@ CLR1		LD	(HL),0
 		LD	(CSIZE),A
 		LD	A,L_R
 		LD	(RLINE),A
-		LD	HL,MAGIC_V
+		LD	HL,MAGIC_V+STACK
 		LD	(MAGIC),HL
 WARM		LD	HL,VARS		;everything else starts afresh
 		LD	BC,VARS_END-VARS
@@ -1423,6 +1423,7 @@ SAYITEM		LD	DE,5
 		JP	SAY
 
 JPHL		JP	(HL)
+JPIY		JP	(IY)
 
 ;----------------------------------------------------------------------
 ; Reals.  A word that meets a real becomes one.
@@ -1954,13 +1955,14 @@ RUNSTUB		LD	A,(CSIZE)
 		JR	RUNSTUBBC
 RUNSTUB1	LD	C,(IX+1)
 		LD	B,(IX+2)
-RUNSTUBBC	LD	(STUBCALL+1),BC
+RUNSTUBBC	PUSH	BC		;the routine, called through IY: nothing
+		POP	IY		;here is written into the code
 		LD	A,(CF)
 		LD	C,A
 		LD	B,L		;A, for the 8-bit routines
 		PUSH	BC
 		POP	AF
-STUBCALL	CALL	0
+		CALL	JPIY
 		PUSH	AF
 		POP	BC
 		LD	A,C
@@ -1998,8 +2000,9 @@ FIXSZP3		LD	A,C
 ; it did not fit.  The flags: S and Z from HL, C from CY.
 RUNPLAIN	LD	C,(IX+3)
 		LD	B,(IX+4)
-		LD	(PLAINCALL+1),BC
-PLAINCALL	CALL	0
+		PUSH	BC
+		POP	IY
+		CALL	JPIY
 		LD	B,0
 		JR	NC,RUNPL1
 		LD	B,F_C
@@ -2050,6 +2053,10 @@ MKBIT2		LD	A,E
 		OR	C
 		OR	(IX+1)
 		LD	(BITSTUB+1),A
+		LD	A,0CBH		;the stub is in RAM, so that the code can
+		LD	(BITSTUB),A	;be in a ROM
+		LD	A,0C9H
+		LD	(BITSTUB+2),A
 		RET
 MKBITERR	LD	A,1
 		LD	(OPERR),A
@@ -2182,8 +2189,6 @@ S16RR		RR	H
 		RR	L
 		RET
 
-BITSTUB		DB	0CBH,40H	;written by MKBIT
-		RET
 
 ;----------------------------------------------------------------------
 ; The routines that are not instructions.  HL = Y (or X), DE = X.
@@ -4688,9 +4693,6 @@ H_POKEW		DB	"Y thE PLACE",0,"X LoU FirSt",0,0
 
 S_HELLO		DB	"CALC",0
 
-; Loading the program writes 0 here, so a fresh load starts cold; G8000
-; again finds MAGIC_V and keeps the stack.
-MAGIC		DW	0
 S_ERR		DB	"Err",0
 S_NOTR		DB	"no rEAL",0
 S_NOKEY		DB	"no hEY",0
@@ -4720,6 +4722,11 @@ FONT		DB	080H,086H,08CH,0BCH,0D5H,0A8H,0A9H,084H,097H,0D9H,094H,0A6H,0C1H,0A0H,0
 ; order (SNAP copies them as one), then the lines, the page and the
 ; angles' unit.
 
+; MAGIC holds MAGIC_V once the stack has been set up, so G8000 again
+; keeps it.  MAGIC_V has the variables' end in it, so that a build laid
+; out differently starts afresh.
+MAGIC		DS	2
+BITSTUB		DS	3		;BIT, SET or RES n, written by MKBIT; RET
 CST		DS	DEPTH*E_LEN	;the stack, X first
 CDEPTH		DS	1		;how many numbers are on it
 CL		DS	E_LEN		;L: X before the last operation
