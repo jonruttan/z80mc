@@ -197,7 +197,7 @@ last key.
 | `SiGnEd` | 0-9 | -32768 to 32767, or -128 to 127 |
 | `bin` | 0 and 1 | a bit goes in at the right of the four shown; the bits from there up move along and those below stay. F+4 rubs out the bit there |
 | `oct` | 0-7 | six digits, three a byte. A byte over 377 says `too biG` at Enter |
-| `rEAL` | 0-9 | see below |
+| `rEAL` | 0-9 | up to nine digits; see below |
 | `FiXEd` | 0-9 | typed as a decimal number, kept as 8.8: `1` `F` `5` is 0180 |
 | `FLAGS` `CHAr` `inSt` | none | a digit starts a number on the line last typed on |
 
@@ -228,7 +228,7 @@ so they do the rest.
   number's, then both, then neither. So `1` `F` `5` `E` `E` `E` `3` is
   1.5E-3.
 - **`dEC` has no sign**, so one E there is the power of ten: `1` `E`
-  `4` is 10000. A second E does nothing.
+  `4` is 10000. A second E says `no hEY`.
 - On `SiGnEd`, E after the power of ten is begun is the number's sign
   again: `3` `E` `E` `E` `4` is -30000.
 - To type -32768, the sign must be there before the last digit:
@@ -394,7 +394,7 @@ These work on reals; a word is taken as one.
 | `AdC` | Y + X + carry |
 | `SbC` | Y - X - carry |
 | `CP` | Y - X for the flags only; the stack is not changed. For reals: zero when equal, carry when Y is less |
-| `dAA` | the Z80's decimal adjust, after an `Add` of two BCD bytes. It is for 8 bits: `19` F+D `19` `Add` `dAA` gives 38 |
+| `dAA` | the Z80's decimal adjust, after an `Add` of two BCD bytes. It is for 8 bits: at `8 bit`, `19` F+D `19` `Add` `dAA` gives 38. At 16 bits it gives 32, as a 16-bit add leaves the half carry of bit 11, not bit 3 |
 | `SCF` | sets the carry |
 | `CCF` | turns the carry over |
 
@@ -487,7 +487,7 @@ to its low byte.
 
 ## Again, undo and recording
 
-- **F+A, again**, repeats the last operation.
+- **F+A, again**, repeats the last operation. A clear, F+B, is not one.
 - **F+3, undo**, takes back the last change and says how many more are
   kept. Eight are kept.
 - **F+9 records keys.** It says `rEC` and lamp 6 lights. F+9 again
@@ -531,7 +531,7 @@ In the help, F4 means F+4.
 | a line's name | the base has changed |
 | an operation's name | it has been done |
 
-A message goes at the next key.
+A message goes after a moment, or at the next key.
 
 ## From a terminal
 
