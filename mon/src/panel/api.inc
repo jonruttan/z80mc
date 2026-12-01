@@ -1,6 +1,6 @@
 ; api.inc -- what the parts of the firmware's image know of each other.
 ;
-; The firmware (roms/src/v15jr, FWPANEL), the panel and the calculator
+; The firmware (roms/src/v15jrp), the panel and the calculator
 ; are assembled apart and their images joined (docs/layout.md), so none
 ; of them can use another's names.  They meet at fixed addresses: each
 ; block begins with a table of jumps, and the panel's variables that
