@@ -160,7 +160,11 @@ give the same output.
   ...), which is what the card takes, and `HELP.IDX`: a line `KEY
   DOMAIN N` for every link key, N being the heading's number in that
   domain's file, counted from 0. The panel finds a page through it
-  without opening every file. The name is `splitdir` because `split` is
+  without opening every file. Beside each `NAME.HLP` it writes
+  `NAME.HIX`, the index of that file's headings (where each starts, its
+  indent, its count of text lines), so the panel can open a domain
+  without reading all of it; the panel ignores an index whose recorded
+  file size does not match. The name is `splitdir` because `split` is
   one of awk's own functions.
 - `-v check=1` writes nothing and reports names over six characters or
   with hard letters, headings with neither text nor sub-headings, panel
