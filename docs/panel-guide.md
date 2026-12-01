@@ -23,6 +23,7 @@ Contents:
 13. [What the display says](#13-what-the-display-says)
 14. [Limits, and getting out of trouble](#14-limits-and-getting-out-of-trouble)
 15. [Every key](#15-every-key)
+16. [From a terminal](#16-from-a-terminal)
 
 Displays are written as they appear, for example `C000 3E`. The seven
 digits draw each letter in whatever shape seven segments allow, so some
@@ -72,6 +73,9 @@ There are three ways to have it, depending on what is in the card.
 The card comes up in the firmware's own front-panel monitor, as it
 always has. Press **C** and the panel takes the keypad and the display.
 SYS, End in the panel's menu gives them back.
+
+From a terminal, `B` at the monitor's menu opens it there instead:
+section 16.
 
 To try that firmware without burning an EPROM, on a card with the SIO
 board: put `V15JRP.BIN` on the SD card, start the SD tools, and type
@@ -933,3 +937,64 @@ As the byte view, except:
 | B | back; cancel | cancel |
 | F | cancel | cancel |
 | F+4, F+6 | slide the line | slide the line |
+
+## 16. From a terminal
+
+Everything the keypad does can be done from the serial console.
+
+**The display** is written to the terminal as a line each time it
+changes: the seven characters, then the six lamps, `*` for one that is
+lit.
+
+    C000 3E ......
+    Ad C000 .*....
+    C000 LD ..**..
+
+A mark at the left of a menu line is written `-`, or `>` when the item
+has a list under it. The code view's marks are as on the display: `-`
+a breakpoint, `_` PC, `=` both.
+
+**The keys:**
+
+| Type | For |
+|---|---|
+| 0-9, a-f | the keys 0-F |
+| / then a key | F+key: `/1` is F+1 |
+| Return | D: enter |
+| Esc | B: back |
+| Backspace | 4: left, back one, or rub out a digit |
+| ? | 7: help on this view |
+| the arrows | 8, 2, 4, 6: up, down, left, right |
+
+Return, Esc, Backspace, ? and the arrows do the same thing in every
+view. Where every key is a command they are the plain key; where digits
+are data they are the key with F. So Return follows a jump in the byte
+view and in the code view, and takes an address in an entry, without
+your thinking about F.
+
+**Starting.** In the firmware, type `B` at the monitor's menu (`Main
+Menu >`). If the card started in the SD menu (`? >`), Esc goes to the
+monitor first. The panel run as a program (`PANEL.HEX`, or `G8000`)
+answers the terminal as soon as you type a key.
+
+**While the panel is on, the console is the panel's.** The monitor
+reads nothing you type until you leave with the menu's SYS, End. A
+program you run from the panel has the console for itself while it
+runs.
+
+**If you opened the panel with the keypad's C**, it writes nothing to
+the terminal until you type a key there.
+
+**Stopping a program.** A key typed at the terminal stops a trace. It
+does not stop a run at full speed: that takes a key on the keypad, a
+breakpoint, or the program's own return.
+
+A session at the terminal, going to C000 and typing a byte:
+
+    Main Menu >B
+    PAnEL   ......
+    8000 00 ......        /1
+    Ad 8000 .*....        c000, Return
+    C000 00 ......        3
+    C000 3_ ..*...        e
+    C001 00 ......

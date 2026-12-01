@@ -128,30 +128,57 @@ PSERVICES	JP	HEX2
 		JP	GOADDR
 		JP	OPENHELPN
 		JP	SHOWAT
+		JP	PASKT
 PSERVEND
 
+; The state is a value RAM is unlikely to hold by chance: the firmware
+; looks at it before every character it reads (ZMCV15.ASM, FWP_POLL).
 P_OFF		EQU	0
-P_ASKED		EQU	1
-P_ON		EQU	2
+P_ON		EQU	5AH
+P_ASKED		EQU	0A5H		;from the keypad
+P_ASKEDT	EQU	0A6H		;from the terminal: the display is written there
 
 PRESET		XOR	A
 		LD	(PSTATE),A
 		RET
-PASK		LD	A,(PSTATE)
-		OR	A
-		RET	NZ
-		INC	A
+PASK		LD	C,P_ASKED
+		JR	PASK1
+PASKT		LD	C,P_ASKEDT
+PASK1		LD	A,(PSTATE)
+		CP	P_ON
+		RET	Z
+		LD	A,C
 		LD	(PSTATE),A
 		RET
+; A turn.  CY when the panel has the console: the firmware then reads no
+; character for itself.  A turn inside a turn is a program the panel is
+; running that wants a character, and the console is that program's.
 PTURN		LD	A,(PSTATE)
-		OR	A
-		RET	Z
 		CP	P_ON
-		JR	Z,PPOLL
+		JR	Z,PTURN2
+		CP	P_ASKED
+		JR	Z,PTURN1
+		CP	P_ASKEDT
+		JR	Z,PTURN1
+		OR	A
+		RET
+PTURN1		PUSH	AF
 		LD	A,P_ON
 		LD	(PSTATE),A
 		CALL	PINIT
-		JR	PPOLL
+		POP	AF
+		SUB	P_ASKED
+		LD	(TERMON),A
+PTURN2		LD	A,(PBUSY)
+		OR	A
+		RET	NZ
+		INC	A
+		LD	(PBUSY),A
+		CALL	PPOLL
+		XOR	A
+		LD	(PBUSY),A
+		SCF
+		RET
 		ELSE
 START		LD	SP,STACK
 		CALL	PINIT
@@ -176,6 +203,12 @@ PINIT		LD	HL,STUBSRC	;the stubs that must run from RAM
 START1		XOR	A
 		CALL	VLED_UPDATE
 		LD	(VIEW),A
+		LD	(PBUSY),A
+		LD	(TERMON),A
+		LD	(ESCST),A
+		LD	(SLASH),A
+		LD	(LASTOUT),A
+		LD	(LASTOUT+1),A
 		LD	(MSGON),A
 		LD	(UNDON),A
 		LD	(UNDOI),A
@@ -219,10 +252,11 @@ START1		XOR	A
 PPOLL		XOR	A
 		CALL	VLED_UPDATE
 		CALL	DRAW
+		CALL	MIRROR
 		CALL	FWATCH
 		CALL	VIC_KEY
-		RET	Z
-		JP	PRESS
+		JP	NZ,PRESS
+		JP	TERMIN
 
 ;----------------------------------------------------------------------
 ; A key: C = as the ROM gives it, B = 0-F.
@@ -1921,6 +1955,7 @@ L_AD		DB	"Ad"
 		INCLUDE	"sys.asm"
 		INCLUDE	"range.asm"
 		INCLUDE	"choose.asm"
+		INCLUDE	"term.asm"
 		INCLUDE	"stubs.asm"
 
 ; The firmware's font, ASCII 20-7F (ZMCV15.ASM 7070), bits 0-6 the

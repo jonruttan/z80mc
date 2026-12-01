@@ -1050,7 +1050,11 @@ PRINT_MENU	CALL 	PRINTI		;Display Help when input is invalid
 		DB	CR,LF,"Y              Identify Port"
 		DB	CR,LF,"U              Use ROM or RAM BANK"
 		DB	CR,LF,"S              SD CARD BOOT"
+	IF	FWPANEL
+		DB	CR,LF,"B              PANEL: editor, disassembler, debugger, on this terminal"
+	ELSE
 		DB	CR,LF,"B              BASIC - DAVE DUNFIELD"
+	ENDIF
 		DB	CR,LF,EOS
 		RET
 
@@ -3266,12 +3270,14 @@ GET_POS		LD	A,(HW_SETIO)
 ;GET_CHAR -- Get a char from the console NO ECHO
 ;-----------------------------------------------
 ;HW_LIST: 00 NO FP, 01 FP only, 02 SIO only, 03 BOTH SIO & FP
-GET_CHAR_NE:	CALL	IN_CHAR
 	IF	FWPANEL
-		RET	NC
-		CALL	FWP_POLL	;Nothing typed: the panel takes its turn
-		JR	GET_CHAR_NE
+GET_CHAR_NE:	CALL	FWP_POLL	;The panel's turn: while it is on, the console is its own
+		JR C,	GET_CHAR_NE
+		CALL	IN_CHAR
+		JR C,	GET_CHAR_NE
+		RET
 	ELSE
+GET_CHAR_NE:	CALL	IN_CHAR
 		JR C,	GET_CHAR_NE
 		RET
 	ENDIF
@@ -7168,17 +7174,27 @@ LED_FONT DB	%10000000, %10000110, %10001100, %10111100, %11010101, %10101000, %1
 ;board.
 PANELROM	EQU	0x2A00
 
-GO_BASIC	JP	MAIN_MENU	;BASIC is not in this build
+PANELVARS	EQU	0xE900		;The panel's state: 5A on, A5 or A6 asked for (api.inc)
+
+GO_BASIC	CALL	PANELROM+63	;B at the terminal: the panel, worked from the terminal
+		JP	MAIN_MENU
 
 FWP_INIT	JP	PANELROM	;After a reset the panel is off: this monitor has the keypad
 
 ICMDC_P		CALL	PANELROM+6	;The C key: the panel takes the keypad and the display
 		JP	IKEY_DONE	;from its next turn, until a reset
 
-FWP_POLL	LD	A,(HW_LIST)
-		RRCA
-		RET	NC
-		PUSH	BC		;A caller of GET_CHAR keeps its registers
+;Carry when the panel has the console.  The state is looked at here, so a
+;character costs little while the panel is off.
+FWP_POLL	LD	A,(PANELVARS)
+		CP	0x5A
+		JR Z,	FWP_POLL1
+		AND	0xFC
+		CP	0xA4
+		JR Z,	FWP_POLL1
+		OR	A
+		RET
+FWP_POLL1	PUSH	BC		;A caller of GET_CHAR keeps its registers
 		PUSH	DE
 		PUSH	HL
 		PUSH	IX

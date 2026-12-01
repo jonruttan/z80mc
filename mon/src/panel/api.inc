@@ -25,7 +25,8 @@ CALC_VARS	EQU	0F500H		;its variables, to F9FF
 
 ; For the firmware.
 PNL_RESET	EQU	PNL_ORG+0	;after a reset: the panel is off
-PNL_TURN	EQU	PNL_ORG+3	;one turn of the panel, if it is on
+PNL_TURN	EQU	PNL_ORG+3	;one turn of the panel, if it is on.  CY when the
+					;panel has the console
 PNL_ASK		EQU	PNL_ORG+6	;turn it on (from the monitor's C key)
 
 ; For another block.  Unless it says otherwise a routine keeps no
@@ -62,12 +63,14 @@ PNL_HELP	EQU	PNL_ORG+57	;open HELP at the page of PANEL.HLP named at HL: up
 					;list of pages; without PANEL.HLP, the list of
 					;files; without a card, what HELP says then
 PNL_SHOW	EQU	PNL_ORG+60	;PNL_ADDR = HL, and the byte view
-PNL_TABLE_END	EQU	PNL_ORG+63
+PNL_ASKT	EQU	PNL_ORG+63	;for the firmware: turn it on from the terminal, so
+					;the display is written there from the start
+PNL_TABLE_END	EQU	PNL_ORG+66
 
 ;----------------------------------------------------------------------
 ; The panel's variables that others use.
 
-PNL_STATE	EQU	PNL_VARS+0	;0 off, 1 asked for, 2 on
+PNL_STATE	EQU	PNL_VARS+0	;0 off, 5A on, A5 or A6 asked for (PNL_ST_*)
 PNL_VIEW	EQU	PNL_VARS+1	;the view it is in
 PNL_ADDR	EQU	PNL_VARS+2	;the address being looked at (2)
 PNL_ANN		EQU	PNL_VARS+4	;the lamps, for a draw routine to set bits in
@@ -78,6 +81,9 @@ PNL_DLEN	EQU	PNL_VARS+31	;the disassembler: the instruction's length,
 PNL_DHAS	EQU	PNL_VARS+32	;1 when it jumps, calls or restarts,
 PNL_DTARG	EQU	PNL_VARS+33	;where to (2),
 PNL_DTXT	EQU	PNL_VARS+35	;and its text, up to a 0 (24)
+
+PNL_ST_ON	EQU	5AH
+PNL_ST_ASKED	EQU	0A4H		;with the low two bits masked off
 
 ; A character in PNL_TXT is ASCII, or with bit 7 set it is its segments:
 ; bits 0-6 are D E F B A G C.  The lamps in PNL_ANN are bits:
