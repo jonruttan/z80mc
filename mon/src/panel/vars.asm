@@ -59,6 +59,7 @@ RLINE		DS	1		;the one shown
 ROFF		DS	1		;and how far it is slid along what MNAME has,
 RSKIP		DS	2		;which is the line from this character on,
 RLEN		DS	2		;of a line this long
+RSHOWN		DS	1		;it has been written to the terminal
 
 HOFF		DS	1		;code view: how far the line is slid
 LINE		DS	32		;the code line

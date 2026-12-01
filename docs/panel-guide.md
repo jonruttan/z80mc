@@ -979,6 +979,10 @@ are data they are the key with F. So Return follows a jump in the byte
 view and in the code view, and takes an address in an entry, without
 your thinking about F.
 
+**Reading HELP.** The reader writes each line whole, a paragraph at a
+time, since a terminal has the room. Down and up go to the next and the
+previous; sliding with left and right is not needed and writes nothing.
+
 **Starting.** In the firmware, type `B` at the monitor's menu (`Main
 Menu >`). If the card started in the SD menu (`? >`), Esc goes to the
 monitor first. The panel run as a program (`PANEL.HEX`, or `G8000`)

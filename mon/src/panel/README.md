@@ -316,6 +316,9 @@ monitor reads nothing until SYS, End. A program the panel runs has the
 console for itself while it runs. Opened from the keypad, the panel
 writes nothing to the terminal until a key comes from it.
 
+In HELP's reader a line is written whole, however long, each time one
+is gone to; sliding it writes nothing.
+
 A key from the terminal stops a trace, but not a run: only the keypad,
 a breakpoint or the program's return does that.
 
