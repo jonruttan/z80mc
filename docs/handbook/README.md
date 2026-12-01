@@ -84,23 +84,29 @@ The files are read in name order as one outline:
 ## Writing for the panel
 
 The panel shows headings as a menu, with six characters of the name,
-and opens a heading's text in a reader seven characters wide. The reader
-shows one line at a time; a longer line is slid with a key; each line
-is one key press away from the last. It drops a line's indent. The font
+and opens a heading's text in a reader seven digits wide. One line of a
+panel block is one paragraph: 6 and 4 slide through it seven digits at a
+time, and 2 and 8 go to the next paragraph and the one before. The font
 has one case and no decimal point; V and W look like U; K, M and X draw
 poorly; `<` and `>` draw badly.
 
-- One fact a line, the most wanted first. No sentences, no line that
-  continues the one above, no line that only introduces the next.
-- Seven characters or fewer when the fact fits plainly; otherwise up to
-  fourteen, said plainly. No abbreviation the reader has to guess.
-- A page about one thing (one instruction, routine, port or cell) leaves
-  that thing's name out of its rows, since the heading just opened names
-  it: `BC C5`, `1B 11T`, `C=1 NONE`. A page that mixes subjects names
-  the subject on each line.
-- A page is three to eight lines. A longer subject gets a further level
-  of headings.
+- A paragraph is whole sentences, in capitals, each ending in a full
+  stop, all on one line. Write plainly, with no dropped words and no
+  abbreviation the reader has to guess.
+- Aim for 100 to 250 characters a paragraph. Over 300 is a long slide,
+  and the converter refuses over 500. Each seven characters is a key
+  press, so the thing most wanted comes first, and detail few need stays
+  in the full text.
+- The first words of a paragraph are all that shows while stepping down
+  a page, so they say what the paragraph is about.
+- A page is one to five paragraphs, then the page's lookup rows if it
+  has a table worth having on the panel: one row a line, the thing
+  looked up first (`BC C5`, `0045 PUT_CHAR`), eight rows at most. Eight
+  lines a page where possible, ten at most.
+- A full stop only ends a sentence, since the display has no decimal
+  point: `1024 US`, not `1.024 MS`.
 - A heading with sub-headings does not list them; the menu does that.
+  It may say in a paragraph or two what the group is.
 - A menu has ten entries or fewer: it does not wrap.
 - A domain has 255 headings or fewer: the panel indexes no more.
 
@@ -160,13 +166,17 @@ give the same output.
   ...), which is what the card takes, and `HELP.IDX`: a line `KEY
   DOMAIN N` for every link key, N being the heading's number in that
   domain's file, counted from 0. The panel finds a page through it
-  without opening every file. The name is `splitdir` because `split` is
+  without opening every file. Beside each `NAME.HLP` it writes
+  `NAME.HIX`, the index of that file's headings (where each starts, its
+  indent, its count of text lines), so the panel can open a domain
+  without reading all of it; the panel ignores an index whose recorded
+  file size does not match. The name is `splitdir` because `split` is
   one of awk's own functions.
 - `-v check=1` writes nothing and reports names over six characters or
   with hard letters, headings with neither text nor sub-headings, panel
-  lines over fourteen characters or indented, pages over eight lines,
-  menus over ten entries and domains over 255 headings. It also says how
-  many lines are over seven characters. Where any page has opcode keys, it
+  lines over 300 characters (over 500 is an error) or indented, pages
+  over eight lines, menus over ten entries and domains over 255
+  headings. It also says how many slides it takes to read everything. Where any page has opcode keys, it
   also reports documented opcodes no page covers, keys that match no
   documented opcode, and ties. The list of documented opcodes comes from
   `awk -v list=1 -f tools/src/hlp/opcodes.awk`; another command can be

@@ -31,7 +31,9 @@
 #   awk -v splitdir=out -f tools/src/hlp/md2hlp.awk docs/handbook/0*.md
 #   awk -v check=1 -f tools/src/hlp/md2hlp.awk docs/handbook/0*.md
 # Options, each given with -v:
-#   splitdir=DIR  write one DOMAIN.HLP per domain into DIR, and HELP.IDX,
+#   splitdir=DIR  write one DOMAIN.HLP per domain into DIR, DOMAIN.HIX
+#                 beside each (its headings' index, so the panel need not
+#                 read the whole file to open it), and HELP.IDX,
 #                 a line "KEY DOMAIN N" for every link key, N being the
 #                 heading's number in that file from 0; all instead of the
 #                 whole outline to standard output (not split=, which awk
@@ -53,7 +55,8 @@
 BEGIN {
     NAME_MAX = 6            # digits beside the tree line
     LINE_FIT = 7            # the reader's width: a longer line must be slid
-    LINE_MAX = 14           # a longer line than this takes more than one slide
+    LINE_LONG = 300         # a paragraph longer than this is a long slide
+    LINE_MAX = 500          # the longest paragraph: about 70 slides
     PAGE_MAX = 8            # text lines on a page before it is a long walk
     MENU_MAX = 10           # entries in a menu; it has no wrap and no jump
     FILE_MAX = 255          # headings the panel indexes in one .HLP file
@@ -138,7 +141,7 @@ BEGIN {
             if (lvcount[lv])
                 parts = parts (parts == "" ? "" : ", ") lvcount[lv] " " LEVEL_NAME[lv]
         print parts "; " nlines " panel lines, longest " longest > "/dev/stderr"
-        print nwide " of them over " LINE_FIT " characters, which must be slid to read" > "/dev/stderr"
+        print nwide " of them over " LINE_FIT " characters; " nslides " slides to read every line to its end" > "/dev/stderr"
         if (covered)
             print ncovered " of " nopc " documented opcodes have a page" > "/dev/stderr"
         print nerr " errors, " nwarn " warnings" > "/dev/stderr"
@@ -155,10 +158,12 @@ BEGIN {
         for (i = 1; i <= nkids[0]; i++) {
             OUT = splitdir (splitdir ~ /\/$/ ? "" : "/") file_name(kid[0, i])
             idxdom = file_name(kid[0, i]); sub(/\.HLP$/, "", idxdom)
-            idxn = 0
+            idxn = 0; hixn = 0; outbytes = 0
             write_header()
             emit(kid[0, i], 0)
             close(OUT)
+            hix = OUT; sub(/\.HLP$/, ".HIX", hix)
+            write_hix(hix)
         }
         close(IDX)
     } else {
@@ -342,8 +347,12 @@ function take_panel_line(node, line, where,    t, c) {
         err(where, "panel line " repr(t) " has a character the font does not have")
         return
     }
-    if (length(t) > LINE_MAX)
-        warn(where, "panel line " repr(t) " is " length(t) " characters")
+    if (length(t) > LINE_MAX) {
+        err(where, "panel line of " length(t) " characters, starting " repr(substr(t, 1, 20)) " (most is " LINE_MAX ")")
+        return
+    }
+    if (length(t) > LINE_LONG)
+        warn(where, "panel line of " length(t) " characters, starting " repr(substr(t, 1, 20)) " (reads well up to " LINE_LONG ")")
     pl[node, ++npanel[node]] = t
 }
 
@@ -599,6 +608,7 @@ function write_header(    i, from) {
 }
 
 function emit(node, depth,    i, s, keys, nk) {
+    hixoff[hixn] = outbytes; hixind[hixn] = depth; hixcnt[hixn] = npanel[node]; hixn++
     put(spaces(depth) "*" name[node])
     if (nops[node] || adrkeys[node] != "") {
         s = ";@"
@@ -631,10 +641,30 @@ function norm_digit(d) {
 }
 
 function put(line) {
+    outbytes += length(line) + 2
     if (OUT == "")
         printf "%s\r\n", line
     else
         printf "%s\r\n", line > OUT
+}
+
+# NAME.HIX, beside NAME.HLP: the index the panel would otherwise build by
+# reading the whole file. 'H' 'X', version 1, the .HLP's size (3 bytes,
+# low first), the number of headings, then 5 bytes a heading in file
+# order: where its line starts (3 bytes, low first), its indent, and how
+# many text lines it has. awk cannot be trusted to write a zero byte, so
+# the bytes go through the shell's printf as octal.
+function write_hix(path,    i, s) {
+    s = "\\110\\130\\001" oct3(outbytes) sprintf("\\%03o", hixn)
+    for (i = 0; i < hixn; i++)
+        s = s oct3(hixoff[i]) sprintf("\\%03o\\%03o", hixind[i], hixcnt[i])
+    if (system("printf '" s "' > " shell_quote(path)) != 0)
+        exit 1
+}
+
+# A number as three bytes, low first, each as a \ooo escape.
+function oct3(n) {
+    return sprintf("\\%03o\\%03o\\%03o", n % 256, int(n / 256) % 256, int(n / 65536) % 256)
 }
 
 function file_name(node,    s) {
@@ -650,8 +680,10 @@ function count_tree(node,    i, j, c) {
         lvcount[level[c]]++
         nlines += npanel[c]
         for (j = 1; j <= npanel[c]; j++) {
-            if (length(pl[c, j]) > LINE_FIT)
+            if (length(pl[c, j]) > LINE_FIT) {
                 nwide++
+                nslides += int((length(pl[c, j]) - 1) / LINE_FIT)
+            }
             if (length(pl[c, j]) > longest)
                 longest = length(pl[c, j])
         }
