@@ -7,7 +7,7 @@
 ; A fill or a copy cannot be undone, so where it may write is held in:
 ; RAM above the panel and below the firmware's own (FREE to FAFF), or
 ; the low RAM when the views are set to it (SYS, Lo).  Memory is read
-; and written as the views see it.
+; and written as the views see it (stubs.asm).
 
 SYSRAM		EQU	0FB00H		;the firmware's stacks and variables start here
 
@@ -106,20 +106,16 @@ RFILL1		LD	A,(EVAL)
 		LD	(FILLB),A
 		CALL	RANGE
 		RET	C
-		PUSH	AF
-		CALL	LOWIN
 		LD	A,(FILLB)
-		LD	(HL),A
+		CALL	WRHL
 		DEC	BC
 		LD	A,B
 		OR	C
-		JR	Z,RFILL2
+		JR	Z,RDONE
 		LD	D,H
 		LD	E,L
 		INC	DE
-		LDIR
-RFILL2		POP	AF
-		CALL	LOWOUT
+		CALL	LDIRV
 RDONE		LD	HL,S_DONE
 		JP	SAYQ
 
@@ -138,20 +134,16 @@ RCOPY		CALL	RANGE
 		SBC	HL,DE
 		POP	HL
 		JR	Z,RDONE		;onto itself
-		PUSH	AF		;CY: it goes up memory
-		CALL	LOWIN
-		POP	AF
-		JR	C,RCOPYUP
-		LDIR
-		JR	RCOPY1
+		JR	C,RCOPYUP	;CY: it goes up memory
+		CALL	LDIRV
+		JR	RDONE
 RCOPYUP		ADD	HL,BC		;upward: from the last byte back
 		DEC	HL
 		EX	DE,HL
 		ADD	HL,BC
 		DEC	HL
 		EX	DE,HL
-		LDDR
-RCOPY1		CALL	LOWOUT
+		CALL	LDDRV
 		JR	RDONE
 
 ; diFF: the range against the bytes from the address being looked at.
@@ -219,8 +211,3 @@ S_SYSRAM	DB	"SYS rAM",0
 S_DONE		DB	"donE",0
 S_SAME		DB	"SAME",0
 S_DIFF		DB	"diFF",0
-
-RNGSET		DS	1		;bit 0: From is set; bit 1: to
-RNGFROM		DS	2
-RNGTO		DS	2
-FILLB		DS	1		;the byte last filled with

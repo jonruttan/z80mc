@@ -171,12 +171,14 @@ SSTART		LD	A,(SCAN_LED)
 		LD	A,(STEPK)	;wait: 16 states a turn,
 SSTART1		DEC	A
 		JR	NZ,SSTART1
-MIDJ		JP	MIDEND		;4 for each of these NOPs gone through,
+		LD	HL,(MIDV)	;4 for each of these NOPs gone through,
+		JP	(HL)
 		NOP
 		NOP
 		NOP
 MIDEND
-PADJ		JP	PAD0		;and 0 to 3 more, by which of these
+		LD	HL,(PADV)	;and 0 to 3 more, by which of these
+		JP	(HL)
 PAD0		NOP			;12
 		NOP
 		NOP
@@ -208,7 +210,7 @@ RESTGO		EX	AF,AF'
 		LD	A,B
 		LD	I,A
 		LD	HL,(RPC)
-		LD	(SGO+1),HL
+		LD	(SGO+2),HL	;the last jump is in RAM: no register is free
 		LD	SP,RSAF
 		POP	AF
 		LD	SP,(RSSP)
@@ -217,8 +219,8 @@ RESTGO		EX	AF,AF'
 		LD	HL,(RSHL)
 		LD	IX,(RSIX)
 		LD	IY,(RSIY)
-		EI
-SGO		JP	0
+		JP	SGO		;EI, then the jump: an interrupt already
+					;waiting is taken after that jump, in the program
 
 ; The interrupt after the step: 0038 has swapped the registers and used
 ; HL'.  Swap back, and keep them.
@@ -379,7 +381,7 @@ DTRY		LD	(PHASE),A
 		INC	HL
 		LD	H,(HL)
 		LD	L,A
-		LD	(PADJ+1),HL
+		LD	(PADV),HL
 		LD	A,(STEPP)	;the rest: how many of MID's NOPs
 		RRCA
 		RRCA
@@ -388,7 +390,7 @@ DTRY		LD	(PHASE),A
 		LD	HL,MIDEND
 		OR	A
 		SBC	HL,DE
-		LD	(MIDJ+1),HL
+		LD	(MIDV),HL
 		LD	HL,SLED
 		LD	(RPC),HL
 		CALL	STEP1
@@ -1382,48 +1384,3 @@ S_ROM		DB	"in roM",0
 S_FULL		DB	"FuLL",0
 S_CHG		DB	"chAnGEd",0
 L_PC		DB	"PC"
-
-;----------------------------------------------------------------------
-; Variables.
-
-CALOK		DS	1		;the step has been timed
-STEPK		DS	1		;its wait: turns of 16 states,
-STEPP		DS	1		;and 0 to 15 more
-PHASE		DS	1		;DCAL: turns before the HALT
-PSP		DS	2		;the panel's stack while the program runs
-OLDVEC		DS	2		;the ROM's interrupt vector
-OLDUI		DS	2		;and its UIVEC,
-HOOKED		DS	1		;while KEYHOOK is in its place
-SPSAVEP		DS	2		;where the ROM keeps the interrupted SP, or 0
-OLDHL		DS	2
-TMPHL		DS	2
-BRKPC		DS	2		;where a key stopped the program
-WHY		DS	1		;W_STEP, W_BP, W_KEY or W_RET
-DBEGIN		DS	2		;where PC was last set
-
-BPS		DS	BP_LEN*(BP_N+1)
-BPSIG		DS	2		;BP_SIG while they are in the program
-REGOLD		DS	REGS_LEN	;the registers before the last step
-
-TCOND		DS	2		;trace: the test that ends it
-TOP		DS	1		;the instruction about to run,
-TOP2		DS	1
-TSP		DS	2		;and SP before it
-TDEPTH		DS	1		;calls gone into
-TFAST		DS	1		;calls are run, not traced
-RQUIET		DS	1		;RUN is for a trace: it shows nothing and waits for no keys
-TNEXT		DS	2		;where step over is going
-WADDR		DS	2		;the byte watched
-WOLD		DS	1		;and what it was
-
-LCOUNT		DS	1		;a list: its lines,
-LINE_I		DS	1		;the one it is on,
-LDRAWP		DS	2		;what draws one
-LDOP		DS	2		;and does one,
-LINP		DS	2		;what 6 does with one,
-LBACK		DS	1		;and the view to go back to
-EPLACE		DS	2		;where the value being entered goes
-L_STK		DS	2		;"S0"
-
-SLED		DS	SLED_N+2	;NOPs to time the step on
-USTK		DS	USTK_N		;the program's stack, until it sets its own

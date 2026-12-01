@@ -365,9 +365,3 @@ S_FIND		DB	"Find",0
 S_NONE		DB	"nonE",0
 L_BY		DB	"by"
 L_ST		DB	"St"
-
-FLEN		DS	1		;bytes to find; 0: the next string
-FPAT		DS	FPAT_N
-SBACK		DS	1		;the view to go back to
-FTEXT		DS	1		;the bytes to find were asked for as a string
-BLOCK		DS	2		;the line view: where its text starts

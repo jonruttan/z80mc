@@ -84,9 +84,21 @@ SEG_C		EQU	40H
 
 UNDO_MAX	EQU	64		;changes kept for undo; a power of two
 
+; ROMBUILD 0: a program for RAM at 8000, its variables after it.
+; ROMBUILD 1: code that writes nothing into itself, to be INCLUDEd in the
+; firmware's image, its variables at VARBASE.
+ROMBUILD	EQU	0
+VARBASE		EQU	0F000H		;F000-F4FF is the panel's; the calculator's follows
+
+		IF	ROMBUILD = 0
 		ORG	8000H
+		ENDIF
 
 START		LD	SP,STACK
+		LD	HL,STUBSRC	;the stubs that must run from RAM
+		LD	DE,STUBRAM
+		LD	BC,STUBLEN
+		LDIR
 		LD	A,(HW_LIST)	;with the SIO board, the ROM at 0000: the
 		AND	02H		;SD menu runs a file with RAM there
 		JR	Z,START1
@@ -552,14 +564,11 @@ STORE1		LD	A,(UNDOI)
 		LD	(HL),D
 		INC	HL
 		LD	C,A
-		CALL	LOWIN
-		LD	A,(DE)
-		LD	(HL),A		;what was there
+		EX	DE,HL		;HL = where, DE = the slot's last byte
+		CALL	RDHL
+		LD	(DE),A		;what was there
 		LD	A,C
-		LD	(DE),A
-		CALL	LOWOUT
-		EX	DE,HL
-		RET
+		JP	WRHL
 
 ; HL = slot E of the ring.
 UNDOSLOT	LD	D,0
@@ -1791,6 +1800,7 @@ L_AD		DB	"Ad"
 		INCLUDE	"sys.asm"
 		INCLUDE	"range.asm"
 		INCLUDE	"choose.asm"
+		INCLUDE	"stubs.asm"
 
 ; The firmware's font, ASCII 20-7F (ZMCV15.ASM 7070), bits 0-6 the
 ; segments D E F B A G C, bit 7 the TX line.
@@ -1802,61 +1812,27 @@ FONT		DB	080H,086H,08CH,0BCH,0D5H,0A8H,0A9H,084H,097H,0D9H,094H,0A6H,0C1H,0A0H,0
 		DB	0BEH,0FCH,0A2H,0F5H,0A7H,0C3H,0C3H,0C3H,0E0H,0EDH,09BH,097H,086H,0D9H,090H,0EBH
 
 ;----------------------------------------------------------------------
-; Variables.
+; Variables: after the code, or in RAM of their own.
 
-VIEW		DS	1		;V_BYTE, V_MENU, V_ENTRY, V_CODE or V_READ
-ADDR		DS	2		;the address being looked at
-NIB		DS	1		;the high digit typed, or FF
-FUSED		DS	1		;this hold of F has shifted a key, or repeated
-FWAS		DS	1		;F was down when last looked at
-ANN		DS	1		;the lamps, as DRAW works them out
-TXT		DS	7		;the seven characters to show
+		IF	ROMBUILD
+		ORG	VARBASE
+		ENDIF
+		INCLUDE	"vars.asm"
 
-MSGON		DS	1		;something is being said
-MSGP		DS	2		;what
-MSGT		DS	2		;until when
-MSGBUF		DS	8
+; Where the stubs run.
+RDHL		EQU	STUBRAM + (RDHL_S - STUBSRC)
+WRHL		EQU	STUBRAM + (WRHL_S - STUBSRC)
+LDIRV		EQU	STUBRAM + (LDIRV_S - STUBSRC)
+LDDRV		EQU	STUBRAM + (LDDRV_S - STUBSRC)
+SGO		EQU	STUBRAM + (SGO_S - STUBSRC)
 
-EVAL		DS	2		;entry: the value
-ELABEL		DS	2		;its label
-EDONE		DS	2		;what takes it
-EDIG		DS	1		;a digit has been typed
-EBACK		DS	1		;the view to go back to
+VAREND
 
-DEPTH		DS	1		;menu: the list open, 0 the top
-LEVELS		DS	LEVEL_LEN*DEPTH_MAX ;each: its kind, the list, the item it is on
-LK		DS	1		;this level's kind,
-LP		DS	2		;list
-LI		DS	1		;and item
-MCOUNT		DS	1		;the item the menu is on: the list's length,
-MKIDS		DS	1		;it has items of its own,
-MOFF		DS	1		;how far its name is slid,
-MNAME		DS	LBUF_LEN	;and its name
-MBACK		DS	1		;the view to go back to
-MKEEP		DS	1		;the menu was left open: 1 in a list, 2 in the reader
-HVIEW		DS	1		;the view help was asked for in
-LOOKV		DS	1		;B goes back to the list a look came from
-
-RWHO		DS	1		;reader: the heading,
-RCOUNT		DS	1		;its lines of text,
-RLINE		DS	1		;the one shown
-ROFF		DS	1		;and how far it is slid
-
-HOFF		DS	1		;code view: how far the line is slid
-LINE		DS	32		;the code line
-BACKS		DS	1+2*STACK_N	;the instructions come down from
-FOLLOWS		DS	1+2*STACK_N	;the places jumped from
-MARKA		DS	2		;the mark
-MARKON		DS	1		;it is set
-
-UNDON		DS	1		;changes held
-UNDOI		DS	1		;the slot the next goes in
-UNDOS		DS	3*UNDO_MAX
-
-		DS	64
-STACK
-
-; Where the editor starts: the page after the program.
-FREE		EQU	(STACK + 0FFH) & 0FF00H
+; Where the editor starts: the page after the program and its variables.
+		IF	ROMBUILD
+FREE		EQU	8000H
+		ELSE
+FREE		EQU	(VAREND + 0FFH) & 0FF00H
+		ENDIF
 
 		END	START
