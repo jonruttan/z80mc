@@ -199,7 +199,7 @@ modem control register, port CC, choose which one appears at 0000-7FFF
 (ASM 309-314, 340). The firmware writes the bank number there directly
 (`OUT (CC),A` with A = 0-15, ASM 1134-1138). The four lines are
 inverted on their way to the RAM, and a reset of the ACE sets them all
-high, which is bank 0 (ASM 309-310; JR 454).
+high, which is bank 0 (ASM 309-310; JR 458).
 
 | RAM chip | Banks |
 |---|---|
@@ -217,7 +217,7 @@ command and the keypad's 9 key change it (ASM 994, 4550-4588).
 
 The v15jr build of the firmware for RAM bank 15 runs from that bank in
 place of the EPROM; there, writes to 0000-7FFF land in the running
-firmware (LAYOUT; JR 5-8).
+firmware (LAYOUT; JR 7-9).
 
 ```panel
 PORT CC, THE ACE'S MODEM CONTROL REGISTER, CHOOSES WHICH 32K BANK OF SIO RAM APPEARS AT 0000-7FFF. THE ROM WRITES THE BANK NUMBER, 0-15, TO ITS LOW FOUR BITS WITH OUT (CC),A.
@@ -717,7 +717,7 @@ first partition entry (ASM 6103-6131):
 
 - the partition type at 1C2 must be 04, 06 or 86 (ASM 6118-6129); the
   v1.5.1 firmware built here also takes 0E, FAT16 with LBA, as Windows
-  formats a card (JR 66-67, 6151-6152);
+  formats a card (JR 68-69, 6156-6157);
 - the partition's first sector and size are at 1C6 and 1CA (ASM
   6131-6134).
 

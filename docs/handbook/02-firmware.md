@@ -1143,7 +1143,7 @@ lands in the annunciator byte; then it wraps to d1 (ASM 3419, 3435).
 `LED_LEFT` sends its loop back to `LED_RIGHT`'s, so instead of moving
 the digits left it scrambles d6 and d7 and writes over FFE7-FFEA, the
 annunciators and the keypad's state (ASM 6955-6965). Both v1.5 and
-v1.5.1 have this (JR 6986-6990).
+v1.5.1 have this (JR 6985-6995).
 
 ```panel
 THESE ROUTINES WRITE ON THE DISPLAY AT A CURSOR AND READ THE KEYPAD. LED_UPDATE TAKES THE DISPLAY AND KEYS FROM THE KEYPAD MONITOR, SO THAT THE DISPLAY IS LEFT AS YOUR PROGRAM WRITES IT.
@@ -2366,25 +2366,29 @@ V15 IS THE EPROM AS SHIPPED, DATED JULY 23, 2017. ITS SOURCE AND LISTING ARE IN 
 
 ### v1.5.1 {1.5.1}
 
-v1.5.1, built in this repository from `roms/src/v15jr/`, adds two
-things (JR 1-8, 64-70; LAYOUT 58):
+v1.5.1, built in this repository from `roms/src/v15jr/`, adds three
+things (JR 1-9, 66-74; LAYOUT):
 
 - the FAT set-up also takes partition type 0E, which is how Windows
-  formats a card (JR 66-67, 6151-6152);
+  formats a card (JR 68-69, 6156-6157);
 - a build switch, `FWBANK`, makes a copy that runs from a RAM bank of
   the SIO board in place of the EPROM, for trying a change without
   burning an EPROM. There the bank stays selected, so a write to
-  0000-7FFF lands in the running firmware (JR 5-7, 68-70). CP/M does
+  0000-7FFF lands in the running firmware (JR 7-9, 70-72). CP/M does
   not boot from that build: the SD loader's BIOS calls the EPROM's
   routines, and the bank firmware's interrupt return selects RAM under
-  them (LAYOUT 69-77).
+  them (LAYOUT);
+- the C key of the keypad monitor, which did nothing in v1.5, boots the
+  SD card as S does at the terminal, and runs `Z80MC_GO.HEX` if the card
+  has it (JR 73-74, 7148-7151).
 
 It keeps the entry table and every RAM address. Its shorter version
 message and the 0E test move the routines behind the table by a few
-bytes, so call through the table (JR 9-14, 6151-6152).
+bytes, so call through the table (JR 11-17, 6156-6157).
 
 ```panel
-V151 IS BUILT IN THIS REPOSITORY AND ADDS TWO THINGS TO V15. IT KEEPS THE ENTRY TABLE AND EVERY RAM ADDRESS, BUT THE ROUTINES BEHIND THE TABLE HAVE MOVED BY A FEW BYTES, SO CALL THROUGH THE TABLE.
+V151 IS BUILT IN THIS REPOSITORY AND ADDS THREE THINGS TO V15. IT KEEPS THE ENTRY TABLE AND EVERY RAM ADDRESS, BUT THE ROUTINES BEHIND THE TABLE HAVE MOVED BY A FEW BYTES, SO CALL THROUGH THE TABLE.
 THE FAT SET-UP ALSO TAKES PARTITION TYPE 0E, WHICH IS HOW WINDOWS FORMATS A CARD.
 FWBANK IS A BUILD SWITCH THAT MAKES A COPY TO RUN FROM A RAM BANK OF THE SIO BOARD IN PLACE OF THE EPROM, FOR TRYING A CHANGE WITHOUT BURNING AN EPROM. THE BANK STAYS SELECTED, SO A WRITE TO 0000-7FFF LANDS IN THE RUNNING FIRMWARE. CP/M DOES NOT BOOT FROM THAT BUILD.
+THE C KEY OF THE KEYPAD MONITOR, WHICH DID NOTHING IN V15, BOOTS THE SD CARD AS S DOES AT THE TERMINAL. IT RUNS THE HEX FILE Z80MC_GO IF THE CARD HAS IT.
 ```
