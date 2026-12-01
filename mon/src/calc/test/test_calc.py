@@ -1,14 +1,14 @@
 # test_calc.py - the calculator whole: keys in on the serial line, the display out.
 # It prints what the display said; read it against what the sums should be.
 from runcalc import run
-TOP = ['bASE', 'AritH', 'StAC', 'LoGiC', 'SHiFt', 'bit', 'SCi', 'CArrY', 'bLoc', 'dbL', 'Conv', 'ConSt', 'PEEh', 'SEt', 'HELP']
+TOP = ['AritH', 'LoGiC', 'SHiFt', 'bit', 'StAC', 'bASE', 'Conv', 'PEEh', 'CArrY', 'dbL', 'bLoc', 'ConSt', 'SCi', 'SEt', 'HELP']
 def nav(*path):
     k = ['/5', '4', '4', '4'] + ['8'] * 14        # the tree opens where it was left: back to its top
     for i, p in enumerate(path):
         n = TOP.index(p) if i == 0 else p
         k += ['2'] * n + ['\r']
     return k
-REAL = ['/2'] * 5           # from h to the r line
+REAL = ['/8']               # from h to the r line: one back
 # the reals' keys: F the point, E the sign, E twice the exponent.  The sums below
 # are written with . for the point, - for the sign and e for the exponent.
 NEW = {'d': ['f'], 'c': ['e'], 'e': ['e', 'e']}
@@ -40,25 +40,25 @@ t('1 / 0', REAL + ['1', '\r', '0'] + nav('AritH', 3))
 t('real And', REAL + ['1', '\r', '2'] + nav('LoGiC', 0))
 t('100 C to F', REAL + ['1', '0', '0'] + nav('Conv', 3, 0))
 t('rad: sin 1', nav('SEt', 1, 1) + REAL + ['1'] + SCI(0))
-t('1 bits / float', REAL + ['1'] + nav('Conv', 7, 0) + ['/8'] * 5 + nav('Conv', 7, 1), 5)
+t('1 bits / float', REAL + ['1'] + nav('Conv', 7, 0) + ['/2'] + nav('Conv', 7, 1), 5)
 t('-5 abs neg', REAL + ['5', 'c', '\r'] + nav('AritH', 6) + nav('AritH', 5), 4)
 t('12345678', REAL + list('12345678') + ['\r', '/6', '/6', '/6'], 4)
 t('rub', REAL + ['1', 'd', '5', '/4', '/4', '/4', '7', '\r'], 6)
 t('look', REAL + ['1', 'd', '5', '\r', '2'] + nav('StAC', 0) + ['2', '2', '\r'], 4)
 t('undo', REAL + ['9'] + SCI(6) + ['/3'], 3)
 t('enter dup + add', REAL + ['2', 'd', '5', '\r'] + nav('AritH', 0))
-t('typing on real h', REAL + ['7', '\r', '/2', 'a', 'b', '\r'], 4)
-t('cp 1 2', REAL + ['1', '\r', '2'] + nav('CArrY', 2) + ['/2', '/2'], 2)
+t('typing on real h', REAL + ['7', '\r', '/8', 'a', 'b', '\r'], 4)
+t('cp 1 2', REAL + ['1', '\r', '2'] + nav('CArrY', 2) + ['/8', '/8'], 2)
 t('baud 9600', REAL + list('9600') + nav('Conv', 5, 2))
 t('8 bit + real', nav('SEt', 0, 1) + REAL + ['1', 'd', '5', '\r', '2'] + nav('AritH', 2))
 t('300 int in 8 bit', nav('SEt', 0, 1) + REAL + list('300') + nav('Conv', 0))
 t('-1 int', REAL + ['1', 'c'] + nav('Conv', 0), 2)
-t('word d -2 to real', ['/2', '/2', '2'] + nav('AritH', 5) + nav('Conv', 1), 2)
+t('word d -2 to real', ['/2'] * 4 + ['2'] + nav('AritH', 5) + nav('Conv', 1), 2)
 t('17 rest 5', REAL + ['1', '7', '\r', '5'] + nav('AritH', 4))
 t('help on r', REAL + ['?', '2', '2'], 3)
 print('----')
 t('tan 45, 135, 60', REAL + ['4', '5'] + SCI(2) + list('135') + SCI(2) + list('60') + SCI(2), 9)
-t('hex on real h', REAL + ['7', '\r', '/8', 'a', 'b', '\r', '/2'], 5)
+t('hex on real h', REAL + ['7', '\r', '/2', 'a', 'b', '\r', '/2'], 5)
 t('word root', ['1', '0'] + SCI(6))
 t('last, roll, swap, drop', REAL + ['1', 'd', '5', '\r', '4'] + nav('AritH', 0) + nav('StAC', 4) + nav('StAC', 3) + nav('StAC', 1) + nav('StAC', 2), 12)
 t('record x2', REAL + ['3', '/9'] + SCI(7) + ['/9', '/a', '/a'], 5)

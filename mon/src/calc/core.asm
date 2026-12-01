@@ -474,24 +474,54 @@ BACK1		CALL	DOITEM
 		LD	(CLAST),HL
 		RET
 
-; F+2 and F+8: the next base and the last, round and round.  The line
-; says its name as it comes.
+; F+2 and F+8: the next base and the last, round and round, in
+; LORDER's order.  The line says its name as it comes.
 LDOWN		CALL	ELINE
+		CALL	LPOS
 LDOWN1		INC	A
 		CP	NLINES
 		JR	C,LDOWN2
 		XOR	A
-LDOWN2		CALL	LINEOK
-		JR	NZ,LDOWN1
-		JR	SETLINE
+LDOWN2		LD	C,A
+		CALL	LAT
+		CALL	LINEOK
+		JR	Z,SETLINE
+		LD	A,C
+		JR	LDOWN1
 
 LUP		CALL	ELINE
+		CALL	LPOS
 LUP1		OR	A
 		JR	NZ,LUP2
 		LD	A,NLINES
 LUP2		DEC	A
+		LD	C,A
+		CALL	LAT
 		CALL	LINEOK
-		JR	NZ,LUP1
+		JR	Z,SETLINE
+		LD	A,C
+		JR	LUP1
+
+; The order the lines come in, most used nearest HEX: h u c b d i o F q,
+; and r last, one back from HEX.  The bASE list (M_BASE) is in it too.
+LORDER		DB	L_H,L_U,L_C,L_B,L_D,L_I,L_O,L_F,L_Q,L_R
+
+; A = line A's place in that order.  Keeps B, DE.
+LPOS		LD	HL,LORDER
+		LD	C,0
+LPOS1		CP	(HL)
+		JR	Z,LPOS2
+		INC	HL
+		INC	C
+		JR	LPOS1
+LPOS2		LD	A,C
+		RET
+
+; A = the line at place A.  Keeps BC, DE.
+LAT		LD	HL,LORDER
+		CALL	ADDA
+		LD	A,(HL)
+		RET
 
 ; Line A, and its name for a moment.
 SETLINE		PUSH	AF
@@ -2341,6 +2371,9 @@ MIN		CALL	ITEM
 		POP	HL
 		JR	NZ,MIN0
 		CALL	ELINE
+		PUSH	HL
+		CALL	LPOS
+		POP	HL
 		LD	(HL),A
 		RET
 MIN0		PUSH	HL
@@ -3604,19 +3637,19 @@ ITM		MACRO	t,w,h,n
 		ENDM
 
 M_TOP		DB	15
-		ITM	K_SUB,M_BASE,H_BASE,"bASE  "
-		ITM	K_SUB,M_ARITH,H_ARITH,"AritH "
-		ITM	K_SUB,M_STAC,H_STAC,"StAC  "
+		ITM	K_SUB,M_ARITH,H_ARITH,"AritH "	;the most used first
 		ITM	K_SUB,M_LOGIC,H_LOGIC,"LoGiC "
 		ITM	K_SUB,M_SHIFT,H_SHIFT,"SHiFt "
 		ITM	K_SUB,M_BIT,H_BIT,"bit   "
-		ITM	K_SUB,M_SCI,H_SCI,"SCi   "
-		ITM	K_SUB,M_CARRY,H_CARRY,"CArrY "
-		ITM	K_SUB,M_BLOC,H_BLOC,"bLoc  "
-		ITM	K_SUB,M_DBL,H_DBL,"dbL   "
+		ITM	K_SUB,M_STAC,H_STAC,"StAC  "
+		ITM	K_SUB,M_BASE,H_BASE,"bASE  "
 		ITM	K_SUB,M_CONV,H_CONV,"Conv  "
-		ITM	K_SUB,M_CONST,H_CONST,"ConSt "
 		ITM	K_SUB,M_MEM,H_MEM,"PEEh  "
+		ITM	K_SUB,M_CARRY,H_CARRY,"CArrY "
+		ITM	K_SUB,M_DBL,H_DBL,"dbL   "
+		ITM	K_SUB,M_BLOC,H_BLOC,"bLoc  "
+		ITM	K_SUB,M_CONST,H_CONST,"ConSt "
+		ITM	K_SUB,M_SCI,H_SCI,"SCi   "
 		ITM	K_SUB,M_SET,H_SET,"SEt   "
 		ITM	K_SUB,M_HELP,H_HELP,"HELP  "
 
@@ -3694,16 +3727,16 @@ M_MEM		DB	4
 		ITM	K_OP,O_POKEW,H_POKEW,"Put PA"
 
 M_BASE		DB	10
-		ITM	K_FN,SETL0,HL_H,"HEX   "
+		ITM	K_FN,SETL0,HL_H,"HEX   "	;in LORDER's order
 		ITM	K_FN,SETL1,HL_U,"dEC   "
-		ITM	K_FN,SETL2,HL_D,"SiGnEd"
-		ITM	K_FN,SETL3,HL_B,"bin   "
-		ITM	K_FN,SETL4,HL_O,"oct   "
-		ITM	K_FN,SETL5,HL_R,"rEAL  "
-		ITM	K_FN,SETL6,HL_F,"FLAGS "
 		ITM	K_FN,SETL7,HL_C,"CHAr  "
+		ITM	K_FN,SETL3,HL_B,"bin   "
+		ITM	K_FN,SETL2,HL_D,"SiGnEd"
 		ITM	K_FN,SETL8,HL_I,"inSt  "
+		ITM	K_FN,SETL4,HL_O,"oct   "
+		ITM	K_FN,SETL6,HL_F,"FLAGS "
 		ITM	K_FN,SETL9,HL_Q,"FiXEd "
+		ITM	K_FN,SETL5,HL_R,"rEAL  "
 
 ; The lines' names, seven bytes each, in the lines' order.
 LNAMES		DB	"HEX",0,0,0,0

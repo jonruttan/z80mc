@@ -51,8 +51,8 @@ HT_TYPE		DB	"HEX 0-F",0,"bin 0 1 4 6",0,"oct 0-7",0,"dEC SiGnEd rEAL:",0
 		DB	"C Prod d div",0,"F Point on dEC",0,"MAhES A rEAL",0,"on FLAGS CHAr",0
 		DB	"FiXEd A diGit",0,"GoES to tHE",0,"LASt bASE",0
 		DB	0
-HT_BASE		DB	"F8 F2 turn",0,"HEX dEC SiGnEd",0,"bin oct rEAL",0,"FLAGS CHAr",0
-		DB	"inSt FiXEd 8.8",0,"LEFt LEttEr",0,"nAMES it",0,"bin: 4 6 MoVE",0
+HT_BASE		DB	"F8 F2 turn",0,"HEX dEC CHAr",0,"bin SiGnEd inSt",0,"oct FLAGS",0
+		DB	"FiXEd 8.8 rEAL",0,"LEFt LEttEr",0,"nAMES it",0,"bin: 4 6 MoVE",0
 		DB	"nEXt nibbLE",0,"or trEE: bASE",0
 		DB	0
 HT_STAC		DB	"16 nuMbErS",0,"X iS SHoun",0,"Y bELou it",0,"EntEr LiFtS",0
