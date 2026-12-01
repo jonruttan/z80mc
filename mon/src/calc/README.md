@@ -1,6 +1,7 @@
 # calc
 
-**To use it, read [the user's guide](../../../docs/calc-guide.md).** This
+**To use it, read [the user's guide](../../../docs/calc-guide.md)**, or
+[the card](../../../docs/calc-card.md) for the keys at a glance. This
 file is about the source: its files and how to build and run them.
 [DESIGN.md](DESIGN.md) has why it is the way it is and how it works
 inside.
