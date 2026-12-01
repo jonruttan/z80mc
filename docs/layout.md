@@ -56,7 +56,8 @@ What here started as someone else's file:
 
 | Here | From |
 |---|---|
-| `roms/src/v15jr/` | `resources/roms/v15/`: v1.5 with INITFAT taking partition type 0Eh (v1.5.1), and FWBANK for a build that runs from a RAM bank; `BASICZ80.ASM` is unchanged, copied for the INCLUDE |
+| `roms/src/v15jr/` | `resources/roms/v15/`: v1.5 with INITFAT taking partition type 0Eh (v1.5.1), FWBANK for a build that runs from a RAM bank, and the C key of the front panel's monitor booting the SD card as S does; `BASICZ80.ASM` is unchanged, copied for the INCLUDE |
+| `roms/src/v15jrp/` | `roms/src/v15jr/`: the fork with the panel in place of BASIC; the C key opens the panel |
 | `cpm/src/sdtest/sdtest.asm` | `resources/sdcard/Z80MC_GO.ASM`, changed |
 
 ## Building
@@ -65,17 +66,19 @@ From the program's folder, with asmx:
 
     cd roms/src/v15jr && asmx -e -C Z80 -o v15jr.hex v15jr.asm
     cd roms/src/v15jr && asmx -e -C Z80 -b 0-7FFFH -o v15jr-bank15.bin v15jr-bank15.asm
-    cd roms/src/v15jr && asmx -e -C Z80 -o v15jrp-fw.hex v15jrp.asm
+    cd roms/src/v15jrp && asmx -e -C Z80 -o v15jrp-fw.hex v15jrp.asm
     cd mon/src/panel && asmx -e -C Z80 -o panelrom.hex panelrom.asm
-    awk -f tools/src/hex/hexjoin.awk roms/src/v15jr/v15jrp-fw.hex mon/src/panel/panelrom.hex > roms/src/v15jr/v15jrp.hex
-    cd roms/src/v15jr && asmx -e -C Z80 -b 0-7FFFH -o v15jrp-bank15.bin v15jrp-bank15.asm
+    awk -f tools/src/hex/hexjoin.awk roms/src/v15jrp/v15jrp-fw.hex mon/src/panel/panelrom.hex > roms/src/v15jrp/v15jrp.hex
+    cd roms/src/v15jrp && asmx -e -C Z80 -b 0-7FFFH -o v15jrp-bank15.bin v15jrp-bank15.asm
     cd mon/src/panel && asmx -e -C Z80 -b 2A00H-7FFFH -o panelrom-bank15.bin panelrom-bank15.asm
-    dd if=mon/src/panel/panelrom-bank15.bin of=roms/src/v15jr/v15jrp-bank15.bin bs=1 seek=10752 conv=notrunc
+    dd if=mon/src/panel/panelrom-bank15.bin of=roms/src/v15jrp/v15jrp-bank15.bin bs=1 seek=10752 conv=notrunc
     cd cpm/src/sd && asmx -e -C Z80 -b 0x100 -o cpm-sd.bin cpm-sd.asmx
 
 `v15jrp.hex` is v15jr with the panel (`mon/src/panel`) in place of
 BASIC, in two parts joined by `hexjoin.awk`, which refuses parts that
-overlap. `v15jrp.asm` is the firmware's part, built with `FWPANEL` set:
+overlap. Its firmware is a fork, `roms/src/v15jrp/`, with its own copy
+of `ZMCV15.ASM`: a change to v15jr that the fork should have is made in
+both. `v15jrp.asm` is the firmware's part:
 BASIC is left out, and the C key of the firmware's front-panel monitor,
 which did nothing, opens the panel. The firmware's monitor still has the
 keypad after a reset; the panel's SYS, End goes back to it by a soft

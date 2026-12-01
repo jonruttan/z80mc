@@ -2,9 +2,7 @@
 ;(Version 1.5, July 23, 2017, with the changes listed under Revision)
 ;File: ZMCv15.asm, built by v15jr.asm (the EPROM) or v15jr-bank15.asm (RAM bank 15)
 ;
-;FWPANEL, which the including file also sets, is 0 for the firmware as it was.  1 leaves BASIC
-;out and makes the C key of the front panel open the panel (mon/src/panel), which is assembled
-;on its own and joined to this image: see FWP_INIT.
+;roms/src/v15jrp is the fork of this firmware that has the panel (mon/src/panel) in place of BASIC.
 ;
 ;FWBANK, which the including file sets, is 0 for the EPROM.  1 to 15 builds the firmware to be
 ;run from that bank of the SIO board's RAM in place of the EPROM, for testing without a burn:
@@ -72,6 +70,8 @@
 ;v1.5.1 Nov 29, 2026: FWBANK builds it to run from a RAM bank: cold start, SET_BANK and the
 ;  front panel's bank key leave port CC alone, the high RAM interrupt dispatch keeps RAM
 ;  selected, and GET_MEM selects the bank asked for around its one read.
+;v1.5.1 Dec 1, 2026: the C key of the front panel's monitor, which did nothing, boots the SD
+;  card as S does at the terminal, running Z80MC_GO.HEX if the card has it.
 ;
 ;
 ;- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -862,9 +862,6 @@ WB_NOT_STEP
 
 
 
-	IF	FWPANEL
-		CALL	FWP_INIT	;The panel is off until the C key asks for it
-	ENDIF
 
 		LD	A,(RC_TYPE)	;Auto boot option for cold start or RESET only
 		OR	A
@@ -1050,11 +1047,7 @@ PRINT_MENU	CALL 	PRINTI		;Display Help when input is invalid
 		DB	CR,LF,"Y              Identify Port"
 		DB	CR,LF,"U              Use ROM or RAM BANK"
 		DB	CR,LF,"S              SD CARD BOOT"
-	IF	FWPANEL
-		DB	CR,LF,"B              PANEL: editor, disassembler, debugger, on this terminal"
-	ELSE
 		DB	CR,LF,"B              BASIC - DAVE DUNFIELD"
-	ENDIF
 		DB	CR,LF,EOS
 		RET
 
@@ -3270,17 +3263,9 @@ GET_POS		LD	A,(HW_SETIO)
 ;GET_CHAR -- Get a char from the console NO ECHO
 ;-----------------------------------------------
 ;HW_LIST: 00 NO FP, 01 FP only, 02 SIO only, 03 BOTH SIO & FP
-	IF	FWPANEL
-GET_CHAR_NE:	CALL	FWP_POLL	;The panel's turn: while it is on, the console is its own
-		JR C,	GET_CHAR_NE
-		CALL	IN_CHAR
-		JR C,	GET_CHAR_NE
-		RET
-	ELSE
 GET_CHAR_NE:	CALL	IN_CHAR
 		JR C,	GET_CHAR_NE
 		RET
-	ENDIF
 
 ;===============================================
 ;GET_CHAR -- Get a char from the console
@@ -4383,11 +4368,7 @@ IMON_TBL	DW	ICMD0		;0 = Display Register
 		DW	IRAMROMBANK	;ICMD9
 		DW	ICMDA		;A = Advance Element
 		DW	ICMDB		;B = Backup Element
-	IF	FWPANEL
-		DW	ICMDC_P		;C = the panel
-	ELSE
-		DW	IKEY_DONE	;ICMDC
-	ENDIF
+		DW	ICMDC		;C = Boot the SD card
 		DW	ICMDD		;D = Alter Element
 		DW	ICMDE		;E = Display Memory
 		DW	IKEY_DONE	;ICMDF
@@ -7164,55 +7145,23 @@ LED_FONT DB	%10000000, %10000110, %10001100, %10111100, %11010101, %10101000, %1
 
 
 
-
-
-	IF	FWPANEL
-;The panel (mon/src/panel) lies where BASIC did, assembled on its own by
-;panelrom.asm at PANELROM and joined to this image afterwards.  It begins
-;with three jumps: off (after a reset), one turn of it, and on (the C key
-;of this monitor's keypad), and a fourth for B at the terminal.  A card with
-;no boards at all starts in it, where it started in BASIC.
-PANELROM	EQU	0x2A00
-
-PANELVARS	EQU	0xE900		;The panel's state: 5A on, A5 or A6 asked for (api.inc)
-
-GO_BASIC	CALL	PANELROM+63	;B at the terminal: the panel, worked from the terminal
-		JP	MAIN_MENU
-
-FWP_INIT	JP	PANELROM	;After a reset the panel is off: this monitor has the keypad
-
-ICMDC_P		CALL	PANELROM+6	;The C key: the panel takes the keypad and the display
-		JP	IKEY_DONE	;from its next turn, until a reset
-
-;Carry when the panel has the console.  The state is looked at here, so a
-;character costs little while the panel is off.
-FWP_POLL	LD	A,(PANELVARS)
-		CP	0x5A
-		JR Z,	FWP_POLL1
-		AND	0xFC
-		CP	0xA4
-		JR Z,	FWP_POLL1
-		OR	A
-		RET
-FWP_POLL1	PUSH	BC		;A caller of GET_CHAR keeps its registers
-		PUSH	DE
+;The C key of the front panel: boot the SD card, as S does at the terminal, with the file to
+;run named as it is at a cold start.  It leaves the interrupt as 4 (GO) does, and a return from
+;it (no SIO board, no card) goes to the monitor.
+ICMDC		LD	HL,ISR_FLAGS
+		RES	0,(HL)		;Reset NEST level to 0
+		LD	SP,StackTop
+		LD	HL,MAIN_MENU
 		PUSH	HL
-		PUSH	IX
-		PUSH	IY
-		CALL	PANELROM+3
-		POP	IY
-		POP	IX
-		POP	HL
-		POP	DE
-		POP	BC
-		RET
+		CALL	WRITE_BLOCK
+		DW	FILENAME	;Where to write
+		DW	11		;Bytes to write
+		DB	'Z80MC_GOHEX'
+		JP	GO_SD_CARD
 
-FWP_END					;Must not pass PANELROM
-	ELSE
 		ORG  ($ & 0xFF00) + 0x100
 GO_BASIC
 	INCLUDE	BASICZ80.ASM
-	ENDIF
 
 
 
