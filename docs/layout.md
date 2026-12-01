@@ -65,7 +65,19 @@ From the program's folder, with asmx:
 
     cd roms/src/v15jr && asmx -e -C Z80 -o v15jr.hex v15jr.asm
     cd roms/src/v15jr && asmx -e -C Z80 -b 0-7FFFH -o v15jr-bank15.bin v15jr-bank15.asm
+    cd roms/src/v15jr && asmx -e -C Z80 -o v15jrp-fw.hex v15jrp.asm
+    cd mon/src/panel && asmx -e -C Z80 -o panelrom.hex panelrom.asm
+    awk -f tools/src/hex/hexjoin.awk roms/src/v15jr/v15jrp-fw.hex mon/src/panel/panelrom.hex > roms/src/v15jr/v15jrp.hex
     cd cpm/src/sd && asmx -e -C Z80 -b 0x100 -o cpm-sd.bin cpm-sd.asmx
+
+`v15jrp.hex` is v15jr with the panel (`mon/src/panel`) in place of
+BASIC, in two parts joined by `hexjoin.awk`, which refuses parts that
+overlap. `v15jrp.asm` is the firmware's part, built with `FWPANEL` set:
+BASIC is left out, and the firmware calls the panel at 2A00 once after a
+reset and at 2A03 whenever it is waiting for a character, on a card with
+the front panel board. `panelrom.asm` is the panel's part, assembled on
+its own at 2A00 so that its names and the firmware's cannot collide; its
+variables are in RAM at E900-F4FF.
 
 `v15jr.asm` is the EPROM. `v15jr-bank15.asm` is the same firmware built
 to run from RAM bank 15 (`OUT CC,15` with port C1 bit 0 set), for
