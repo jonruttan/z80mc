@@ -53,7 +53,8 @@
 BEGIN {
     NAME_MAX = 6            # digits beside the tree line
     LINE_FIT = 7            # the reader's width: a longer line must be slid
-    LINE_MAX = 14           # a longer line than this takes more than one slide
+    LINE_LONG = 300         # a paragraph longer than this is a long slide
+    LINE_MAX = 500          # the longest paragraph: about 70 slides
     PAGE_MAX = 8            # text lines on a page before it is a long walk
     MENU_MAX = 10           # entries in a menu; it has no wrap and no jump
     FILE_MAX = 255          # headings the panel indexes in one .HLP file
@@ -138,7 +139,7 @@ BEGIN {
             if (lvcount[lv])
                 parts = parts (parts == "" ? "" : ", ") lvcount[lv] " " LEVEL_NAME[lv]
         print parts "; " nlines " panel lines, longest " longest > "/dev/stderr"
-        print nwide " of them over " LINE_FIT " characters, which must be slid to read" > "/dev/stderr"
+        print nwide " of them over " LINE_FIT " characters; " nslides " slides to read every line to its end" > "/dev/stderr"
         if (covered)
             print ncovered " of " nopc " documented opcodes have a page" > "/dev/stderr"
         print nerr " errors, " nwarn " warnings" > "/dev/stderr"
@@ -342,8 +343,12 @@ function take_panel_line(node, line, where,    t, c) {
         err(where, "panel line " repr(t) " has a character the font does not have")
         return
     }
-    if (length(t) > LINE_MAX)
-        warn(where, "panel line " repr(t) " is " length(t) " characters")
+    if (length(t) > LINE_MAX) {
+        err(where, "panel line of " length(t) " characters, starting " repr(substr(t, 1, 20)) " (most is " LINE_MAX ")")
+        return
+    }
+    if (length(t) > LINE_LONG)
+        warn(where, "panel line of " length(t) " characters, starting " repr(substr(t, 1, 20)) " (reads well up to " LINE_LONG ")")
     pl[node, ++npanel[node]] = t
 }
 
@@ -650,8 +655,10 @@ function count_tree(node,    i, j, c) {
         lvcount[level[c]]++
         nlines += npanel[c]
         for (j = 1; j <= npanel[c]; j++) {
-            if (length(pl[c, j]) > LINE_FIT)
+            if (length(pl[c, j]) > LINE_FIT) {
                 nwide++
+                nslides += int((length(pl[c, j]) - 1) / LINE_FIT)
+            }
             if (length(pl[c, j]) > longest)
                 longest = length(pl[c, j])
         }
