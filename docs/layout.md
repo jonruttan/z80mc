@@ -66,40 +66,14 @@ From the program's folder, with asmx:
 
     cd roms/src/v15jr && asmx -e -C Z80 -o v15jr.hex v15jr.asm
     cd roms/src/v15jr && asmx -e -C Z80 -b 0-7FFFH -o v15jr-bank15.bin v15jr-bank15.asm
-    cd roms/src/v15jrp && asmx -e -C Z80 -o v15jrp-fw.hex v15jrp.asm
-    cd mon/src/panel && asmx -e -C Z80 -o panelrom.hex panelrom.asm
-    awk -f tools/src/hex/hexjoin.awk roms/src/v15jrp/v15jrp-fw.hex mon/src/panel/panelrom.hex > roms/src/v15jrp/v15jrp.hex
-    cd roms/src/v15jrp && asmx -e -C Z80 -b 0-7FFFH -o v15jrp-bank15.bin v15jrp-bank15.asm
-    cd mon/src/panel && asmx -e -C Z80 -b 2A00H-7FFFH -o panelrom-bank15.bin panelrom-bank15.asm
-    dd if=mon/src/panel/panelrom-bank15.bin of=roms/src/v15jrp/v15jrp-bank15.bin bs=1 seek=10752 conv=notrunc
+    sh roms/src/v15jrp/build.sh
     cd cpm/src/sd && asmx -e -C Z80 -b 0x100 -o cpm-sd.bin cpm-sd.asmx
 
-`v15jrp.hex` is v15jr with the panel (`mon/src/panel`) in place of
-BASIC, in two parts joined by `hexjoin.awk`, which refuses parts that
-overlap. Its firmware is a fork, `roms/src/v15jrp/`, with its own copy
-of `ZMCV15.ASM`: a change to v15jr that the fork should have is made in
-both. `v15jrp.asm` is the firmware's part:
-BASIC is left out, and the C key of the firmware's front-panel monitor,
-which did nothing, opens the panel. The firmware's monitor still has the
-keypad after a reset; the panel's SYS, End goes back to it by a soft
-reset. The firmware calls the panel at four addresses: 2A00 after a
-reset (the panel is off), 2A03 before it reads a character (one turn of
-the panel, if it is on; while it is, the console's characters are the
-panel's and the monitor reads none), 2A06 from the C key, and 2A3F from
-B at the monitor's menu, where BASIC was (the panel, worked from the
-terminal). `panelrom.asm` is the panel's part, assembled on
-its own at 2A00 so that its names and the firmware's cannot collide; its
-variables are in RAM at E900-F4FF. Those addresses, the rest of the
-table of jumps at 2A00, and where a third block (the calculator, at
-6200) begins are in `mon/src/panel/api.inc`, which any of the parts may
-INCLUDE.
-
-`v15jrp-bank15.bin` is the same pair built to run from RAM bank 15,
-for sdtools' `fw`: asmx writes each part's binary without padding, so
-`dd` puts the panel's at 2A00 (10752) in the firmware's. Run from a
-bank, the panel's views reach other memory as the firmware's `GET_MEM`
-does: SYS, Lo on rAM is another page of the RAM, and on roM it is the
-EPROM in the socket, not the firmware that is running.
+`roms/src/v15jrp/` is one tree for the firmware with the panel: the
+fork's firmware, the panel, and `api.inc`, the addresses they meet at.
+`build.sh` there makes the EPROM's image, the image for RAM bank 15,
+`PANEL.HEX` and the SD card's help files, into its `out/`, and prints
+the memory map. Its `README.md` has the parts and the map.
 
 `v15jr.asm` is the EPROM. `v15jr-bank15.asm` is the same firmware built
 to run from RAM bank 15 (`OUT CC,15` with port C1 bit 0 set), for

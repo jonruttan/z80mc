@@ -72,6 +72,11 @@ SDREADY1	XOR	A
 ; HL = the ROM's INIT_FAT, found by its first bytes, since builds of v1.5
 ; put it in different places; CY when it is nowhere.  (LD HL,FAT_CLEAR;
 ; LD B,FAT_CLR_LEN; CALL CLEAR_BLOCK: ZMCV15.LST 6289-6291.)
+		IF	ROMBUILD
+FINDINIT	LD	HL,FW_INITFAT	;in the firmware it is handed over (api.inc)
+		OR	A
+		RET
+		ELSE
 FINDINIT	LD	HL,0100H
 FINDINIT1	PUSH	HL
 		LD	DE,INITPAT
@@ -93,6 +98,7 @@ FINDINIT3	POP	HL
 		SCF
 		RET
 INITPAT		DB	21H,0AH,0FFH,06H,39H,0CDH
+		ENDIF
 
 ;----------------------------------------------------------------------
 ; The domains: the .HLP files in the root directory, in name order.

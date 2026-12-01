@@ -16,7 +16,7 @@ It has a 16-deep stack that holds words (8 or 16 bits) and reals (IEEE
 Z80's own flags, the scientific functions, constants and conversions,
 undo, again, recording, LooK and help. `real.asm` is the floating
 point, written here. The `inSt` line reads X's bytes as an instruction,
-with the panel's disassembler (`../panel/dis.asm`).
+with the panel's disassembler (`roms/src/v15jrp/panel/dis.asm`).
 
 ## The files
 
