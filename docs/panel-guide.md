@@ -2,8 +2,9 @@
 
 The panel turns the Z80 Membership Card's keypad and seven digits into a
 hex editor, a disassembler and a debugger. This guide is for using it.
-`mon/src/panel/README.md` is the short reference, and the same
-information is on the card itself, under HELP, in `PANEL.HLP`.
+`docs/panel-card.md` is a quick-reference card of the keys, to print
+or keep open. `mon/src/panel/README.md` is the short reference, and the
+same information is on the card itself, under HELP, in `PANEL.HLP`.
 
 Contents:
 
@@ -554,7 +555,7 @@ PC to the address being looked at.
 | 1 | set PC to an address |
 | F+4, F+6 | slide the line |
 | B | the code view, at PC |
-| C | the byte view |
+| C | the next view: the byte view |
 
 The first time the debug view opens it says `ALiGn` while it times the
 step. That takes a moment, once.
@@ -869,7 +870,7 @@ As the byte view, except:
 | 9 | set or clear a breakpoint at PC |
 | A | trace |
 | B | the code view, at PC |
-| C | the byte view |
+| C | the next view: the byte view |
 | D | run |
 | F+4, F+6 | slide the line |
 
