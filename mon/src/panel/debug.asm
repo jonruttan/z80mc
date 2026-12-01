@@ -404,7 +404,14 @@ DTRY		LD	(PHASE),A
 ; Ready to run?  The program's stack must be in RAM, since every
 ; interrupt uses it, and the step must be timed.  CY, and it has said
 ; why, when not.
-DREADY		LD	HL,(RSSP)
+DREADY		LD	A,(NOTIMER)	;a step is timed against the front panel
+		OR	A		;board's interrupt, and a key stops a run
+		JR	Z,DREADY0	;through it
+		LD	HL,S_NOFP
+		CALL	SAYQ
+		SCF
+		RET
+DREADY0		LD	HL,(RSSP)
 		LD	DE,8004H
 		OR	A
 		SBC	HL,DE
@@ -541,9 +548,12 @@ KEYHOOK1	LD	A,(KEYSCAN)
 		RET
 
 ; Wait until no key is down, and forget any that were pressed.
-KEYSUP		LD	A,(KEYSCAN)
+KEYSUP		LD	A,(NOTIMER)	;no keypad to wait for, nor a clock
 		OR	A
-		JR	NZ,KEYSUP
+		RET	NZ
+KEYSUP0		LD	A,(KEYSCAN)
+		OR	A
+		JR	NZ,KEYSUP0
 		LD	B,40		;and, 40 ms on, the ROM has seen them go up
 KEYSUP1		LD	A,(TICS)
 		LD	HL,TICS
@@ -1374,6 +1384,7 @@ BPDO1		LD	HL,S_BPOFF
 		JP	SAYQ
 
 S_SPERR		DB	"SP Err",0
+S_NOFP		DB	"no FP",0
 S_NOSTEP	DB	"no StEP",0
 S_RUN		DB	"run",0
 S_ALIGN		DB	"ALiGn",0

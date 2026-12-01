@@ -314,3 +314,12 @@ writes nothing to the terminal until a key comes from it.
 
 A key from the terminal stops a trace, but not a run: only the keypad,
 a breakpoint or the program's return does that.
+
+Without the front panel board there is no keypad and no 1 ms interrupt,
+so no clock. The panel then works from the terminal alone: a message
+is written once and the view after it, and the editor, the
+disassembler, the chooser, Find, the range tools and the settings work
+as they do. The debugger does not: a step is timed against that
+interrupt and a key stops a run through it, so every way of running
+says `no FP`. The monitor's `G` runs a program. A card with no boards
+at all starts in the panel, where it started in BASIC.

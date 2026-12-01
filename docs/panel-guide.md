@@ -767,6 +767,7 @@ list, so the other pages are one step away.
 | `rEt` | the program returned |
 | `chAnGEd` | SPY: the byte changed |
 | `SP Err` | the program's stack is not in RAM |
+| `no FP` | no front panel board: the debugger cannot step or run |
 | `no StEP` | the step could not be timed |
 | `rEAd` | reading the SD card |
 | `no Sd` | no SIO board, or no card |
@@ -988,6 +989,14 @@ the terminal until you type a key there.
 **Stopping a program.** A key typed at the terminal stops a trace. It
 does not stop a run at full speed: that takes a key on the keypad, a
 breakpoint, or the program's own return.
+
+**A card without the front panel board** has no keypad and no clock,
+and the panel works from the terminal alone. Messages are written once,
+with the view on the next line. Everything works except the debugger:
+stepping, running and tracing all need the board's 1 ms interrupt, and
+say `no FP`. Write and read your program in the panel, leave with SYS,
+End, and run it with the monitor's `G`. A card with no boards at all
+starts in the panel.
 
 A session at the terminal, going to C000 and typing a byte:
 
