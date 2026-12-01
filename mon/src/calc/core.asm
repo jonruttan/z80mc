@@ -384,7 +384,9 @@ SWAP1		LD	A,(DE)
 		LD	(CDEPTH),A
 SWAP2		LD	A,1
 		LD	(CLIFT),A
-		RET
+		LD	HL,(CURITEM)	;from the tree: says so, as the others do,
+		LD	(CLAST),HL	;and F+A does it again
+		JP	SAYITEM
 
 ; Undo, or drop what is being typed.
 UNDO		LD	A,(CTYP)
@@ -422,14 +424,19 @@ DROPTYP		XOR	A
 BACK		LD	A,(CTYP)
 		OR	A
 		JR	NZ,DROPTYP
+		LD	HL,(CLAST)	;a clear is no operation for F+A to
+		PUSH	HL		;repeat: it would wipe what came next
 		LD	A,(CLRPREV)
 		OR	A
 		LD	HL,I_CLEAR
-		JP	NZ,DOITEM
+		JR	NZ,BACK1
 		LD	A,1
 		LD	(CLRARM),A
 		LD	HL,I_CLR
-		JP	DOITEM
+BACK1		CALL	DOITEM
+		POP	HL
+		LD	(CLAST),HL
+		RET
 
 ; F+2 and F+8: the next base and the last, round and round.  The line
 ; says its name as it comes.
