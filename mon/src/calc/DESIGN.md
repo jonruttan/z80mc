@@ -177,7 +177,7 @@ the last place, most within 1, over 400 random arguments each
 | reals and the scientific side | 5.3 KB |
 | help text and the manual | 4.5 KB |
 | variables | 1.2 KB of RAM |
-| in the firmware (`calcrom.asm`): the core, no reals, the panel's disassembler and HELP | 7.0 KB at 6200-7D8D; variables F500-F93A |
+| in the firmware (`calcrom.asm`): the core, no reals, the panel's disassembler and HELP | 7.0 KB (7054 bytes) from `CALC_ORG`; variables 1.1 KB from `CALC_VARS` |
 
 The core is in the firmware's ROM (`calcrom.asm`), a view of the
 panel. The reals and the help could be loaded from the SD card into

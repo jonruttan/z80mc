@@ -28,7 +28,7 @@ with the panel's disassembler (`roms/src/v15jrp/panel/dis.asm`).
 | `help.asm` | the help text and the manual. 4.5 KB |
 | `vars.asm` | every variable, in one block: 1.2 KB of RAM |
 | `calccore.asm` | the core alone, with `noreal.asm` and `nohelp.asm` standing in: no reals, and help says it is on the SD card |
-| `calcrom.asm` | the core as a block of the firmware's EPROM at 6200, a view of the panel: below |
+| `calcrom.asm` | the core as a block of the firmware's EPROM at `CALC_ORG`, a view of the panel: below |
 
 The core calls the reals through a few names (`RITEM`, `DOOPR`, `RDIGIT`,
 `DPOINT`, `RRUB`, `QCONV`, `DLR1`, `LOOKR`) and the lists `M_SCI`,
@@ -69,15 +69,20 @@ from this folder:
     asmx -e -C Z80 -o calcrom.hex calcrom.asm
 
 and joined after the firmware and the panel with `hexjoin.awk`; for
-the bank-15 image, `-b 6200H-7FFFH` makes the binary that goes in at
-6200. `roms/src/v15jrp/build.sh` does not join it yet. It begins `ZC`, so the panel finds it:
+the bank-15 image, `-b` from `CALC_ORG` to 7FFFH makes the binary that
+goes in at `CALC_ORG`. `roms/src/v15jrp/build.sh` does not join it yet.
+
+Where it lies is `CALC_ORG` and `CALC_VARS` in `api.inc`, which the
+panel moves as it grows; in the listing, `CALC_END` is where the block
+ends, and the variables end after `UNDOS`. The block refuses to build past
+8000, and its variables past FA00, the monitor's stack. It begins `ZC`, so the panel finds it:
 C goes round to it after the debug view (`cALc`), and F+C goes on to
 the byte view. The panel gives it every key and shows what it draws,
 on the display and on a terminal, so it has no loop or serial line of
-its own. It has words only: there is room in 6200-7FFF for the core and
+its own. It has words only: there is room from `CALC_ORG` to 7FFF for the core and
 not the reals. F+7 opens the panel's HELP at the page `CALC`
 (`docs/handbook/08-panel.md`), and `inSt` uses the panel's
-disassembler. Its variables are at F500. The panel calls its start
+disassembler. The panel calls its start
 each time the panel is opened, and that keeps the stack, as `G8000`
 does on its own.
 
