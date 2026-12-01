@@ -20,6 +20,13 @@ file, and a listing:
 
     asmx -e -w -C Z80 -o panel.hex -l panel.lst panel.asm
 
+`main.asm` is the panel; `panel.asm` builds it as this program for RAM
+at 8000. `panelrom.asm` builds the same code as a block for the
+firmware's EPROM, where it takes the place of BASIC and the firmware
+gives it the front panel at every reset (`docs/layout.md`, `v15jrp`):
+
+    asmx -e -w -C Z80 -o panelrom.hex panelrom.asm
+
 ## Run
 
 On the card, or in x-z80mc: send `panel.hex` with the monitor's `H`, then

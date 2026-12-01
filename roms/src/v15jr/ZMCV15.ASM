@@ -2,6 +2,10 @@
 ;(Version 1.5, July 23, 2017, with the changes listed under Revision)
 ;File: ZMCv15.asm, built by v15jr.asm (the EPROM) or v15jr-bank15.asm (RAM bank 15)
 ;
+;FWPANEL, which the including file also sets, is 0 for the firmware as it was.  1 leaves BASIC
+;out and gives the front panel to the panel (mon/src/panel), which is assembled on its own and
+;joined to this image: see FWP_INIT.
+;
 ;FWBANK, which the including file sets, is 0 for the EPROM.  1 to 15 builds the firmware to be
 ;run from that bank of the SIO board's RAM in place of the EPROM, for testing without a burn:
 ;the bank stays selected, so a write to 0000-7FFF lands in the running firmware.
@@ -857,6 +861,10 @@ WB_NOT_STEP
 
 
 
+
+	IF	FWPANEL
+		CALL	FWP_INIT	;The panel takes the keypad and the display
+	ENDIF
 
 		LD	A,(RC_TYPE)	;Auto boot option for cold start or RESET only
 		OR	A
@@ -3259,8 +3267,14 @@ GET_POS		LD	A,(HW_SETIO)
 ;-----------------------------------------------
 ;HW_LIST: 00 NO FP, 01 FP only, 02 SIO only, 03 BOTH SIO & FP
 GET_CHAR_NE:	CALL	IN_CHAR
+	IF	FWPANEL
+		RET	NC
+		CALL	FWP_POLL	;Nothing typed: the panel takes its turn
+		JR	GET_CHAR_NE
+	ELSE
 		JR C,	GET_CHAR_NE
 		RET
+	ENDIF
 
 ;===============================================
 ;GET_CHAR -- Get a char from the console
@@ -7142,9 +7156,42 @@ LED_FONT DB	%10000000, %10000110, %10001100, %10111100, %11010101, %10101000, %1
 
 
 
+	IF	FWPANEL
+;The panel (mon/src/panel) lies where BASIC did, assembled on its own by
+;panelrom.asm at PANELROM and joined to this image afterwards.  It begins
+;with two jumps: its start, and one turn of it.  It is only for a card
+;with the front panel board.
+PANELROM	EQU	0x2A00
+
+GO_BASIC	JP	MAIN_MENU	;BASIC is not in this build
+
+FWP_INIT	LD	A,(HW_LIST)
+		RRCA
+		RET	NC		;No front panel
+		JP	PANELROM
+
+FWP_POLL	LD	A,(HW_LIST)
+		RRCA
+		RET	NC
+		PUSH	BC		;A caller of GET_CHAR keeps its registers
+		PUSH	DE
+		PUSH	HL
+		PUSH	IX
+		PUSH	IY
+		CALL	PANELROM+3
+		POP	IY
+		POP	IX
+		POP	HL
+		POP	DE
+		POP	BC
+		RET
+
+FWP_END					;Must not pass PANELROM
+	ELSE
 		ORG  ($ & 0xFF00) + 0x100
 GO_BASIC
 	INCLUDE	BASICZ80.ASM
+	ENDIF
 
 
 
