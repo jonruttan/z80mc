@@ -100,6 +100,8 @@ LSKIP		DS	2		;characters of the line still to leave out
 LLEN		DS	2		;its length so far
 LFIRST		DS	1		;its first character
 DEXT		DS	2		;the extension the list of files is of
+HIXN		DS	1		;a .HIX: its headings,
+HIXS		DS	2		;and its sector being read
 HXSP		DS	2		;load.asm: the stack to leave by,
 HXSTART		DS	2		;where the program starts,
 HXSET		DS	1		;whether that is known yet,

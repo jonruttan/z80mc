@@ -89,8 +89,11 @@ command, then `G8000`.
 
 Either way it says `PAnEL` for a second and then shows the byte view.
 
-**For HELP**, put the `.HLP` files and `HELP.IDX` in the SD card's root
-directory. The panel works without them; HELP then says `no HLP`.
+**For HELP**, put the `.HLP` files, their `.HIX` files and `HELP.IDX` in
+the SD card's root directory. A `.HIX` is its `.HLP`'s index, ready made:
+with it a long help file opens at once, and without it the panel reads
+the file through to find its headings, about ten seconds for the
+longest. The panel works without them; HELP then says `no HLP`.
 
 **Where your own work can go.** Run as a program, the panel occupies
 RAM from 8000 and the editor starts on the page after it, at BC00 as it

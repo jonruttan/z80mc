@@ -320,7 +320,12 @@ HOPEN1		LD	HL,HFCB+SB_SIZE
 		LD	DE,FSIZE
 		LD	BC,3
 		LDIR
+		CALL	HIXREAD		;its index, ready made?
+		JR	Z,HOPEN1S
 		LD	HL,0FFFFH
+		LD	(FSEC),HL
+		JP	HOPEN9
+HOPEN1S		LD	HL,0FFFFH
 		LD	(FSEC),HL
 		LD	HL,(FSIZE)	;the index reaches 64K at the most
 		LD	A,(FSIZE+2)
@@ -422,6 +427,113 @@ HOPEN9		LD	A,(NHEADS)
 		CALL	SAYQ
 		XOR	A
 		RET
+
+; NAME.HIX, beside NAME.HLP, is the index ready made (md2hlp.awk writes
+; it), so a long file need not be read through to open it:
+;	'H' 'X', 1		what it is, and its version
+;	3 bytes			NAME.HLP's size, which must be the file's
+;	1 byte			how many headings
+;	5 bytes a heading	as HEADS holds them
+; NZ when the index has been read from it; Z to index the file as
+; before: no .HIX, or not this file's.  Either way NAME.HLP is the open
+; file after it.
+HIXREAD		LD	HL,(L_HIX)
+		CALL	HIXEXT
+		JR	Z,HIXNO
+		LD	HL,0
+		LD	(HIXS),HL
+		CALL	HIXSEC
+		LD	HL,SD_RAM_BUFFER
+		LD	A,(HL)
+		CP	'H'
+		JR	NZ,HIXNO
+		INC	HL
+		LD	A,(HL)
+		CP	'X'
+		JR	NZ,HIXNO
+		INC	HL
+		LD	A,(HL)
+		DEC	A
+		JR	NZ,HIXNO
+		INC	HL
+		LD	DE,FSIZE
+		LD	B,3
+HIXREAD1	LD	A,(DE)
+		CP	(HL)
+		JR	NZ,HIXNO
+		INC	HL
+		INC	DE
+		DJNZ	HIXREAD1
+		LD	A,(HL)		;the headings
+		OR	A
+		JR	Z,HIXNO
+		LD	(HIXN),A
+		INC	HL
+		PUSH	HL
+		LD	L,A		;BC = their bytes: 5 each
+		LD	H,0
+		LD	D,H
+		LD	E,L
+		ADD	HL,HL
+		ADD	HL,HL
+		ADD	HL,DE
+		LD	B,H
+		LD	C,L
+		LD	DE,7		;and the .HIX is just that long
+		ADD	HL,DE
+		EX	DE,HL
+		LD	HL,(HFCB+SB_SIZE)
+		OR	A
+		SBC	HL,DE
+		POP	HL
+		JR	NZ,HIXNO
+		LD	DE,HEADS
+HIXREAD2	LD	A,(HL)
+		LD	(DE),A
+		INC	HL
+		INC	DE
+		DEC	BC
+		LD	A,B
+		OR	C
+		JR	Z,HIXREAD3
+		LD	A,H
+		CP	(SD_RAM_BUFFER+512)/256
+		JR	NZ,HIXREAD2
+		PUSH	BC		;its next sector
+		PUSH	DE
+		LD	HL,(HIXS)
+		INC	HL
+		LD	(HIXS),HL
+		CALL	HIXSEC
+		POP	DE
+		POP	BC
+		LD	HL,SD_RAM_BUFFER
+		JR	HIXREAD2
+HIXREAD3	LD	HL,(L_HLP2)
+		CALL	HIXEXT
+		RET	Z		;the .HLP has gone: index nothing
+		LD	A,(HIXN)
+		LD	(NHEADS),A
+		OR	A
+		RET
+HIXNO		LD	HL,(L_HLP2)
+		CALL	HIXEXT
+		XOR	A
+		RET
+; Open the file with its name's last two letters L and H (it begins H
+; either way).  Z when it is not there.
+HIXEXT		LD	(HFCB+SB_NAME+9),HL
+		LD	HL,HFCB
+		LD	(HL),0
+		LD	(FCB_PTR),HL
+		JP	VSD_OPEN
+; Sector HL of the open file into the ROM's buffer.
+HIXSEC		LD	(LOGICAL_SEC),HL
+		LD	HL,HFCB
+		LD	(FCB_PTR),HL
+		JP	VDISK_READ
+L_HIX		DB	"IX"
+L_HLP2		DB	"LP"
 
 ; A heading at LSTART, indented E: into the index.  All registers kept.
 HHEADUP		PUSH	HL

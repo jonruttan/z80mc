@@ -218,7 +218,10 @@ with the lower-right segment lit when the item has a sub-menu.
   the ROM.
 
 - HELP: every `NAME.HLP` in the SD card's root directory (the handbook
-  makes them, `docs/handbook/README.md`). `PANEL.HLP` is the panel's own
+  makes them, `docs/handbook/README.md`). A `NAME.HIX` beside one is its
+  index of headings, ready made, which the panel takes when it is that
+  file's (it holds the `.HLP`'s size); without one, or with a stale
+  one, the panel reads the file through to index it. `PANEL.HLP` is the panel's own
   instructions, a page for each view: 7 in any view (F+7 where the
   digits are data) opens the page for that view. The menu walks the headings; D
   or 5 on a heading reads its text, and 6 does too when there are no
