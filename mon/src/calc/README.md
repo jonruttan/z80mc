@@ -12,6 +12,22 @@ undo, again, recording, LooK and help. `real.asm` is the floating
 point, written here. The `inSt` line reads X's bytes as an instruction,
 with the panel's disassembler (`../panel/dis.asm`).
 
+## The files
+
+| File | |
+|---|---|
+| `calc.asm` | the calculator whole: includes the rest |
+| `core.asm` | the part meant for a ROM: the stack, typing, the lines, the integer operations, the tree, undo, LooK, the help reader. 7.6 KB, and nothing in it is written to as it runs |
+| `realmod.asm`, `real.asm` | reals: typing and showing them, the scientific functions, constants, conversions, and the arithmetic. 5.3 KB |
+| `help.asm` | the help text and the manual. 4.5 KB |
+| `vars.asm` | every variable, in one block: 1.2 KB of RAM |
+| `calccore.asm` | the core alone, with `noreal.asm` and `nohelp.asm` standing in: no reals, and help says it is on the SD card |
+
+The core calls the reals through a few names (`RITEM`, `DOOPR`, `RDIGIT`,
+`DPOINT`, `RRUB`, `QCONV`, `DLR1`, `LOOKR`) and the lists `M_SCI`,
+`M_CONV`, `M_CONST`, `M_SET`; the help is the `H_`, `HL_` and `HT_`
+texts and `M_HELP`. Whatever supplies those names is the module.
+
 ## Build
 
     x -l asm -- -C Z80 -o calc.hex calc.asm
