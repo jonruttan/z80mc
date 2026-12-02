@@ -1,0 +1,548 @@
+<title>Segment Railway</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one column; the card's display and keypad sit side by side in a dark bezel, notes below. */
+:root {
+  --bg: #eef1ef; --fg: #18201c; --muted: #5b6a62; --line: #cfd6d1; --card: #ffffff; --accent: #0b6b4f;
+  --bezel: #0d0f0e; --bezel-line: #2b302d; --bezel-fg: #c9d2cc; --bezel-muted: #7f8a84;
+  --seg-on: #ff3b2f; --seg-off: #2b1614;
+  --lamp-y: #ffd23f; --lamp-r: #ff4a3d; --lamp-g: #4be36f; --lamp-off: #26292a;
+  --plan: #6fd3ff;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #101513; --fg: #e4ebe6; --muted: #93a39a; --line: #2a3530; --card: #171e1b; --accent: #4cc79a; color-scheme: dark }
+}
+:root[data-theme="dark"] { --bg: #101513; --fg: #e4ebe6; --muted: #93a39a; --line: #2a3530; --card: #171e1b; --accent: #4cc79a; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.5;
+  padding-block: 24px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+h1 { font-size: 26px; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+p { margin: 0; max-width: 65ch; }
+.lede { color: var(--muted); }
+
+.panel { background: var(--bezel); color: var(--bezel-fg); border: 1px solid var(--bezel-line); border-radius: 10px;
+  padding: 20px; display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: center; }
+.display { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.display svg { width: 100%; height: auto; display: block; }
+.status { font-family: var(--mono); font-size: 13px; color: var(--bezel-muted); min-height: 1.5em; }
+
+.keys { display: grid; grid-template-columns: repeat(4, 62px); gap: 8px; }
+.keys button { height: 54px; border-radius: 6px; border: 1px solid var(--bezel-line); background: #1a1d1c; color: var(--bezel-fg);
+  font-family: var(--mono); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.keys button b { font-size: 17px; font-weight: 600; }
+.keys button span { font-size: 9.5px; color: var(--bezel-muted); letter-spacing: 0.02em; }
+.keys button.idle { opacity: 0.38; cursor: default; }
+.keys button:not(.idle):active, .keys button.down { background: #2c322f; }
+.keys button:focus-visible, .opts input:focus-visible, .opts select:focus-visible { outline: 2px solid var(--plan); outline-offset: 2px; }
+
+.opts { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
+.opts fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.opts legend { float: left; padding: 0; margin-right: 12px; color: var(--muted); }
+.opts label { display: inline-flex; gap: 6px; align-items: center; }
+.opts input { accent-color: var(--accent); }
+.opts select { font: inherit; margin-left: 6px; }
+
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
+.cols > div { min-width: 0; }
+table { border-collapse: collapse; width: 100%; }
+td { padding: 4px 0; border-top: 1px solid var(--line); vertical-align: top; }
+td:first-child { font-family: var(--mono); white-space: nowrap; padding-right: 14px; color: var(--accent); }
+ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.sw { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 2px; vertical-align: -0.05em; }
+</style>
+
+<main>
+  <header>
+    <h1>Segment Railway</h1>
+    <p class="lede">A train on the Z80MC's seven digits. The top and bottom segments are the main loop, the middle segments are two sidings, and six of the lamps underneath are the points, the throttle and the speed.</p>
+  </header>
+
+  <section class="panel" aria-label="The front panel">
+    <div class="display">
+      <svg id="lcd" viewBox="0 0 440 140" role="img" aria-label="Seven-digit display with seven lamps"></svg>
+      <div class="status" id="status" aria-live="off"></div>
+    </div>
+    <div class="keys" id="keys"></div>
+  </section>
+
+  <section class="opts">
+    <label>Physics steps to a segment
+      <select id="sub"><option>1</option><option>2</option><option>4</option><option selected>8</option></select></label>
+    <label>Brightness levels
+      <select id="lev"><option value="1">1, on or off</option><option>2</option><option>4</option><option>8</option><option selected>16</option></select></label>
+    <label><input type="checkbox" id="plan" checked> Track plan (not on the real display)</label>
+    <label><input type="checkbox" id="snd"> Beeper</label>
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>Keys</h2>
+      <table>
+        <tr><td>4 / 6</td><td>Throttle, less and more: eight notches ahead and eight astern. Hold to keep going</td></tr>
+        <tr><td>0</td><td>Coast: the throttle back to stop, no brake</td></tr>
+        <tr><td>2</td><td>Brake while held; it also closes the throttle</td></tr>
+        <tr><td>F</td><td>Held: the digits show numbers, <code>Ah 5 21</code> for ahead, notch 5, 2.1 segments a second. <code>bA</code> is astern, <code>St</code> stop, <code>br</code> the brake</td></tr>
+        <tr><td>1 / 3</td><td>Throw the left / right points</td></tr>
+        <tr><td>8</td><td>Uncouple the car farthest from the engine</td></tr>
+        <tr><td>C</td><td>The next view; it says which</td></tr>
+        <tr><td>B</td><td>A new puzzle</td></tr>
+      </table>
+      <p class="lede" style="margin-top:8px">The same keys work on your keyboard. The arrows are 4, 6 and 2.</p>
+    </div>
+    <div>
+      <h2>Lamps</h2>
+      <table>
+        <tr><td>1 <i class="sw" style="background:var(--lamp-y)"></i></td><td>Left points set for the siding</td></tr>
+        <tr><td>2 <i class="sw" style="background:var(--lamp-y)"></i></td><td>The throttle: dark when closed, brighter with each notch</td></tr>
+        <tr><td>3 <i class="sw" style="background:var(--lamp-r)"></i></td><td>Astern: the throttle is set astern, or the train is rolling back</td></tr>
+        <tr><td>4 <i class="sw" style="background:var(--lamp-r)"></i></td><td>The brake is on</td></tr>
+        <tr><td>5 <i class="sw" style="background:var(--lamp-g)"></i></td><td>The speed: dark at rest, brighter as the train goes faster</td></tr>
+        <tr><td>6 <i class="sw" style="background:var(--lamp-g)"></i></td><td>Right points set for the siding</td></tr>
+        <tr><td>7</td><td>Never lit: on the card it is the beeper</td></tr>
+      </table>
+      <p class="lede" style="margin-top:8px">Yellow is what you ask for and green is what you get. When lamp 5 is as bright as lamp 2, the train has reached the speed the throttle asks for.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>The puzzle</h2>
+    <p>The engine starts with three cars behind it, one dim, one middling, one bright. Put them in the sidings as <code>GoAL</code> shows, then take the engine away and stop. The display says <code>donE</code>.</p>
+    <p style="margin-top:8px">To put cars in a siding, back them in:</p>
+    <ol style="margin:8px 0 0; padding-left:20px; display:flex; flex-direction:column; gap:6px">
+      <li>Run ahead, clockwise, until the whole train is past the siding's points: onto the bottom row for the right siding, onto the top row for the left.</li>
+      <li>Stop, and throw those points: 3 for the right, 1 for the left.</li>
+      <li>Run astern. The last car goes into the siding first and ends up at the buffer.</li>
+      <li>Press 8 to leave the car at the buffer end. Press it again to leave the next.</li>
+      <li>Run ahead to pull the rest out, and throw the points back.</li>
+    </ol>
+    <ul style="margin-top:8px">
+      <li>What counts is which cars stand in each siding and their order from the buffer. Where exactly they stand does not.</li>
+      <li>Running ahead, a train always goes straight past both sidings, whichever way the points are set. The points only matter when backing.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Views</h2>
+    <table>
+      <tr><td>trAin</td><td>The stock. A segment glows by how much of it is covered; the engine at full, the three cars at a quarter, a half and three quarters</td></tr>
+      <tr><td>HiLLS</td><td>The lie of the land: the higher the track, the brighter. The top row is the summit, the sidings are halfway down, the bottom row is the valley</td></tr>
+      <tr><td>routE</td><td>The way ahead as the points are set, up to the next buffer or the next car. Bright as far as the train would roll if you closed the throttle now, dim beyond</td></tr>
+      <tr><td>GoAL</td><td>The puzzle's answer: each siding lit as it should end up, a car's own brightness in its place</td></tr>
+      <tr><td>coUPLE</td><td>What is joined to what: the engine at full, its own cars a little under, loose stock dim</td></tr>
+    </table>
+    <p class="lede" style="margin-top:8px">The engine stays lit at full in every view.</p>
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>What the physics does</h2>
+      <ul>
+        <li>The track is cut finer than the display: each segment is several steps of track, and a car is one segment long. A segment glows by how much of it is covered, so a train slides from one to the next.</li>
+        <li>The engine weighs two cars.</li>
+        <li>A notch asks for a speed, from a third of a segment a second at notch 1 to seven at notch 8. The engine pulls towards it as hard as it can, so a longer train gets there more slowly and cannot reach the top notches' speeds.</li>
+        <li>Close the throttle and the train coasts. Drag stops it in a few segments.</li>
+        <li>Corners drag: a train bent round one slows, and one bent round two slows more. Into a corner faster than 7 segments a second and it comes off: it stops dead and blinks. The engine on its own at full throttle is fast enough.</li>
+        <li>The upright segments at each end are hills. A train slows going up and runs away going down. A car left on one rolls off.</li>
+        <li>Touch a car gently and it couples. Hit it hard and it is knocked away, and it blinks for a moment. Nothing else blinks.</li>
+        <li>Uncouple while moving and the car keeps its speed, so you can kick it into a siding.</li>
+        <li>A siding ends at a buffer: the dark middle segment of digit 4.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>What is known, and what is guessed</h2>
+      <ul>
+        <li>Sixteen brightness levels are real. <code>dim.asm</code> showed them on the card, steady and all distinct, by scanning the display in a tight loop with interrupts off. The firmware's own scan, a column a millisecond, flickers at anything finer than half.</li>
+        <li>Lamp colours follow the Rohm drawing, yellow at the left. The digits are drawn red.</li>
+        <li>Lamp 1 is F on the card today. The game scans the display itself, so it owns all six lamps.</li>
+        <li>On the Z80 the fine track could be a bit per step, and a segment's brightness the count of its bits that are set.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  // ---------- the track ----------
+  // The display's segments, and the finer track the physics runs on: S steps to a segment.
+  var DSEG = [], S = 8, segs, nodeSegs, points;
+  function dseg(id, n1, n2, digit, letter) { DSEG.push({ id: id, n: [n1, n2], digit: digit, letter: letter }); }
+  for (var k = 1; k <= 7; k++) {
+    dseg('a' + k, 'T' + (k - 1), 'T' + k, k, 'a');
+    dseg('d' + k, 'B' + (k - 1), 'B' + k, k, 'd');
+    if (k !== 4) dseg('g' + k, 'M' + (k - 1), 'M' + k, k, 'g');
+  }
+  dseg('f1', 'T0', 'M0', 1, 'f'); dseg('e1', 'M0', 'B0', 1, 'e');
+  dseg('b7', 'T7', 'M7', 7, 'b'); dseg('c7', 'M7', 'B7', 7, 'c');
+  var POINTS = { M0: ['f1', 'e1', 'g1'], M7: ['c7', 'b7', 'g7'] };   // stem, normal, siding: a train backs in, having run past
+  var ROW = { T: 0, M: 1, B: 2 };
+
+  function subAt(parent, node) { return nodeSegs[node].filter(function (s) { return segs[s].parent === parent; })[0]; }
+  function build() {
+    segs = {}; nodeSegs = {}; points = {};
+    DSEG.forEach(function (d) {
+      var chain = [d.n[0]], i, low = null;
+      for (i = 1; i < S; i++) chain.push(d.id + '.' + i);
+      chain.push(d.n[1]);
+      if (d.n[0][0] !== d.n[1][0]) low = ROW[d.n[0][0]] > ROW[d.n[1][0]] ? 0 : 1;   // an upright: which end is its foot
+      for (i = 0; i < S; i++) {
+        var id = d.id + '#' + i;
+        segs[id] = { id: id, n: [chain[i], chain[i + 1]], parent: d.id, low: low === null ? null : chain[i + low] };
+        segs[id].n.forEach(function (n) { (nodeSegs[n] = nodeSegs[n] || []).push(id); });
+      }
+    });
+    Object.keys(POINTS).forEach(function (n) { var p = POINTS[n];
+      points[n] = { stem: subAt(p[0], n), normal: subAt(p[1], n), siding: subAt(p[2], n), pn: p[1], ps: p[2], set: false }; });
+  }
+  function other(seg, node) { var n = segs[seg].n; return n[0] === node ? n[1] : n[0]; }
+  function next(seg, node) {
+    var p = points[node];
+    if (p) return seg === p.stem ? (p.set ? p.siding : p.normal) : p.stem;
+    var o = nodeSegs[node].filter(function (s) { return s !== seg; });
+    return o[0] || null;
+  }
+
+  // ---------- the stock ----------
+  var F_MAX = 9, GAIN = 6, NOTCH_MAX = 8, K_DRAG = 0.45, ROLL = 0.15, BRAKE = 7, GRAV = 1.2, COUPLE_MAX = 3.2, HZ = 50, CURVE = 0.3, CORNER_MAX = 7;
+  var consists, lifted, notch, braking, reading = false, clock = 0;
+
+  // A consist is a run of steps of track, S to a vehicle, the first one leading.
+  function place(parent, frontNode, kinds) {
+    var cells = [], seg = subAt(parent, frontNode), front = frontNode;
+    kinds.forEach(function (kind) {
+      var car = typeof kind === 'string' ? { kind: kind, mass: kind === 'engine' ? 2 : 1 } : kind;
+      for (var i = 0; i < S; i++) {
+        cells.push({ car: car, mass: car.mass / S, nose: true, seg: seg, front: front });
+        var back = other(seg, front); seg = next(seg, back); front = back;
+      }
+    });
+    return { cells: cells, v: 0, frac: 0 };
+  }
+  var goal, solved, say = '', sayUntil = 0;
+  var SIDING = { L: ['g3', 'g2', 'g1'], R: ['g5', 'g6', 'g7'] };       // each from its buffer outwards
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  // The cars standing wholly in a siding, nearest the buffer first.
+  function standing(side) {
+    var segsIn = SIDING[side], found = [];
+    consists.forEach(function (c) {
+      var at = {};
+      c.cells.forEach(function (b) {
+        if (b.car.kind !== 'car') return;
+        var k = segsIn.indexOf(segs[b.seg].parent), i = +b.seg.split('#')[1];
+        var d = k < 0 ? -1 : k * S + (side === 'L' ? S - 1 - i : i);
+        var r = at[b.car.name] || (at[b.car.name] = { car: b.car, d: d, out: false });
+        if (d < 0) r.out = true; else if (d < r.d || r.d < 0) r.d = d;
+      });
+      for (var n in at) if (!at[n].out) found.push(at[n]);
+    });
+    return found.sort(function (x, y) { return x.d - y.d; }).map(function (r) { return r.car; });
+  }
+  function done() {
+    var e = engineConsist();
+    if (!e || e.cells.length > S || consists.some(function (c) { return Math.abs(c.v) > 0.05; })) return false;
+    return ['L', 'R'].every(function (side) { var have = standing(side), want = goal[side];
+      return have.length === want.length && have.every(function (c, i) { return c === want[i]; }); });
+  }
+  function reset() {
+    build(); notch = 0; braking = false; lifted = [];
+    // The puzzle: three cars, told apart by brightness, behind the engine in some order;
+    // the goal is which of them stand in each siding, counted from its buffer.
+    var cars = shuffle([{ kind: 'car', mass: 1, glow: 0.25, name: 'dim' }, { kind: 'car', mass: 1, glow: 0.5, name: 'mid' }, { kind: 'car', mass: 1, glow: 0.75, name: 'bright' }]);
+    consists = [place('a5', 'T5', ['engine'].concat(cars))];
+    var want = shuffle(cars.slice()), nl = 1 + Math.floor(Math.random() * 2);
+    goal = { L: want.slice(0, nl), R: want.slice(nl) }; solved = false; sayUntil = 0;
+  }
+  function mass(c) { return c.cells.reduce(function (m, b) { return m + b.mass; }, 0); }
+  function engineOf(c) { for (var i = 0; i < c.cells.length; i++) if (c.cells[i].car.kind === 'engine') return i; return -1; }
+  function engineConsist() { for (var i = 0; i < consists.length; i++) if (engineOf(consists[i]) >= 0) return consists[i]; return null; }
+  function occupant(seg) {
+    for (var i = 0; i < consists.length; i++) { var c = consists[i]; if (c.dead) continue;
+      for (var j = 0; j < c.cells.length; j++) if (c.cells[j].seg === seg) return { c: c, b: c.cells[j] }; }
+    return null;
+  }
+  function reverse(c) {
+    c.cells.reverse();
+    c.cells.forEach(function (b) { b.front = other(b.seg, b.front); b.nose = !b.nose; });
+    c.v = -c.v; c.frac = Math.min(0.999, Math.max(0, 1 - c.frac));
+  }
+  function bent(s1, s2) { return (segs[s1].low === null) !== (segs[s2].low === null); }
+  function adjacent(a, b) { var x = segs[a.seg].n, y = segs[b.seg].n; return x.indexOf(y[0]) >= 0 || x.indexOf(y[1]) >= 0; }
+  function isLifted(a, b) { return lifted.some(function (p) { return (p.a === a && p.b === b) || (p.a === b && p.b === a); }); }
+
+  // Move a consist one segment (dir +1: towards its fronts). False when something is in the way.
+  function advance(c, dir) {
+    var last = c.cells.length - 1;
+    var lead = dir > 0 ? c.cells[0] : c.cells[last];
+    var N = dir > 0 ? lead.front : other(lead.seg, lead.front);
+    var nx = next(lead.seg, N);
+    if (!nx) { if (Math.abs(c.v) > 1) beep('thud'); c.v = 0; return false; }       // a buffer
+    var hit = occupant(nx);
+    if (hit && hit.c === c) { c.v = 0; return false; }
+    if (hit) { contact(c, dir, lead, hit.c, hit.b, N, nx); return false; }
+    var i;
+    if (bent(lead.seg, nx) && Math.abs(c.v) > CORNER_MAX) {                         // too fast into a corner
+      c.v = 0; c.alarm = clock + 2.5; if (engineOf(c) >= 0) notch = 0; beep('crash'); return false;
+    }
+    if (engineOf(c) >= 0 && segs[nx].parent !== segs[lead.seg].parent) beep('tick');
+    if (dir > 0) {
+      for (i = last; i > 0; i--) { c.cells[i].seg = c.cells[i - 1].seg; c.cells[i].front = c.cells[i - 1].front; }
+      lead.seg = nx; lead.front = other(nx, N);
+    } else {
+      for (i = 0; i < last; i++) { c.cells[i].seg = c.cells[i + 1].seg; c.cells[i].front = c.cells[i + 1].front; }
+      lead.seg = nx; lead.front = N;
+    }
+    return true;
+  }
+
+  function contact(c, dir, lead, o, ob, N, nx) {
+    var towards = ob.front === N ? o.v : -o.v;        // the other's speed towards us
+    var uA = Math.abs(c.v), uB = -towards, closing = uA - uB;
+    if (closing <= 0) return;                          // it is getting away
+    var mA = mass(c), mB = mass(o), e;
+    if (closing <= COUPLE_MAX && !isLifted(lead, ob)) { // couple
+      if (dir > 0) {
+        var li = o.cells.length - 1;
+        if (o.cells[li].seg !== nx || o.cells[li].front === N) reverse(o);
+        c.v = (mA * c.v + mB * o.v) / (mA + mB);
+        c.cells = o.cells.concat(c.cells);
+      } else {
+        if (o.cells[0].seg !== nx || o.cells[0].front !== N) reverse(o);
+        c.v = (mA * c.v + mB * o.v) / (mA + mB);
+        c.cells = c.cells.concat(o.cells);
+      }
+      o.dead = true; beep('clack'); return;
+    }
+    e = closing > COUPLE_MAX ? 0.45 : 0;               // a knock, or a push on a lifted coupler
+    var p = mA * uA + mB * uB;
+    var vA = (p - mB * e * closing) / (mA + mB), vB = (p + mA * e * closing) / (mA + mB);
+    c.v = dir * vA; o.v = ob.front === N ? -vB : vB;
+    if (e) { beep('crash'); o.alarm = clock + 1.5; }
+  }
+
+  function step(dt) {
+    lifted = lifted.filter(function (p) { return adjacent(p.a, p.b); });
+    consists.slice().forEach(function (c) {
+      if (c.dead) return;
+      var m = mass(c), F = 0, ei = engineOf(c);
+      if (ei >= 0 && notch) {          // the throttle asks for a speed; the engine pulls towards it, as hard as it can
+        var n = Math.abs(notch), want = 0.25 * n + 0.08 * n * n, way = (notch > 0 ? 1 : -1) * (c.cells[ei].nose ? 1 : -1);
+        F += way * Math.max(0, Math.min(F_MAX, GAIN * m * (want - c.v * way)));
+      }
+      c.cells.forEach(function (b) { var low = segs[b.seg].low; if (low) F += GRAV * b.mass * (b.front === low ? 1 : -1); });
+      var hold = ROLL + (ei >= 0 && braking ? BRAKE : 0);
+      for (var i = 1; i < c.cells.length; i++) if (bent(c.cells[i - 1].seg, c.cells[i].seg)) hold += CURVE;   // each corner it is bent round
+      c.v += (F / m) * dt;
+      if (Math.abs(c.v) <= hold * dt) c.v = 0; else c.v -= Math.sign(c.v) * hold * dt;
+      c.v *= 1 - K_DRAG * dt;
+      c.frac += c.v * S * dt;
+      var guard = 6;
+      while (c.frac >= 1 && guard--) { if (advance(c, 1)) c.frac -= 1; else { c.frac = 0.999; break; } }
+      while (c.frac < 0 && guard--) { if (advance(c, -1)) c.frac += 1; else { c.frac = 0; break; } }
+    });
+    consists = consists.filter(function (c) { return !c.dead; });
+    if (!solved && done()) { solved = true; say = 'donE'; sayUntil = clock + 3; beep('clack'); }
+  }
+
+  // ---------- the keys ----------
+  function uncouple() {
+    var c = engineConsist(); if (!c || c.cells.length < 2 * S) { beep('err'); return; }
+    var ei = engineOf(c), n = c.cells.length, cut, a, b;
+    if (ei <= n - (ei + S)) { cut = c.cells.splice(n - S, S); a = cut[0]; b = c.cells[c.cells.length - 1]; }
+    else { cut = c.cells.splice(0, S); a = cut[S - 1]; b = c.cells[0]; }
+    consists.push({ cells: cut, v: c.v, frac: c.frac });
+    lifted.push({ a: a, b: b }); beep('clack');
+  }
+  function key(ch, down) {
+    if (ch === 'F') { reading = down; return; }
+    if (ch === '2') { braking = down; if (down) notch = 0; return; }
+    if (!down) return;
+    if (ch === '4') { if (notch > -NOTCH_MAX) notch--; else beep('err'); }
+    else if (ch === '6') { if (notch < NOTCH_MAX) notch++; else beep('err'); }
+    else if (ch === '0') notch = 0;
+    else if (ch === '1') { points.M0.set = !points.M0.set; beep('tick'); }
+    else if (ch === '3') { points.M7.set = !points.M7.set; beep('tick'); }
+    else if (ch === '8') uncouple();
+    else if (ch === 'C') { view = (view + 1) % VIEWS.length; say = VIEWS[view]; sayUntil = clock + 1.2; }
+    else if (ch === 'B') reset();
+  }
+
+  // ---------- the beeper ----------
+  var ac = null;
+  function beep(type) {
+    if (!ac || !document.getElementById('snd').checked) return;
+    var spec = { tick: [1000, 0.012, 0], thud: [220, 0.08, 0], crash: [160, 0.22, 0], err: [400, 0.09, 0], clack: [1000, 0.03, 0.07] }[type];
+    [0, spec[2]].forEach(function (at, i) {
+      if (i && !spec[2]) return;
+      var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+      o.type = 'square'; o.frequency.value = spec[0]; g.gain.value = 0.04;
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + spec[1]);
+    });
+  }
+  document.getElementById('snd').addEventListener('change', function () {
+    if (this.checked && !ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } }
+  });
+
+  // ---------- drawing ----------
+  var NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('lcd');
+  var X0 = 34, PITCH = 56, W = 38, H = 72, Y0 = 16, T = 7, GAP = 1.6;
+  function el(name, attrs, parent) { var e = document.createElementNS(NS, name); for (var a in attrs) e.setAttribute(a, attrs[a]); (parent || svg).appendChild(e); return e; }
+  function hbar(x1, x2, y) { var h = T / 2; x1 += GAP; x2 -= GAP;
+    return [[x1, y], [x1 + h, y - h], [x2 - h, y - h], [x2, y], [x2 - h, y + h], [x1 + h, y + h]].join(' '); }
+  function vbar(x, y1, y2) { var h = T / 2; y1 += GAP; y2 -= GAP;
+    return [[x, y1], [x + h, y1 + h], [x + h, y2 - h], [x, y2], [x - h, y2 - h], [x - h, y1 + h]].join(' '); }
+  function geom(d, letter) {
+    var x = X0 + (d - 1) * PITCH, xr = x + W, yt = Y0, ym = Y0 + H / 2, yb = Y0 + H;
+    switch (letter) {
+      case 'a': return { pts: hbar(x, xr, yt), l: [x, yt, xr, yt] };
+      case 'g': return { pts: hbar(x, xr, ym), l: [x, ym, xr, ym] };
+      case 'd': return { pts: hbar(x, xr, yb), l: [x, yb, xr, yb] };
+      case 'f': return { pts: vbar(x, yt, ym), l: [x, yt, x, ym] };
+      case 'e': return { pts: vbar(x, ym, yb), l: [x, ym, x, yb] };
+      case 'b': return { pts: vbar(xr, yt, ym), l: [xr, yt, xr, ym] };
+      default:  return { pts: vbar(xr, ym, yb), l: [xr, ym, xr, yb] };
+    }
+  }
+  var slant = el('g', { transform: 'translate(8 0) skewX(-5)' });
+  var segEl = {}, planEl = {}, lampEl = [];
+  for (var d = 1; d <= 7; d++) 'abcdefg'.split('').forEach(function (L) {
+    var g = geom(d, L);
+    el('polygon', { points: g.pts, fill: 'var(--seg-off)' }, slant);
+    segEl[L + d] = el('polygon', { points: g.pts, fill: 'var(--seg-on)', opacity: 0 }, slant);
+  });
+  var planG = el('g', { fill: 'none', 'stroke-linecap': 'round' }, slant);
+  DSEG.forEach(function (d) {
+    var l = geom(d.digit, d.letter).l;
+    planEl[d.id] = el('line', { x1: l[0], y1: l[1], x2: l[2], y2: l[3], stroke: 'var(--plan)', 'stroke-width': 1.2, opacity: 0.55 }, planG);
+  });
+  var LAMPS = ['y', 'y', 'r', 'r', 'g', 'g', 'g'];
+  LAMPS.forEach(function (c, i) {
+    var x = X0 + i * PITCH - 2;
+    el('rect', { x: x, y: 112, width: W + 4, height: 10, rx: 2, fill: 'var(--lamp-off)' });
+    lampEl[i] = el('rect', { x: x, y: 112, width: W + 4, height: 10, rx: 2, fill: 'var(--lamp-' + c + ')', opacity: 0 });
+  });
+
+  var FONT = { ' ': '', A: 'abcefg', h: 'cefg', b: 'cdefg', S: 'acdfg', t: 'defg', r: 'eg',
+    i: 'c', n: 'ceg', d: 'bcdeg', G: 'acdef', H: 'bcefg', L: 'def', o: 'cdeg', u: 'cde', E: 'adefg', c: 'deg', U: 'bcdef', P: 'abefg',
+    0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
+  // With F held: which way, the notch, and the speed in tenths of a segment a second.
+  function readout() {
+    var e = engineConsist(), v = Math.min(99, Math.round(Math.abs(e ? e.v : 0) * 10));
+    var word = braking ? 'br' : notch > 0 ? 'Ah' : notch < 0 ? 'bA' : 'St';
+    return word + ' ' + (notch ? Math.abs(notch) : ' ') + ' ' + (v < 10 ? '0' : '') + v;
+  }
+  // ---------- the renderers: four ways to put the same railway on the segments ----------
+  var VIEWS = ['trAin', 'HiLLS', 'routE', 'coUPLE', 'GoAL'], view = 0;
+  var HEIGHT = { a: 0.625, f: 0.5, b: 0.5, g: 0.375, e: 0.25, c: 0.25, d: 0.125 };
+  function cover(lit, weight) {            // each step of stock adds to its segment
+    consists.forEach(function (c) {
+      if (c.alarm > clock && (clock * 4) % 1 < 0.5) return;          // knocked or derailed: it blinks
+      var mine = engineOf(c) >= 0;
+      c.cells.forEach(function (b) { var w = weight(b, mine); if (w) { var p = segs[b.seg].parent; lit[p] = (lit[p] || 0) + w / S; } });
+    });
+  }
+  function route(base) {                   // the way ahead as the points are set: bright as far as it would coast
+    var c = engineConsist(); if (!c) return;
+    var nose = c.cells[engineOf(c)].nose ? 1 : -1;
+    var dir = Math.abs(c.v) > 0.05 ? Math.sign(c.v) : notch ? Math.sign(notch) * nose : nose;
+    var lead = dir > 0 ? c.cells[0] : c.cells[c.cells.length - 1];
+    var seg = lead.seg, N = dir > 0 ? lead.front : other(lead.seg, lead.front), v = Math.abs(c.v);
+    var coast = (v / K_DRAG - ROLL / (K_DRAG * K_DRAG) * Math.log(1 + K_DRAG * v / ROLL)) * S;
+    for (var i = 0; i < 20 * S; i++) {
+      var nx = next(seg, N); if (!nx || occupant(nx)) break;
+      var p = segs[nx].parent; base[p] = (base[p] || 0) + (i < coast ? 0.75 : 0.25) / S;
+      N = other(nx, N); seg = nx;
+    }
+  }
+  function render() {
+    var lit = {}, base = {}, id;
+    if (view === 0) cover(lit, function (b) { return b.car.kind === 'engine' ? 1 : b.car.glow; });
+    else if (view === 3) cover(lit, function (b, mine) { return b.car.kind === 'engine' ? 1 : mine ? 0.625 : 0.25; });
+    else {
+      if (view === 1) DSEG.forEach(function (d) { base[d.id] = HEIGHT[d.letter]; });
+      else if (view === 2) route(base);
+      else ['L', 'R'].forEach(function (side) { goal[side].forEach(function (car, i) { base[SIDING[side][i]] = car.glow; }); });
+      cover(lit, function (b) { return b.car.kind === 'engine' ? 1 : 0; });
+      for (id in base) lit[id] = Math.max(lit[id] || 0, base[id]);
+    }
+    return lit;
+  }
+  function bar(n) { return Math.max(0, Math.min(4, n)) / 4; }   // one lamp takes four notches
+  function draw() {
+    var id, lit = render(), levels = +document.getElementById('lev').value;
+    var txt = reading ? readout() : sayUntil > clock ? (say + '       ').slice(0, 7) : null;
+    for (id in segEl) segEl[id].setAttribute('opacity',
+      txt ? (FONT[txt[+id.slice(1) - 1]].indexOf(id[0]) >= 0 ? 1 : 0) : Math.round(Math.min(1, lit[id] || 0) * levels) / levels);
+
+    // The throttle glows faintly where it is set; the train's speed, in notches, fills it to full.
+    var eng = engineConsist(), sp = 0;
+    if (eng) { var u = eng.v * (eng.cells[engineOf(eng)].nose ? 1 : -1); sp = Math.sign(u) * (Math.sqrt(0.0625 + 0.32 * Math.abs(u)) - 0.25) / 0.16; }
+    var lamps = [points.M0.set, Math.abs(notch) / NOTCH_MAX, notch < 0 || (!notch && sp < -0.3), braking,
+      Math.min(1, Math.abs(sp) / NOTCH_MAX), points.M7.set, 0];
+    lamps.forEach(function (on, i) { lampEl[i].setAttribute('opacity', Math.round(+on * levels) / levels); });
+
+    planG.setAttribute('display', document.getElementById('plan').checked && !txt ? '' : 'none');
+    ['M0', 'M7'].forEach(function (n) { var p = points[n];
+      [[p.pn, !p.set], [p.ps, p.set]].forEach(function (x) {
+        planEl[x[0]].setAttribute('stroke-width', x[1] ? 2.6 : 1.2);
+        planEl[x[0]].setAttribute('stroke-dasharray', x[1] ? '' : '2 4');
+      });
+    });
+
+    var e = engineConsist(), cars = e ? e.cells.length / S - 1 : 0;
+    document.getElementById('status').textContent =
+      'Lever: ' + (braking ? 'brake' : notch ? (notch > 0 ? 'ahead ' : 'astern ') + Math.abs(notch) + ' of ' + NOTCH_MAX : 'stop') + '  ·  ' + (e ? Math.abs(e.v).toFixed(1) : '0.0') + ' seg/s  ·  engine + ' + cars + (cars === 1 ? ' car' : ' cars') + '  ·  ' + VIEWS[view] +
+      '  ·  goal from each buffer: left ' + goal.L.map(function (c) { return c.name; }).join(', ') + '; right ' + goal.R.map(function (c) { return c.name; }).join(', ') + (solved ? '  ·  done' : '');
+  }
+
+  // ---------- the keypad ----------
+  var LEGEND = { 'F': 'numbers', '4': 'less', '6': 'more', '2': 'brake', '0': 'coast', '1': 'L points', '3': 'R points', '8': 'uncouple', 'B': 'restart', 'C': 'view' };
+  var keysEl = document.getElementById('keys'), btn = {};
+  '789A456B123C0FED'.split('').forEach(function (ch) {
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'key-' + ch;
+    b.innerHTML = '<b>' + ch + '</b><span>' + (LEGEND[ch] || '&nbsp;') + '</span>';
+    if (!LEGEND[ch]) { b.className = 'idle'; b.tabIndex = -1; b.setAttribute('aria-disabled', 'true'); }
+    else {
+      var rep = null;
+      b.addEventListener('pointerdown', function (ev) { ev.preventDefault(); key(ch, true);
+        clearInterval(rep); clearTimeout(rep);
+        if (ch === '4' || ch === '6') rep = setTimeout(function () { rep = setInterval(function () { key(ch, true); }, 140); }, 350); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (t) { b.addEventListener(t, function () { clearInterval(rep); clearTimeout(rep); key(ch, false); }); });
+      b.addEventListener('keydown', function (ev) { if ((ev.key === 'Enter' || ev.key === ' ') && !ev.repeat) { ev.preventDefault(); key(ch, true); } });
+      b.addEventListener('keyup', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') key(ch, false); });
+    }
+    keysEl.appendChild(b); btn[ch] = b;
+  });
+  var ARROWS = { ArrowLeft: '4', ArrowRight: '6', ArrowDown: '2' };
+  function fromEvent(ev) {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return null;
+    if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'BUTTON')) return null;
+    var ch = ARROWS[ev.key] || (ev.key.length === 1 ? ev.key.toUpperCase() : '');
+    return LEGEND[ch] ? ch : null;
+  }
+  window.addEventListener('keydown', function (ev) { var ch = fromEvent(ev); if (!ch) return; ev.preventDefault();
+    if (!ev.repeat || ch === '4' || ch === '6') { key(ch, true); btn[ch].classList.add('down'); } });
+  window.addEventListener('keyup', function (ev) { var ch = fromEvent(ev); if (!ch) return; key(ch, false); btn[ch].classList.remove('down'); });
+
+  // ---------- run ----------
+  document.getElementById('sub').addEventListener('change', function () { S = +this.value; reset(); });
+  reset();
+  var prev = null, acc = 0;
+  function frame(t) {
+    if (prev !== null) acc += Math.min(0.1, (t - prev) / 1000);
+    prev = t;
+    while (acc >= 1 / HZ) { step(1 / HZ); clock += 1 / HZ; acc -= 1 / HZ; }
+    draw(); requestAnimationFrame(frame);
+  }
+  draw(); requestAnimationFrame(frame);
+  window.__rail = { goal: function () { return goal; }, solved: function () { return solved; }, put: function (list) { consists = list.map(function (a) { return place(a[0], a[1], a[2]); }); },
+    key: key, step: function (dt) { step(dt); clock += dt; }, setS: function (n) { S = n; reset(); },
+    state: function () { return consists.map(function (c) { var out = [];
+      c.cells.forEach(function (b) { var t = b.car.kind[0] + ':' + segs[b.seg].parent; if (out[out.length - 1] !== t) out.push(t); });
+      return c.v.toFixed(2) + ' ' + out.join(','); }); } };
+})();
+</script>

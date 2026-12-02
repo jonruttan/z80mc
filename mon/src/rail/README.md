@@ -1,0 +1,265 @@
+# rail
+
+A railway on the front panel's seven digits: an engine and three cars
+that couple and uncouple, hills, corners, and a shunting puzzle. The
+segments are the track, and a segment's brightness says how much of it
+a vehicle covers. Run at 8000 from the v1.5 monitor.
+
+The keys at a glance are on [the card](../../../docs/rail-card.md).
+
+## Build
+
+    x -l asm -- -C Z80 -o rail.hex rail.asm
+
+x-asm needs about 1 GB for this file.
+
+## Run
+
+Send `rail.hex` with the monitor's `H`, then `G8000`; or put it on the SD
+card as `RAIL.HEX` and run it from there. F+E goes back to the monitor.
+
+## The track
+
+```
+ ─ ─ ─ ─ ─ ─ ─     the top row: the summit
+│             │    the uprights of digits 1 and 7: the hills
+ ─ ─ ─   ─ ─ ─     the middle row: two sidings, a buffer at digit 4
+│             │
+ ─ ─ ─ ─ ─ ─ ─     the bottom row: the valley
+```
+
+The top and bottom rows and the outer uprights are the main loop. Ahead
+is clockwise. A train running ahead goes straight past both sets of
+points; it backs into a siding.
+
+To put cars in a siding:
+
+1. Run ahead until the whole train is past the siding's points: on the
+   bottom row for the right siding, on the top row for the left.
+2. Stop, and throw the points: 3 for the right, 1 for the left. The
+   siding lights up.
+3. Run astern. The last car goes in first, to the buffer.
+4. 8 leaves the car at the buffer end. Again, the next.
+5. Run ahead to pull the rest out.
+
+## Keys
+
+| Keys | |
+|---|---|
+| 4, 6 | the throttle, less and more: eight notches ahead, eight astern. Hold to keep going |
+| 0 | coast: the throttle shut, no brake |
+| 2 | the brake, while held; it shuts the throttle too |
+| 1, 3 | throw the left points, the right points |
+| 8 | uncouple the car farthest from the engine |
+| C | the next view; it says which |
+| B | the level dealt again, with a new draw of the cars; the clock starts again |
+| D | the time since the deal, counting on while it shows, then the level's best |
+| 7, 9 | the level before, the next; it says which |
+| F | held: the throttle and speed in figures |
+| F+E | back to the monitor |
+
+With F held, `Ah 5 21` is ahead, notch 5, 2.1 segments a second. `bA` is
+astern, `St` stopped, `br` the brake.
+
+## Lamps
+
+Left to right:
+
+| Lamp | |
+|---|---|
+| 1 | the left points are set for the siding |
+| 2 | the throttle, brighter with each notch |
+| 3 | astern: asked for, or rolling back |
+| 4 | the brake |
+| 5 | the speed, brighter as it rises; as bright as lamp 2 when the train has the speed the throttle asks for |
+| 6 | the right points are set for the siding |
+| 7 | the beeper |
+
+## Views
+
+| Name | Shows |
+|---|---|
+| `trAin` | the stock: the engine at full, the cars at three quarters, a half and a quarter |
+| `GoAL` | each siding as it should end up |
+| `HiLLS` | the track by its height, the higher the brighter |
+| `routE` | the way ahead as the points are set, bright as far as the train would roll with the throttle shut, to the next buffer or vehicle |
+| `coUPLE` | the engine's own cars bright, loose stock dim |
+
+The engine shows at full in all of them. Empty track glows at the
+lowest level: the loop always, a siding while its points are set for it.
+
+## Levels
+
+| Name | |
+|---|---|
+| `Sort` | The cars start behind the engine; the goal is drawn at random |
+| `SHunt` | The cars start in the sidings and are to be rearranged |
+| `StEEP` | A weak engine at the foot of the hills: it cannot take all three cars up at once |
+| `diP` | The sidings slope down to their buffers: a car let go in one rolls in, and has to be hauled out |
+| `GLASS` | As `SHunt`, but knock a car and it says `LoSt` and deals again |
+| `tunnEL` | The mountain: the right-hand side is a tunnel. The goal is drawn at random |
+| `turn` | The cross: no sidings, the middle row one line from the left points to the right. Turn the train round |
+| `FAn` | The fan: a headshunt and three sidings. Turn the cars end for end in the middle siding |
+
+A level is a record of data at the end of `rail.asm` (`LEVELS`): its
+layout, where the stock starts, the goal, what each vehicle weighs, how hard the
+engine pulls, how hard the hills do, the land, and whether a knock
+loses. A new level is a record and a name; its comment there gives the
+layout. The cars in a record are placeholders, and each deal draws
+which real car stands for each, so one record gives six puzzles.
+
+The four vehicles' masses must come to 5 or less.
+
+A land gives each segment a slope: level, gentle or steep, down one
+way or the other. Each land is made for one layout.
+
+## Tunnels
+
+In `tunnEL` the two uprights of digit 7 are a tunnel through a
+mountain. They stand for six segments of track, not two, sloping
+gently, with the right siding's points inside. What is in the tunnel is
+not shown: the uprights glow dimly while it is empty and brighter while
+anything is in it. Where in the tunnel it is, you judge by its speed
+and the time it has been in.
+
+To back into the right siding, run ahead until the whole train is out
+of the tunnel on the bottom row, throw the right points, and run astern
+up into the tunnel.
+
+## Turning the train
+
+In `turn` the middle row is one line, joining the left points to the
+right, with a tunnel under digit 4. There are no sidings. The goal is
+the train turned round: the engine and all three cars coupled, stopped,
+wholly on the loop, the engine facing anticlockwise, the way it does
+not face at the start. Then `donE`, and the time.
+
+Back the train round the top with the left points set (1), and it
+goes along the middle line and out down the right-hand side onto the
+bottom row, turned. Or run ahead onto the bottom row, set the right
+points (3), and back up through the middle line onto the top row. Once
+turned, ahead is anticlockwise. Take the corners gently: there are four
+on the way. `GoAL` has no sidings to show here, so it shows
+the track alone.
+
+## The fan
+
+In `FAn` the track is a yard, not a loop:
+
+```
+     ┌─ ─ ─ ─ ─      the top siding: points 1, lamp 1
+ ─ ─ ─ ─ ─ ─ ─       the middle siding, straight on
+│      └─ ─ ─ ─      the bottom siding: points 3, lamp 6
+ ─ ─                 the headshunt, from its buffer under digit 2
+```
+
+The headshunt runs from its buffer along the bottom of digits 2 and 1,
+up digit 1's lower left and along the middle to the first points, at
+the left of digit 3. Set (1), they turn up to the top row; straight on,
+the middle row runs to the second points, at the left of digit 4. Set
+(3), they turn down to the bottom row; straight on is the middle
+siding. Ahead runs out of the headshunt towards the sidings. The yard
+is level.
+
+The cars start in the middle siding, the engine at the headshunt's
+buffer. The goal is the same three cars in the middle siding turned end
+for end. The headshunt holds the engine and all three cars.
+
+Cars left touching are one cut to the engine: run gently onto the
+nearest and it couples them all, and 8 then leaves them one at a time,
+the farthest first. So the cut can be drawn out whole, a car left in
+each siding on the way, and taken back in the other order.
+
+## The puzzle
+
+`GoAL` shows which car is to stand in each siding, counted from its
+buffer.
+When they stand so, the engine has none coupled and nothing is moving,
+the display says `donE`. Which cars and in what order is what counts;
+where in the siding they stand does not.
+
+## The time
+
+Each deal is timed, from the deal to `donE`. After `donE` the display
+says the time in minutes and seconds:
+
+| | |
+|---|---|
+| `b  3 25` | 3 minutes 25 seconds, the best yet on this level, and kept as its best |
+| `t  5 00` | 5 minutes, not the best; the best follows it as `b  3 25` |
+
+D says the time so far, `t  1 23`, and it counts on while it shows;
+then the level's best, if it has one. Choosing a level with 7 or 9 says
+its name and then its best. The bests are kept until the game is left with F+E. 99 59 is the
+most it shows.
+
+The clock is the game's own: with interrupts off there is no other. A
+tic counts as 9/256 of a second, which is what a tic takes on average
+while playing. A tic with more work in it takes longer, so the time can
+be a little off real time. Every run is timed the same way, though, so
+two runs compare fairly.
+
+The first deal after loading is always the same: the draw depends on
+when keys are pressed, and none have been yet.
+
+## How it handles
+
+- A notch asks for a speed. The engine pulls towards it, harder on a
+  short train, and never holds the train back: shut the throttle and it
+  coasts.
+- The uprights are hills. A car left on one rolls off.
+- A consist bent round a corner drags. Into a corner faster than notch 7
+  runs and it comes off: it stops dead, blinks, and its throttle shuts.
+- Run gently into standing stock and it couples. Run in hard and it is
+  knocked on, and blinks. Only the engine's consist couples: loose cars
+  that meet push each other, so cars left touching stay as they were
+  left.
+- A car just uncoupled is pushed, not coupled, until a gap has opened.
+  Uncouple on the move and it keeps its speed.
+
+## How it works
+
+The header of `rail.asm` has the detail. In short:
+
+- **The scan.** The firmware lights one column a millisecond, which is
+  too slow to dim a segment without flicker. Here interrupts are off and
+  the display is scanned in a tight loop, a column every 73 T states.
+  Brightness is a number 0-15 kept as four bit planes, shown over
+  fifteen rounds. `../dim/dim.asm` is the first test of the idea.
+- **The work** is cut into eleven slices, one after each cycle of the
+  scan with the display dark: the keys, the physics, then the next
+  picture built into the planes not on show. Eleven slices are a tic,
+  about 35 ms at 4 MHz: 32 standing still, up to 41 with the physics
+  busy.
+- **The track** is cut finer than the display: eight steps to a segment.
+  A consist is the list of steps it stands on, so its tail follows where
+  its head went whatever the points do afterwards.
+- **The layout** is data (`T_OVAL` in `rail.asm`): for each segment,
+  where it is drawn, whether it is an upright, and where each of its
+  ends leads, through points or to a buffer; and the sidings the
+  puzzle uses, up to three. Up to 32 segments.
+- **The keys** are read here too, since the firmware is not scanning.
+
+## Testing
+
+    python3 test/test_rail.py
+
+runs `rail.hex` in a small Z80 written for the purpose (`test/z80.py`:
+the instructions the game uses, and port 40's column counter and keys).
+It drives the game through its keys, level by level, and checks the
+bookkeeping after every tic: four vehicles, no two on one step, every consist unbroken,
+and the occupancy map agreeing. It reads the variables' addresses from
+`rail.asm`, so it follows the source.
+
+It does not model brightness. Flicker and the beeper's sound are for
+the card to show. `test/z80.py` also has a Z80 that counts T states
+(`TZ80`), slower, which is how the length of a tic was measured.
+
+x-z80mc is not used: with interrupts off and port 40 written in a tight
+loop it ran past 1 GB within seconds.
+
+## The mock
+
+`mock.html` is the browser sketch the game was designed in. It is not
+kept in step: the lamps and the track are the same, but the game has
+moved on from it.
