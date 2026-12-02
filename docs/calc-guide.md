@@ -144,7 +144,6 @@ opens on the one in use.
 | `CHAr` | `c` | the low byte's code and its character | `c05  ^E` |
 | `bin` | `b` | binary, four bits at a time | `b0 0101` |
 | `SiGnEd` | `d` | decimal, with its sign | `d 15877` |
-| `inSt` | `i` | the bytes read as a Z80 instruction | `iLD A,0` |
 | `oct` | `o` | octal, three digits a byte | `o076005` |
 | `FLAGS` | `F` | the Z80's flags | `F------` |
 | `FiXEd` | `q` | 8.8 fixed point | `q62.019` |
@@ -173,14 +172,6 @@ is how Z80 opcodes divide into fields.
 (`nuL` `bS` `tAb` `LF` `Cr` `ESC` `SP` `dEL`) or as `^A`; codes over 7F
 show `--`.
 
-### Instructions
-
-X's bytes are read as an instruction: `3E05` is `LD A,05`. A long one
-slides with F+4 and F+6. A `JR` or `DJNZ` is read as if it stood at the
-address in Y, so it shows where it would go: `8000` F+D `18FE` is
-`JR 8000`. Only X's two bytes are there, so the last bytes of a longer
-instruction read as 00. In 8 bits it reads the one byte: `76` is `HALT`.
-
 ### Fixed point
 
 The high byte is the whole part and the low byte is 256ths, with a
@@ -201,7 +192,7 @@ last key.
 | `oct` | 0-7 | six digits, three a byte. A byte over 377 says `too biG` at Enter |
 | `rEAL` | 0-9 | up to sixteen digits; see below |
 | `FiXEd` | 0-9 | typed as a decimal number, kept as 8.8: `1` `F` `5` is 0180 |
-| `FLAGS` `CHAr` `inSt` | none | a digit starts a number on the line last typed on |
+| `FLAGS` `CHAr` | none | a digit starts a number on the line last typed on |
 
 ### The letters on the decimal lines
 
@@ -307,7 +298,7 @@ LoGiC   And or Xor CPL
 SHiFt   SLA SrA SrL rLC rrC rL rr
 bit     bit SEt rES onES LEAd tAiL LEFt riGht FLiP hiLo nibS SiGn
 StAC    LooK SuAP droP roLL LASt CLr CLEAr
-bASE    HEX dEC CHAr bin SiGnEd inSt oct FLAGS FiXEd rEAL
+bASE    HEX dEC CHAr bin SiGnEd oct FLAGS FiXEd rEAL
 Conv    int rEAL  AnGLE  tEMP  LEn  tiME  bCd  iEEE
 PEEh    bYtE PAir  Put bY  Put PA
 CArrY   AdC SbC CP dAA SCF CCF
@@ -561,7 +552,7 @@ r 1.414213562373095  h 3FF6A09E667F3BCD  F ------
 
 The number before `>` is how many numbers the stack has. A word shows
 as its `HEX`, `dEC`, `SiGnEd`, `bin`, `CHAr` and `FLAGS` lines have it,
-and as the line in use has it when that is `oct`, `inSt` or `FiXEd`. A
+and as the line in use has it when that is `oct` or `FiXEd`. A
 real shows as its `rEAL`, `HEX` and `FLAGS` lines. (This is `CALC.HEX`;
 in the firmware's ROM the terminal has the keys only, below.)
 
@@ -670,7 +661,6 @@ the sum of the 256 bytes from 8000.
 - On `FiXEd`, the `SCi` functions take the word as a whole number. Use
   `Conv` first.
 - `dAA` is for 8 bits.
-- The `inSt` line has only two bytes to read.
 - An octal byte over 377 is not refused until Enter.
 
 ## The keys on one page
@@ -699,7 +689,7 @@ firmware's soft reset.
 | `bin` | 0 1; 4 6 move | | | |
 | `oct` | 0-7 | | | |
 | `FLAGS` | start a number | C: carry | | |
-| `CHAr`, `inSt` | start a number | | | |
+| `CHAr` | start a number | | | |
 
 **In the tree:** 8 2 move, 6 or D in, 4 or B out, D or 5 do, 7 help,
 F leave.

@@ -38,7 +38,7 @@ checks = [
  ('clear 8bit 300 16bit', 'r 300 '),
  ('clear $8000 peek', 'h 00'),
  ('clear 170 fact', 'r 7.257415615307999E306'),
- ('clear $3E05 inst', 'i LD A,05'),
+ ('clear $3E05 oct', 'o 076005'),
  ('clear 3 fixed', 'q 0.0117'),
  ('hex', 'h 0003 '),
  ('clear 1 0 /', '? Err'),

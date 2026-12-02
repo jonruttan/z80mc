@@ -29,7 +29,7 @@ is the key F.
 
 ## The lines
 
-The left digit says which. A word has all ten; a real has `r`, `h` and
+The left digit says which. A word has all nine; a real has `r`, `h` and
 `F`.
 
 | | Line | Type | A B C D | E | F |
@@ -39,13 +39,12 @@ The left digit says which. A word has all ten; a real has `r`, `h` and
 | `c` | low byte as a char | | | | |
 | `b` | binary | 0 1; 4 6 move a nibble | | | |
 | `d` | signed | 0-9 | + - x / | sign; `EE` tens | point: a real |
-| `i` | X as an opcode | | | | |
 | `o` | octal, byte by byte | 0-7 | | | |
 | `F` | flags `S Z h P n C` | | C: carry | | |
 | `q` | 8.8 fixed point | 0-9 | + - x / | sign | point |
 | `r` | real | 0-9 | + - x / | sign; `EE` exponent, then E its sign | point |
 
-On `F`, `c` and `i` a digit starts a number on the line last typed on.
+On `F` and `c` a digit starts a number on the line last typed on.
 
 ## In the tree
 

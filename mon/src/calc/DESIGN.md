@@ -22,7 +22,7 @@ because this is a computer and not a calculator:
   functions;
 - **constants and conversions**, the card's own addresses among them;
 - **help on whatever is in front of you**, one key away;
-- things later than the 16C: the instruction a number would be, 8.8
+- things later than the 16C: 8.8
   fixed point, leading and trailing zeros, CRC-16, undo, and keys
   recorded and played back.
 
@@ -61,7 +61,6 @@ Beyond it:
 | `SiGn` | sign-extend the low byte to 16 bits |
 | `JrEL` | Y the JR's address, X where it goes: the offset byte |
 | `SuM`, `Cr16` | a block's byte sum, or the CRC-16 that XMODEM-CRC checks |
-| the `i` line | X read as an instruction's bytes |
 | the `q` line | X as 8.8 fixed point, as games use it |
 | reals | the scientific functions, constants and conversions |
 
@@ -206,13 +205,21 @@ ten being cut short at 64 bits and not rounded.
 | help text and the manual | 4.5 KB |
 | the terminal's lines (`term.asm`) | 2.3 KB |
 | variables | 1.9 KB of RAM; a place on the stack is nine bytes, and undo keeps eight stacks |
-| in the firmware (`calcrom.asm`): the core, no reals, the panel's disassembler and HELP | 7.0 KB from `CALC_ORG`; variables 1.0 KB from `CALC_VARS` |
+| in the firmware (`calcrom.asm`): the core, no reals, the panel's HELP | 7.0 KB from `CALC_ORG`; variables 1.0 KB from `CALC_VARS` |
 
 The core is in the firmware's ROM (`calcrom.asm`), a view of the
 panel. The reals and the help could be loaded from the SD card into
 banked RAM when the SIO board is there; for now the ROM has words only,
 and its help is the panel's.
 Nothing in the code is written to as it runs.
+
+## Taken out
+
+**The instruction line.** There was an `inSt` line that read X's two
+bytes as a Z80 instruction, with the panel's disassembler. It went:
+two bytes are not most instructions, the panel's code view reads
+memory as instructions properly, and the calculator is about numbers.
+On its own the calculator no longer carries a disassembler, 2 KB.
 
 ## Ideas not built
 

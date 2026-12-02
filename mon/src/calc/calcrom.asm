@@ -14,8 +14,7 @@
 ;
 ; There is room for the core only.  The reals are left out (noreal.asm),
 ; and help is the panel's HELP, the page CALC of PANEL.HLP on the SD
-; card; the disassembler is the panel's.  The variables are in RAM at
-; CALC_VARS.
+; card.  The variables are in RAM at CALC_VARS.
 ;======================================================================
 
 CALCROM		EQU	1
@@ -24,12 +23,6 @@ TERM		EQU	0
 CALC_V		EQU	1		;CALC_VERSION
 
 		INCLUDE	"../../../roms/src/v15jrp/api.inc"
-
-; The panel's disassembler (api.inc), under the names core.asm uses.
-DIS		EQU	PNL_DIS
-DHAS		EQU	PNL_DHAS
-DTARG		EQU	PNL_DTARG
-DTXT		EQU	PNL_DTXT
 
 		INCLUDE	"core.asm"
 		INCLUDE	"noreal.asm"

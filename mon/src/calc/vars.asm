@@ -1,7 +1,7 @@
 ;======================================================================
 ; vars.asm - every variable of the calculator, in one block.  As a RAM
 ; program it follows the code, with the stack; for the ROM, calcrom.asm
-; puts it at CALC_VARS, and the panel's disassembler has its own.
+; puts it at CALC_VARS.
 ;======================================================================
 
 ;----------------------------------------------------------------------
@@ -84,7 +84,6 @@ TREEOK		DS	1		;the tree has been opened: it opens where it was left
 CTLINE		DS	1		;the line a word was last typed on
 ELAST		DS	1		;this key was E, the sign
 EPREV		DS	1		;the last key was
-IBUF		DS	4		;X's bytes, for the disassembler
 ODIG		DS	1		;octal digits typed
 QWANT		DS	1		;this key is on the q line
 QTYP		DS	1		;the real being typed is to be 8.8 fixed point
@@ -95,7 +94,7 @@ DMANT		DS	2		;the number before the E
 CSLIDE		DS	1		;how far a long number is slid
 WS		DS	1
 WR		DS	1
-RTXT		DS	26		;a real as text, or an instruction
+RTXT		DS	26		;a real as text
 RFN		DS	2		;the routine a real operation runs
 		IF	REALS
 RBUF		DS	24		;a real as typed
@@ -126,9 +125,6 @@ FND		DS	1		;digits wanted
 FSGN		DS	1
 FFE		DS	1
 RFE		DS	1		;80h: X is shown as d.dddEnn, being too long
-		ENDIF
-		IF	CALCROM=0
-		INCLUDE	"../../../roms/src/v15jrp/panel/disvars.asm"	;the disassembler's own
 		ENDIF
 FUSED		DS	1		;this hold of F has shifted a key, or repeated
 FWAS		DS	1		;F was down when last looked at

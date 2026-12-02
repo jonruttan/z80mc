@@ -14,7 +14,6 @@ TERM		EQU	0
 		INCLUDE	"core.asm"
 		INCLUDE	"noreal.asm"
 		INCLUDE	"nohelp.asm"
-		INCLUDE	"../../../roms/src/v15jrp/panel/dis.asm"
 		INCLUDE	"vars.asm"
 
 		END	START

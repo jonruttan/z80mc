@@ -26,7 +26,6 @@ TERM		EQU	1
 		INCLUDE	"realmod.asm"
 		INCLUDE	"help.asm"
 		INCLUDE	"term.asm"
-		INCLUDE	"../../../roms/src/v15jrp/panel/dis.asm"
 		INCLUDE	"vars.asm"
 
 		END	START
