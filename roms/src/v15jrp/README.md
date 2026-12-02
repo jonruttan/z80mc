@@ -17,10 +17,13 @@ makes, in `out/` (which is not committed):
 |---|---|
 | `v15jrp.hex` | the EPROM |
 | `V15JRP.BIN` | the same to run from RAM bank 15, for sdtools' `fw V15JRP.BIN`, to try it without burning one |
-| `PANEL.HEX` | the panel as a program for RAM at 8000, for a card with any v1.5 firmware |
-| `*.HLP`, `*.HIX`, `HELP.IDX` | the handbook, for the SD card's root directory |
+| `card/` | what goes on the SD card, and nothing else: copy all of it to the card's root directory |
+| `card/PANEL.HEX` | the panel as a program for RAM at 8000, for a card with any v1.5 firmware |
+| `card/*.HLP`, `*.HIX`, `HELP.IDX` | the handbook, for HELP |
 
-and prints where each part lies and the room that is left. It needs
+The rest of `out/` is pieces of the build and their listings.
+
+It prints where each part lies and the room that is left. It needs
 asmx and awk. `ASM=...` names another assembler that takes asmx's
 options.
 

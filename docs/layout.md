@@ -74,7 +74,8 @@ the fork's firmware and `api.inc`, the addresses the parts meet at. The
 panel and the calculator are programs, in `mon/src/panel/` and
 `mon/src/calc/`, each of which also builds as a block of this image.
 `build.sh` there makes the EPROM's image, the image for RAM bank 15,
-`PANEL.HEX` and the SD card's help files, into its `out/`, and prints
+`PANEL.HEX` and the SD card's help files, into its `out/` (what goes
+on the card is in `out/card/`), and prints
 the memory map. Its `README.md` has the parts and the map.
 
 `v15jr.asm` is the EPROM. `v15jr-bank15.asm` is the same firmware built
