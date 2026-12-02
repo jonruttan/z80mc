@@ -3,10 +3,10 @@
 
     python3 test/test_rail.py            (from mon/src/rail)
 
-It reads the variables' addresses out of rail.asm, so it follows the
-source as that changes.  It models port 40 (the column counter and the
-keys) but not time or brightness: what the display looks like is for
-the card to show.
+It reads the variables' addresses out of rail.asm and the pieces it
+includes, so it follows the source as that changes.  It models port 40
+(the column counter and the keys) but not time or brightness: what the
+display looks like is for the card to show.
 """
 import os, random, re, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,7 +16,14 @@ SRC = os.path.join(HERE, '..', 'rail.asm')
 HEX = os.path.join(HERE, '..', 'rail.hex')
 
 # ---- the source's layout
-src = open(SRC).read()
+def read_src(path):
+    """The source with its INCLUDEs read in, as x-asm reads it."""
+    out = []
+    for line in open(path).read().split('\n'):
+        mm = re.match(r'^\s+INCLUDE\s+"?([\w.]+)"?', line)
+        out.append(read_src(os.path.join(os.path.dirname(path), mm.group(1))) if mm else line)
+    return '\n'.join(out)
+src = read_src(SRC)
 def equ(name):
     v = re.search(r'^%s\s+EQU\s+(\w+)' % name, src, re.M).group(1)
     return int(v[:-1], 16) if v.endswith('H') else int(v)

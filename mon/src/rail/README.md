@@ -11,7 +11,11 @@ The keys at a glance are on [the card](../../../docs/rail-card.md).
 
     x -l asm -- -C Z80 -o rail.hex rail.asm
 
-x-asm needs about 1.3 GB for this file.
+`rail.asm` is the header and a list of `INCLUDE`s: the program is in
+pieces (`scan.asm`, `keys.asm`, `move.asm`, `meet.asm`, `draw.asm`,
+`data.asm`, `vars.asm`), because x-asm holds the whole of a file's
+reading in memory at once. In pieces it needs about 600 MB; in one
+file it needed 1.3 GB, and more with each layout.
 
 ## Run
 
@@ -104,7 +108,7 @@ lowest level: the loop always, a siding while its points are set for it.
 | `SLoPE` | The fan with its sidings sloping down to their buffers. A car in each; gather them in the middle |
 | `SHuFFLE` | The fan with a goal drawn over all three sidings, new with each deal |
 
-A level is a record of data at the end of `rail.asm` (`LEVELS`): its
+A level is a record of data in `data.asm` (`LEVELS`): its
 layout, where the stock starts, the goal, what each vehicle weighs, how hard the
 engine pulls, how hard the hills do, the land, and whether a knock
 loses. A new level is a record and a name; its comment there gives the
@@ -254,7 +258,7 @@ The header of `rail.asm` has the detail. In short:
 - **The track** is cut finer than the display: eight steps to a segment.
   A consist is the list of steps it stands on, so its tail follows where
   its head went whatever the points do afterwards.
-- **The layout** is data (`T_OVAL` in `rail.asm`): for each segment,
+- **The layout** is data (`T_OVAL` in `data.asm`): for each segment,
   where it is drawn, whether it is an upright, and where each of its
   ends leads, through points or to a buffer; and the sidings the
   puzzle uses, up to three. Up to 32 segments.
@@ -269,7 +273,7 @@ the instructions the game uses, and port 40's column counter and keys).
 It drives the game through its keys, level by level, and checks the
 bookkeeping after every tic: four vehicles, no two on one step, every consist unbroken,
 and the occupancy map agreeing. It reads the variables' addresses from
-`rail.asm`, so it follows the source.
+`rail.asm` and the pieces it includes, so it follows the source.
 
 It does not model brightness. Flicker and the beeper's sound are for
 the card to show. `test/z80.py` also has a Z80 that counts T states
