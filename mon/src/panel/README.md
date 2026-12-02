@@ -20,7 +20,7 @@ registers, tracing. Notes and the extra lines come next.
     sh ../../../roms/src/v15jrp/build.sh
 
 builds everything into `roms/src/v15jrp/out/` (the README there has
-the whole image). `main.asm` is the
+the whole image); what goes on the SD card is in `out/card/`. `main.asm` is the
 panel; `panel.asm` builds it as a program for RAM at 8000, `PANEL.HEX`,
 which runs under any v1.5 firmware and searches the ROM for the three
 things of the firmware's it needs. `panelrom.asm` builds the same code

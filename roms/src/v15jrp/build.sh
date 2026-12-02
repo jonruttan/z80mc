@@ -8,8 +8,9 @@
 #	out/v15jrp.hex	the EPROM: the firmware, the panel and the
 #			calculator, joined
 #	out/V15JRP.BIN	the same to run from RAM bank 15 (sdtools' fw)
-#	out/PANEL.HEX	the panel as a program for RAM, for any v1.5
-#	out/*.HLP *.HIX HELP.IDX	the handbook, for the SD card
+#	out/card/	what goes on the SD card, and nothing else:
+#		PANEL.HEX, the panel as a program for RAM, for any v1.5,
+#		and the handbook as *.HLP *.HIX HELP.IDX
 # and prints where each part lies and what room is left.  The parts are
 # assembled apart, since their names would clash, and meet at the
 # addresses in api.inc; hexjoin.awk refuses parts that overlap.
@@ -18,8 +19,13 @@ set -e
 here=$(cd "$(dirname "$0")" && pwd)
 top=$(cd "$here/../../.." && pwd)
 out=$here/out
+card=$out/card
 ASM=${ASM:-asmx}
 mkdir -p "$out"
+# The card's files go in card/ only; clear what an older build left.
+rm -rf "$card"
+rm -f "$out"/PANEL.HEX "$out"/*.HLP "$out"/*.HIX "$out"/HELP.IDX
+mkdir -p "$card"
 
 # as DIR SOURCE NAME [ASM OPTIONS]: assemble DIR/SOURCE into out/NAME,
 # with a listing, and stop if it has an error.
@@ -60,8 +66,9 @@ dd if="$out/panelrom-bank15.bin" of="$out/V15JRP.BIN" bs=1 seek=$((0x$porg)) con
 dd if="$out/calcrom.bin" of="$out/V15JRP.BIN" bs=1 seek=$((0x$corg)) conv=notrunc 2>/dev/null
 
 as $panel panel.asm PANEL.HEX
+mv "$out/PANEL.HEX" "$card/PANEL.HEX"
 
-awk -v splitdir="$out" -f "$top/tools/src/hlp/md2hlp.awk" "$top"/docs/handbook/0*.md >/dev/null 2>&1
+awk -v splitdir="$card" -f "$top/tools/src/hlp/md2hlp.awk" "$top"/docs/handbook/0*.md >/dev/null 2>&1
 
 fwend=$(sym "$out/firmware.lst" FWP_END)
 fwtab=$(sym "$out/firmware.lst" FW_SPSAVE)
@@ -82,3 +89,4 @@ BEGIN {
 	printf "  calc RAM    %s-%04X  %5d bytes, %4d free below the stack at FA00\n", cv, h(cve) - 1, h(cve) - h(cv), 64000 - h(cve)
 }'
 echo "built in $out"
+echo "for the SD card, copy everything in $card"
