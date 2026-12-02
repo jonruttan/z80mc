@@ -14,7 +14,7 @@
 ;	F+7	help on what is shown		F+9	record keys (F+A plays)
 ;	F+B	drop the number typed; else clear X; twice, clear all
 ; F+E (the firmware's soft reset) goes back to the monitor.
-; Lines: h u d b o r F c i q; a real has r h F.  On b, 0 and 1 are the digits.
+; Lines: h u d b o r F c q; a real has r h F.  On b, 0 and 1 are the digits.
 ;
 ; The serial line works too: 0-9 a-f are the keys, / then a key is F+key,
 ; Enter F+D, Esc F+B, Backspace F+4, ? help, the arrows F+8 F+2 F+6 F+4.
@@ -65,9 +65,8 @@ L_O		EQU	4
 L_R		EQU	5
 L_F		EQU	6
 L_C		EQU	7
-L_I		EQU	8
-L_Q		EQU	9
-NLINES		EQU	10
+L_Q		EQU	8
+NLINES		EQU	9
 
 ; The flags.
 F_S		EQU	80H
@@ -510,9 +509,9 @@ LUP2		DEC	A
 		LD	A,C
 		JR	LUP1
 
-; The order the lines come in, most used nearest HEX: h u c b d i o F q,
+; The order the lines come in, most used nearest HEX: h u c b d o F q,
 ; and r last, one back from HEX.  The bASE list (M_BASE) is in it too.
-LORDER		DB	L_H,L_U,L_C,L_B,L_D,L_I,L_O,L_F,L_Q,L_R
+LORDER		DB	L_H,L_U,L_C,L_B,L_D,L_O,L_F,L_Q,L_R
 
 ; A = line A's place in that order.  Keeps B, DE.
 LPOS		LD	HL,LORDER
@@ -597,8 +596,6 @@ SETL7		LD	A,7
 		JR	SETLINE
 SETL8		LD	A,8
 		JR	SETLINE
-SETL9		LD	A,9
-		JR	SETLINE
 
 SAYEND		RET			;nothing further that way: it just stops
 
@@ -639,13 +636,9 @@ LEFTS		LD	A,(CSLIDE)
 		DEC	A
 		LD	(CSLIDE),A
 		RET
-RIGHTS		CALL	ELINE		;a real slides, and an instruction
-		CP	L_I
-		JR	Z,RIGHTS1
-		LD	A,(CST)
+RIGHTS		LD	A,(CST)		;a real slides
 		OR	A
 		RET	Z
-RIGHTS1
 		LD	HL,CSLIDE
 		INC	(HL)
 		RET
@@ -1447,11 +1440,6 @@ SAYITEM		LD	DE,5
 
 JPHL		JP	(HL)
 
-; The disassembler reads each byte through this.  On its own the
-; calculator has all of memory in front of it; in the firmware the
-; panel's RDHL reads memory as its views see it.
-RDHL		LD	A,(HL)
-		RET
 JPIY		JP	(IY)
 
 ; The Z80 does it: A or HL is loaded, the flags put back, the routine
@@ -2769,7 +2757,7 @@ DRAWC1		CALL	ELINE
 		CALL	JUMPTAB
 		RET
 
-LINEDRAW	DW	DLH,DLU,DLD,DLB,DLO,DLR,DLF,DLC,DLI,DLQ
+LINEDRAW	DW	DLH,DLU,DLD,DLB,DLO,DLR,DLF,DLC,DLQ
 
 ; The label, then NUMBUF (up to 0) at the right of the other six.
 LABELRJ		LD	(TXT),A
@@ -3122,77 +3110,6 @@ DLC9		XOR	A
 
 CTRLTAB		DB	00H,"nuL",08H,"bS ",09H,"tAb",0AH,"LF ",0DH,"Cr "
 		DB	1BH,"ESC",20H,"SP ",7FH,"dEL",0FFH
-
-; i: X's bytes read as an instruction, the panel's disassembler doing
-; it.  It is read as if it stood at the address in Y, so a JR or a DJNZ
-; shows where it would go from there.
-DLI		CALL	GETX
-		LD	DE,0
-		LD	(IBUF+2),DE
-		LD	A,(CSIZE)
-		CP	8
-		JR	Z,DLI1
-		LD	A,H
-		LD	(IBUF),A
-		LD	A,L
-		LD	(IBUF+1),A
-		JR	DLI2
-DLI1		LD	A,L
-		LD	(IBUF),A
-		XOR	A
-		LD	(IBUF+1),A
-DLI2		LD	HL,IBUF
-		CALL	DIS
-		LD	A,(DHAS)
-		OR	A
-		JR	Z,DLI4
-		LD	A,(IBUF)	;10 18 20 28 30 38: the relative ones
-		AND	0C7H
-		JR	NZ,DLI4
-		LD	HL,(DTARG)
-		LD	DE,IBUF
-		OR	A
-		SBC	HL,DE
-		PUSH	HL
-		LD	A,1
-		CALL	GETW
-		POP	DE
-		ADD	HL,DE
-		PUSH	HL
-		LD	HL,DTXT
-DLI3		LD	A,(HL)
-		OR	A
-		JR	Z,DLI3A
-		INC	HL
-		JR	DLI3
-DLI3A		DEC	HL
-		DEC	HL
-		DEC	HL
-		DEC	HL
-		EX	DE,HL
-		POP	HL
-		CALL	HEX4
-DLI4		LD	HL,DTXT		;O and I are drawn o and i, so that they
-		LD	DE,RTXT		;don't read as 0 and 1
-		LD	B,17
-DLI5		LD	A,(HL)
-		CP	'O'
-		JR	NZ,DLI6
-		LD	A,'o'
-DLI6		CP	'I'
-		JR	NZ,DLI7
-		LD	A,'i'
-DLI7		LD	(DE),A
-		OR	A
-		JR	Z,DLI8
-		INC	HL
-		INC	DE
-		DJNZ	DLI5
-		XOR	A
-		LD	(DE),A
-DLI8		LD	C,0
-		LD	A,'i'
-		JP	WINDOW
 
 ; 8.8 fixed point: the high byte whole, the low byte 256ths.
 DLQ		LD	DE,NUMBUF
@@ -3733,7 +3650,7 @@ HEXDIG		AND	0FH
 		INC	DE
 		RET
 
-BASES		DB	16,10,10,2,8,0,0,0,0,0	;each line's digits; 0: none
+BASES		DB	16,10,10,2,8,0,0,0,0	;each line's digits; 0: none
 
 ;----------------------------------------------------------------------
 ; The tree.  An item: type, where, help, six characters.
@@ -3835,16 +3752,15 @@ M_MEM		DB	4
 		ITM	K_OP,O_POKE,H_POKE,"Put bY"
 		ITM	K_OP,O_POKEW,H_POKEW,"Put PA"
 
-M_BASE		DB	10
+M_BASE		DB	9
 		ITM	K_FN,SETL0,HL_H,"HEX   "	;in LORDER's order
 		ITM	K_FN,SETL1,HL_U,"dEC   "
 		ITM	K_FN,SETL7,HL_C,"CHAr  "
 		ITM	K_FN,SETL3,HL_B,"bin   "
 		ITM	K_FN,SETL2,HL_D,"SiGnEd"
-		ITM	K_FN,SETL8,HL_I,"inSt  "
 		ITM	K_FN,SETL4,HL_O,"oct   "
 		ITM	K_FN,SETL6,HL_F,"FLAGS "
-		ITM	K_FN,SETL9,HL_Q,"FiXEd "
+		ITM	K_FN,SETL8,HL_Q,"FiXEd "
 		ITM	K_FN,SETL5,HL_R,"rEAL  "
 
 ; The lines' names, seven bytes each, in the lines' order.
@@ -3856,7 +3772,6 @@ LNAMES		DB	"HEX",0,0,0,0
 		DB	"rEAL",0,0,0
 		DB	"FLAGS",0,0
 		DB	"CHAr",0,0,0
-		DB	"inSt",0,0,0
 		DB	"FiXEd",0,0
 
 M_SIZE		DB	2
@@ -3942,7 +3857,7 @@ O_POKEW		OPN	C2,0,PPOKEW,P_PLAIN
 ;----------------------------------------------------------------------
 ; Help: each a few lines, in the font's case, then an empty one.
 
-LINEHELP	DW	HL_H,HL_U,HL_D,HL_B,HL_O,HL_R,HL_F,HL_C,HL_I,HL_Q
+LINEHELP	DW	HL_H,HL_U,HL_D,HL_B,HL_O,HL_R,HL_F,HL_C,HL_Q
 
 
 ;----------------------------------------------------------------------

@@ -24,7 +24,6 @@ HL_R		DB	"r  rEAL",0,"0-9 F Point",0,"E SiGn",0,"EE EXPonEnt",0,"tHEn E turnS",0
 HL_O		DB	"o  oCtAL",0,"bYtE bY bYtE",0,"377 377",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_F		DB	"F  FLAGS",0,"S 2 h P n C",0,"C FLiPS CArrY",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_C		DB	"C  CHAr",0,"LoU bYtE",0,"itS CodE And",0,"CHArACtEr",0,"F8 F2 bASE",0,"d MorE HELP",0,0
-HL_I		DB	"i  inStruCtion",0,"X AS An oPCodE",0,"And itS bYtE",0,"Jr GoES FroM Y",0,"F4 F6 SLidE",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 HL_Q		DB	"q  8.8 FiXEd",0,"16 bit onLY",0,"tYPE 0-9",0,"F Point E SiGn",0,"1 F 5 iS 0180",0,"A Add b Sub",0,"C Prod d div",0,"in 8.8",0,"F8 F2 bASE",0,"d MorE HELP",0,0
 
 H_ARITH		DB	"AritHnEtiC",0,"6 GoES in",0,0
@@ -51,7 +50,7 @@ HT_TYPE		DB	"HEX 0-F",0,"bin 0 1 4 6",0,"oct 0-7",0,"dEC SiGnEd rEAL:",0
 		DB	"C Prod d div",0,"F Point on dEC",0,"MAhES A rEAL",0,"on FLAGS CHAr",0
 		DB	"FiXEd A diGit",0,"GoES to tHE",0,"LASt bASE",0
 		DB	0
-HT_BASE		DB	"F8 F2 turn",0,"HEX dEC CHAr",0,"bin SiGnEd inSt",0,"oct FLAGS",0
+HT_BASE		DB	"F8 F2 turn",0,"HEX dEC CHAr",0,"bin SiGnEd oct",0,"FLAGS",0
 		DB	"FiXEd 8.8 rEAL",0,"LEFt LEttEr",0,"nAMES it",0,"bin: 4 6 MoVE",0
 		DB	"nEXt nibbLE",0,"or trEE: bASE",0
 		DB	0

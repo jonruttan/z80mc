@@ -15,8 +15,7 @@ It has a 16-deep stack that holds words (8 or 16 bits) and reals (IEEE
 754 double precision) side by side, the tree of operations with the
 Z80's own flags, the scientific functions, constants and conversions,
 undo, again, recording, LooK and help. `real.asm` is the floating
-point, written here. The `inSt` line reads X's bytes as an instruction,
-with the panel's disassembler (`roms/src/v15jrp/panel/dis.asm`).
+point, written here.
 
 ## The files
 
@@ -84,8 +83,7 @@ the byte view. The panel gives it every key and shows what it draws,
 on the display and on a terminal, so it has no loop or serial line of
 its own. It has words only: there is room from `CALC_ORG` to 7FFF for the core and
 not the reals. F+7 opens the panel's HELP at the page `CALC`
-(`docs/handbook/08-panel.md`), and `inSt` uses the panel's
-disassembler. The panel calls its start
+(`docs/handbook/08-panel.md`). The panel calls its start
 each time the panel is opened, and that keeps the stack, as `G8000`
 does on its own.
 
@@ -98,7 +96,7 @@ several keys, as in the panel. F+keys are the commands:
 |---|---|
 | F+D | enter |
 | F+5 | the tree of operations, open where it was left: 8 / 2 up and down, 6 or D in, 4 or B out, D does it |
-| F+8 / F+2 | the base: `HEX` `dEC` `CHAr` `bin` `SiGnEd` `inSt` `oct` `FLAGS` `FiXEd` `rEAL`, round and round, the most used nearest `HEX` (`LORDER` in `core.asm`). Also `F+5 > bASE`. A real has `rEAL`, `HEX` (its four bytes) and `FLAGS` |
+| F+8 / F+2 | the base: `HEX` `dEC` `CHAr` `bin` `SiGnEd` `oct` `FLAGS` `FiXEd` `rEAL`, round and round, the most used nearest `HEX` (`LORDER` in `core.asm`). Also `F+5 > bASE`. A real has `rEAL`, `HEX` (its four bytes) and `FLAGS` |
 | F+4 / F+6 | slide a real's digits; the binary line's nibble to the left / right. While typing, F+4 rubs out |
 | F+A | again: the last operation, or the recording |
 | F+C | in the firmware, the panel's next view; on its own, nothing. Swap is `F+5 > StAC > SuAP` |
@@ -141,14 +139,6 @@ shows the low byte's code and its character, `c41 'A'`.
 
 A real too long to show beside its exponent is first shown rounded to
 what fits (`r 2E-19`); F+6 then slides over every digit.
-
-## Instructions
-
-On the `inSt` line X's bytes are read as an instruction: `3E05` is
-`LD A,05`, `C9` in 8 bits is `RET`. A long one slides with F+4 / F+6. A
-`JR` or `DJNZ` is read as if it stood at the address in Y, and shows
-where it would go from there: `8000` Enter `18FE` is `JR 8000`. Only X's
-two bytes are there, so a longer instruction's last bytes read as 00.
 
 ## Binary
 
