@@ -74,6 +74,7 @@ trAin  GoAL  HiLLS  routE  coUPLE
 
 ```
 Sort  SHunt  StEEP  diP  GLASS  tunnEL  turn  FAn  SHort  SLoPE  SHuFFLE
+round  LooP
 ```
 
 | | |
@@ -89,6 +90,8 @@ Sort  SHunt  StEEP  diP  GLASS  tunnEL  turn  FAn  SHort  SLoPE  SHuFFLE
 | `SHort` | As `FAn`, but the headshunt holds only two cars: split the cut where it stands |
 | `SLoPE` | The sidings slope to their buffers: a car let go rolls down. Gather the three in the middle |
 | `SHuFFLE` | A goal drawn over all three sidings, new with each deal (B) |
+| `round` | A passing loop. Take the cars from the left spur to the right: the engine must run round them |
+| `LooP` | The loop, a goal drawn over its two spurs, new with each deal (B) |
 
 ## The puzzle
 
@@ -123,3 +126,16 @@ bests last until F+E.
 Ahead runs out of the headshunt to the sidings. The headshunt holds the
 engine and three cars. 1 sets the first points for the top siding, 3
 the second for the bottom; neither, straight on to the middle.
+
+## The loop
+
+```
+   ┌─ ─ ─ ─ ─┐        top track
+ ─ ─ ─ ─ ─ ─ ─        bottom track, points 1 left, 3 right
+│             │
+ ─ ─ ─   ─ ─ ─        two spurs, buffers either side of digit 4
+```
+
+Running round: leave the cars on one track, throw the points at the
+far end, take the engine back by the other track, and couple on at the
+cars' other end.
