@@ -39,10 +39,11 @@ sym() {
 	awk -v n="$2" '{ for (i = 1; i < NF; i++) if ($i == n && $(i+1) ~ /^[0-9A-F][0-9A-F][0-9A-F][0-9A-F]$/) { print $(i+1); exit } }' "$1"
 }
 
+panel=../../../mon/src/panel
 calc=../../../mon/src/calc
 
 as firmware v15jrp.asm firmware.hex
-as panel panelrom.asm panelrom.hex
+as $panel panelrom.asm panelrom.hex
 as $calc calcrom.asm calcrom.hex
 awk -f "$top/tools/src/hex/hexjoin.awk" "$out/firmware.hex" "$out/panelrom.hex" "$out/calcrom.hex" > "$out/v15jrp.hex"
 
@@ -52,13 +53,13 @@ awk -f "$top/tools/src/hex/hexjoin.awk" "$out/firmware.hex" "$out/panelrom.hex" 
 porg=$(sym "$out/panelrom.lst" PNL_ORG)
 corg=$(sym "$out/panelrom.lst" CALC_ORG)
 as firmware v15jrp-bank15.asm firmware-bank15.bin -b 0-7FFFH
-as panel panelrom-bank15.asm panelrom-bank15.bin -b "${porg}H-7FFFH"
+as $panel panelrom-bank15.asm panelrom-bank15.bin -b "${porg}H-7FFFH"
 as $calc calcrom.asm calcrom.bin -b "${corg}H-7FFFH"
 cp "$out/firmware-bank15.bin" "$out/V15JRP.BIN"
 dd if="$out/panelrom-bank15.bin" of="$out/V15JRP.BIN" bs=1 seek=$((0x$porg)) conv=notrunc 2>/dev/null
 dd if="$out/calcrom.bin" of="$out/V15JRP.BIN" bs=1 seek=$((0x$corg)) conv=notrunc 2>/dev/null
 
-as panel panel.asm PANEL.HEX
+as $panel panel.asm PANEL.HEX
 
 awk -v splitdir="$out" -f "$top/tools/src/hlp/md2hlp.awk" "$top"/docs/handbook/0*.md >/dev/null 2>&1
 

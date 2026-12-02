@@ -69,8 +69,10 @@ From the program's folder, with asmx:
     sh roms/src/v15jrp/build.sh
     cd cpm/src/sd && asmx -e -C Z80 -b 0x100 -o cpm-sd.bin cpm-sd.asmx
 
-`roms/src/v15jrp/` is one tree for the firmware with the panel: the
-fork's firmware, the panel, and `api.inc`, the addresses they meet at.
+`roms/src/v15jrp/` is the firmware with the panel and the calculator:
+the fork's firmware and `api.inc`, the addresses the parts meet at. The
+panel and the calculator are programs, in `mon/src/panel/` and
+`mon/src/calc/`, each of which also builds as a block of this image.
 `build.sh` there makes the EPROM's image, the image for RAM bank 15,
 `PANEL.HEX` and the SD card's help files, into its `out/`, and prints
 the memory map. Its `README.md` has the parts and the map.

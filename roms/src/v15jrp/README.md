@@ -29,11 +29,13 @@ options.
 | Folder | |
 |---|---|
 | `firmware/` | `ZMCV15.ASM`, the fork's own copy of the firmware, and its two build files. A change to v15jr that the fork should have is made in both |
-| `panel/` | the panel: `main.asm` and its modules, `panelrom.asm` (the block for the EPROM), `panelrom-bank15.asm`, and `panel.asm` (the program for RAM). Its `README.md` is the short reference |
 | `api.inc` | the addresses the parts meet at, and nothing else: every part INCLUDEs it |
 
-The calculator's block is built from `mon/src/calc/calcrom.asm`, where
-the calculator's own program for RAM is too.
+The panel and the calculator are programs, and their source is with the
+other programs: `mon/src/panel/` and `mon/src/calc/`. Each builds two
+ways from one source: as a program for RAM (`panel.asm`, `calc.asm`),
+and as a block of this image (`panelrom.asm`, `calcrom.asm`). `build.sh`
+builds the blocks from there.
 
 The parts are assembled apart, because their names would clash, and
 joined by `tools/src/hex/hexjoin.awk`, which refuses parts that overlap.

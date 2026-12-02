@@ -10,7 +10,7 @@
 ROMBUILD	EQU	1
 FWBANK		EQU	15
 
-		INCLUDE	"../api.inc"
+		INCLUDE	"../../../roms/src/v15jrp/api.inc"
 		ORG	PNL_ORG
 		INCLUDE	"main.asm"
 

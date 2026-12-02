@@ -3,7 +3,7 @@
 ;File: ZMCv15.asm, built by v15jrp.asm (the EPROM) or v15jrp-bank15.asm (RAM bank 15)
 ;
 ;This is the fork of v15jr (roms/src/v15jr) with the panel: BASIC is left out, and the panel
-;(roms/src/v15jrp/panel), which is assembled on its own and joined to this image, lies where it was: see
+;(mon/src/panel), which is assembled on its own and joined to this image, lies where it was: see
 ;FWP_INIT.  The C key of the front panel's monitor, B at the terminal's, and a card with no boards
 ;open it.
 ;
@@ -7151,7 +7151,7 @@ LED_FONT DB	%10000000, %10000110, %10001100, %10111100, %11010101, %10101000, %1
 
 
 
-;The panel (roms/src/v15jrp/panel) lies where BASIC did, assembled on its own by
+;The panel (mon/src/panel) lies where BASIC did, assembled on its own by
 ;panelrom.asm at PANELROM and joined to this image afterwards.  It begins
 ;with three jumps: off (after a reset), one turn of it, and on (the C key
 ;of this monitor's keypad), and a fourth for B at the terminal.  A card with

@@ -2,7 +2,7 @@
 ;(Version 1.5, July 23, 2017, with the changes listed under Revision)
 ;File: ZMCv15.asm, built by v15jr.asm (the EPROM) or v15jr-bank15.asm (RAM bank 15)
 ;
-;roms/src/v15jrp is the fork of this firmware that has the panel (roms/src/v15jrp/panel) in place of BASIC.
+;roms/src/v15jrp is the fork of this firmware that has the panel (mon/src/panel) in place of BASIC.
 ;
 ;FWBANK, which the including file sets, is 0 for the EPROM.  1 to 15 builds the firmware to be
 ;run from that bank of the SIO board's RAM in place of the EPROM, for testing without a burn:
