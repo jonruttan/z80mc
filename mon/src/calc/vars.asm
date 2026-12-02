@@ -30,6 +30,7 @@ VIEW		DS	1
 TXT		DS	7		;the seven characters to show,
 ANN		DS	1		;then the lamps: the serial line compares the eight
 LASTOUT		DS	8		;what was last written to the serial line
+WFULL		DS	2		;the whole text of this draw's line, if it slides
 CTYP		DS	1		;typing: the line + 1, or 0
 CLIFT		DS	1		;the next number pushes
 COBUF		DS	6		;octal digits as typed
@@ -86,6 +87,7 @@ RFN		DS	2		;the routine a real operation runs
 		IF	REALS
 RBUF		DS	24		;a real as typed
 RSGN		DS	1		;bit 0: it is negative; bit 1: its exponent is
+RFULL		DS	26		;X written out in full, for the terminal
 RKEY		DS	E_LEN		;the place whose digits FDEC last found
 FA		DS	11		;real.asm's own
 FB		DS	11

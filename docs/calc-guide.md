@@ -548,7 +548,11 @@ A message goes after a moment, or at the next key.
 ## From a terminal
 
 The serial line works beside the keypad. Whatever the display shows is
-written as a line, with the lamps after it as dots and stars.
+written as a line, with the lamps after it as dots and stars. A line
+that has to slide on the display is written whole there: a real with
+all its digits, `r0.3333333333333333`; a real's eight bytes; a long
+instruction. (In the firmware's ROM the panel writes the lines, and
+writes the seven characters.)
 
 | Type | For |
 |---|---|

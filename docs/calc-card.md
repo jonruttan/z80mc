@@ -89,4 +89,4 @@ CArrY  dbL    bLoc   ConSt  SCi  SEt   HELP
 
 `0`-`9` `a`-`f` are the keys, `/` then a key is F+key, Return is F+D,
 Esc is F+B, Backspace is F+4, `?` is F+7, and the arrows are F+8 F+2
-F+4 F+6.
+F+4 F+6. A line that slides on the display is written whole.

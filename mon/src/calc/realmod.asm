@@ -585,6 +585,11 @@ DLR1		LD	A,(CTYP)
 		JP	DLR3
 DLR2		LD	HL,CST
 		CALL	RDEC
+		LD	A,16		;every digit, for the terminal
+		LD	DE,RFULL
+		CALL	FFMT
+		LD	HL,RFULL
+		LD	(WFULL),HL
 		XOR	A
 		LD	(RFE),A
 		LD	A,16

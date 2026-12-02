@@ -170,6 +170,7 @@ There is no cursor here, so memory goes by addresses on the stack:
 ## The serial line
 
 The display is also printed on the serial line each time it changes,
-and the terminal's keys work: `0`-`9` `a`-`f` are the keys, `/` then a
+a line that slides on the display being printed whole
+(`r3.141592653589793`), and the terminal's keys work: `0`-`9` `a`-`f` are the keys, `/` then a
 key is F+key, Return is F+D, the arrows are F+8 F+2 F+4 F+6, Backspace
 is F+4, Esc is F+B and `?` is help.
