@@ -25,7 +25,7 @@ Contents:
 15. [Every key](#15-every-key)
 16. [From a terminal](#16-from-a-terminal)
 
-Displays are written as they appear, for example `C000 3E`. The seven
+Displays are written as they appear, for example `D000 3E`. The seven
 digits draw each letter in whatever shape seven segments allow, so some
 are lower case: `PAnEL`, `bYtE`, `diS`.
 
@@ -95,10 +95,13 @@ with it a long help file opens at once, and without it the panel reads
 the file through to find its headings, about ten seconds for the
 longest. The panel works without them; HELP then says `no HLP`.
 
-**Where your own work can go.** Run as a program, the panel occupies
-RAM from 8000 and the editor starts on the page after it, at BC00 as it
-is built now. In the firmware it uses no RAM below E900, and the editor
-starts at 8000. Memory from FB00 up is the firmware's own.
+**Where your own work can go.** Run as a program, the panel and its
+working memory occupy RAM from 8000, and the editor starts on the first
+free page after them: C500 as it is built now, and later as the panel
+grows. In the firmware it uses no RAM below E900, and the editor starts
+at 8000. Memory from FB00 up is the firmware's own. The panel will not
+let you type over itself: it says `PAnEL`. This guide's examples use
+D000, which is free either way.
 
 ## 3. The basics
 
@@ -138,7 +141,7 @@ F+6 where digits are data).
 `rEAd`. The next key clears one early. Section 13 lists them all.
 
 **Where am I?** Views that show text have no room for an address. Hold
-F for about a second and the display shows it, `Ad C01D`, for as long as
+F for about a second and the display shows it, `Ad D01D`, for as long as
 F stays down. Letting go then does not count as an F.
 
 **Help on this view.** 7 (F+7 where digits are data) opens the HELP
@@ -179,40 +182,40 @@ read. `D` and `B` follow calls and jumps and come back, 16 deep.
 
 The program doubles the number 1 three times:
 
-    C000  LD   A,01
-    C002  LD   B,03
-    C004  ADD  A,A
-    C005  DJNZ C004
-    C007  RET
+    D000  LD   A,01
+    D002  LD   B,03
+    D004  ADD  A,A
+    D005  DJNZ D004
+    D007  RET
 
-It goes at C000, which is free however the panel was started. `F` in
+It goes at D000, which is free however the panel was started. `F` in
 the code view opens the chooser, which writes an instruction at the
 address and moves on to the next one. Section 9 is the full account;
 this is enough to use it.
 
-1. `1`, then `C` `0` `0` `0`, then `F+D`: the code view at C000.
+1. `1`, then `D` `0` `0` `0`, then `F+D`: the code view at D000.
 2. **LD A,01.** `F` opens the chooser, on `Ld`. `D` goes into it; it
    says `LiSt` for a few seconds, then shows `Ld A,A`. The first
    operand is already A. `9` goes to the next sort of second operand:
    once for memory, `Ld A,(H`, and again for a number, `Ld A,n`. `D`
    takes it. It asks `n`: type `0` `1`, then `F+D`. The code view comes
-   back at `C002`.
+   back at `D002`.
 3. **LD B,03.** `F`, `D`, then `2` for the next first operand, `Ld b,A`,
    and `9` twice as before: `Ld b,n`. `D`, then `0` `3`, `F+D`. Now at
-   `C004`.
+   `D004`.
 4. **ADD A,A.** `F`. The chooser is on `Ld`, in the group `LoAd`; `2`
    twice moves down two groups, to `Arith`, and shows its first
    mnemonic, `Add`. `D` goes in and shows `Add A,A` at once. `D` takes
-   it; it needs no value. Now at `C005`.
-5. **DJNZ C004.** `F`, then `8` once, back up to the group `brAnch`,
+   it; it needs no value. Now at `D005`.
+5. **DJNZ D004.** `F`, then `8` once, back up to the group `brAnch`,
    which shows `JP`. `6` twice: `dJnZ`. `D`: it has only one form, so
-   it asks straight away where it goes, `Ad C005`. Type `C` `0` `0`
-   `4`, then `F+D`. The chooser works out the distance. Now at `C007`.
+   it asks straight away where it goes, `Ad D005`. Type `D` `0` `0`
+   `4`, then `F+D`. The chooser works out the distance. Now at `D007`.
 6. **RET.** `F`: the chooser is still on `dJnZ`. `6` twice: `rEt`. `D`
    shows plain `rEt`, the first of its forms. `D` takes it.
 
-To check it, `1`, `C000`, `F+D`, and read down with `2`: `C000 Ld`,
-`C002 Ld`, `C004 Ad`, `C005 dJ`, `C007 rE`. Slide with `6` to see the
+To check it, `1`, `D000`, `F+D`, and read down with `2`: `D000 Ld`,
+`D002 Ld`, `D004 Ad`, `D005 dJ`, `D007 rE`. Slide with `6` to see the
 operands.
 
 If you take the wrong instruction, `3` undoes it a byte at a time, and
@@ -220,14 +223,14 @@ If you take the wrong instruction, `3` undoes it a byte at a time, and
 
 ### Run it under the debugger
 
-1. `1`, `C000`, `F+D` to go to the start.
+1. `1`, `D000`, `F+D` to go to the start.
 2. `5` opens the menu at `-Edit`. `2` twice moves to `-run`. `6` goes
    in, to `Go`. `2` moves to `dEbuG`. `5` does it.
 3. The first time, the display says `ALiGn` for a moment while the
-   debugger times its step. Then the debug view shows `C000_Ld`, with
+   debugger times its step. Then the debug view shows `D000_Ld`, with
    lamps 4 and 6 lit. The low bar after the address marks PC.
-4. `6` steps one instruction: `C002_Ld`. Again: `C004_Ad`. Again:
-   `C005_dJ`. Again, and the DJNZ jumps back: `C004_Ad`.
+4. `6` steps one instruction: `D002_Ld`. Again: `D004_Ad`. Again:
+   `D005_dJ`. Again, and the DJNZ jumps back: `D004_Ad`.
 5. `8` shows the registers. The list opens on the first one the last
    step changed: here `bC 0200`, since the DJNZ has just counted B down
    to 2. `8` moves up to `AF 0200`: A is 02 after the first doubling.
@@ -236,12 +239,12 @@ If you take the wrong instruction, `3` undoes it a byte at a time, and
 ### Use a breakpoint
 
 1. `B` goes from the debug view to the code view, at PC.
-2. `2` until the display shows `C007`, the RET.
+2. `2` until the display shows `D007`, the RET.
 3. `9` sets a breakpoint there. It says `bP on`, and the line now reads
-   `C007-rE`: the bar marks the breakpoint.
+   `D007-rE`: the bar marks the breakpoint.
 4. `C` goes back to the debug view.
 5. `D` runs. The program loops until B is zero and stops at the
-   breakpoint: `bP C007`, then `C007=rE`, both marks together.
+   breakpoint: `bP D007`, then `D007=rE`, both marks together.
 6. `8` shows `AF 0808`: A is 08, one doubled three times.
 7. `B`, then `D` again. The RET returns to the panel, which says `rEt`.
 
@@ -252,7 +255,7 @@ emulator.
 
 ### The byte view
 
-`C000 3E`: the address and the byte there.
+`D000 3E`: the address and the byte there.
 
 | Keys | |
 |---|---|
@@ -273,7 +276,7 @@ display's worth. Hold F to see the address.
 
 ### The code view
 
-`C000 Ld`: the address and the instruction there, `C000 LD A,01`, cut
+`D000 Ld`: the address and the instruction there, `D000 LD A,01`, cut
 to seven digits. Lamp 4 is lit. Every key is a command.
 
 | Keys | |
@@ -281,9 +284,9 @@ to seven digits. Lamp 4 is lit. Every key is a command.
 | 2 | the next instruction |
 | 8 | the one before |
 | 6, 4 | slide the line |
-| D | follow a jump, call or restart; it says `-> C004` |
+| D | follow a jump, call or restart; it says `-> D004` |
 | B | come back; up to 16 are remembered |
-| E | set the point here; it says `Pt C004` |
+| E | set the point here; it says `Pt D004` |
 | 0 | go to the point |
 | 1 | go to an address |
 | 9 | set or clear a breakpoint here |
@@ -345,14 +348,14 @@ another, both included.
 
 | Item | |
 |---|---|
-| From | the range starts at the address being looked at; `Fr C000` |
-| to | it ends here; `to C00F` |
+| From | the range starts at the address being looked at; `Fr D000` |
+| to | it ends here; `to D00F` |
 | FiLL | asks for a byte, `by 00`, and fills the range |
 | coPY | copies the range to the address being looked at |
 | diFF | compares the range with the bytes from here |
 | SuM | adds up its bytes, `Su 0AA0` |
 
-To fill C000 to C00F with zero: go to C000, do From; go to C00F, do to;
+To fill D000 to D00F with zero: go to D000, do From; go to D00F, do to;
 do FiLL, type `0 0`, `F+D`. It says `donE`.
 
 A copy may overlap its own source; it is copied in the direction that
@@ -565,7 +568,7 @@ after it. The chooser only replaces.
 
 ### The debug view
 
-`C004_Ad`: the instruction at PC, cut to seven digits. Lamps 4 and 6 are lit. Reach it with
+`D004_Ad`: the instruction at PC, cut to seven digits. Lamps 4 and 6 are lit. Reach it with
 `C` from the code view, or with run, dEbuG in the menu, which also sets
 PC to the address being looked at.
 
@@ -617,7 +620,7 @@ A breakpoint stops a run when the program reaches it. Set or clear one
 with `9` in the code or debug view, or `F+9` in the byte view. Up to
 eight.
 
-Menu: run, bPtS lists them, `b1 C007`. In the list, D or 5 clears one,
+Menu: run, bPtS lists them, `b1 D007`. In the list, D or 5 clears one,
 and 6 shows the code there.
 
 ### The other ways to run
@@ -639,7 +642,7 @@ stops just after the instruction that changed it.
 
 | It says | Because |
 |---|---|
-| `bP C007` | it reached a breakpoint |
+| `bP D007` | it reached a breakpoint |
 | `StoP` | you pressed a key |
 | `rEt` | the program returned; PC goes back to where it was started |
 
@@ -786,10 +789,10 @@ list, so the other pages are one step away.
 | `Err` | that key does nothing here |
 | `Cancel` | an entry or a half-typed byte was dropped |
 | `bYtE` `AScii` `codE` `dEbuG` | the view just switched to |
-| `Ad C000` | entering an address; or, with F held, where you are |
-| `-> C004` | followed a jump to there |
-| `<- C000` | came back to there |
-| `Pt C004` | the point is set, or gone to |
+| `Ad D000` | entering an address; or, with F held, where you are |
+| `-> D004` | followed a jump to there |
+| `<- D000` | came back to there |
+| `Pt D004` | the point is set, or gone to |
 | `no JP` | nothing here to follow |
 | `no bAck` | nowhere to come back to |
 | `no Pt` | no point is set |
@@ -797,7 +800,7 @@ list, so the other pages are one step away.
 | `no undo` | nothing to undo |
 | `Find` | searching |
 | `nonE` | not found |
-| `Fr C000` `to C00F` | the range's start, its end |
+| `Fr D000` `to D00F` | the range's start, its end |
 | `donE` | a fill or copy finished |
 | `SAME` `diFF` | the result of a compare |
 | `Su 0AA0` | the range's sum |
@@ -810,7 +813,7 @@ list, so the other pages are one step away.
 | `ALiGn` | the debugger is timing its step |
 | `run` | a program is running |
 | `bP on` `bP oFF` | a breakpoint set, cleared |
-| `bP C007` | a run stopped at that breakpoint |
+| `bP D007` | a run stopped at that breakpoint |
 | `no bP` | no breakpoints are set |
 | `FuLL` | eight breakpoints already |
 | `StoP` | a key stopped the program |
@@ -1002,9 +1005,9 @@ Everything the keypad does can be done from the serial console.
 changes: the seven characters, then the six lamps, `*` for one that is
 lit.
 
-    C000 3E ......
-    Ad C000 .*....
-    C000 LD ..**..
+    D000 3E ......
+    Ad D000 .*....
+    D000 LD ..**..
 
 A mark at the left of a menu line is written `-`, or `>` when the item
 has a list under it. The code view's marks are as on the display: `-`
@@ -1057,12 +1060,12 @@ say `no FP`. Write and read your program in the panel, leave with SYS,
 End, and run it with the monitor's `G`. A card with no boards at all
 starts in the panel.
 
-A session at the terminal, going to C000 and typing a byte:
+A session at the terminal, going to D000 and typing a byte:
 
     Main Menu >B
     PAnEL   ......
     8000 00 ......        /1
-    Ad 8000 .*....        c000, Return
-    C000 00 ......        3
-    C000 3_ ..*...        e
-    C001 00 ......
+    Ad 8000 .*....        d000, Return
+    D000 00 ......        3
+    D000 3_ ..*...        e
+    D001 00 ......

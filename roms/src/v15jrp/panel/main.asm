@@ -693,7 +693,14 @@ SSLOT		INC	HL
 ; the byte it held.
 
 ; Store A at HL, remembering what was there.  HL is kept.
-STORE		PUSH	HL
+STORE		CALL	OWNMEM		;not on the panel itself
+		JR	NC,STORE0
+		PUSH	HL
+		LD	HL,S_HELLO
+		CALL	SAYQ
+		POP	HL
+		RET
+STORE0		PUSH	HL
 		PUSH	AF
 		LD	A,(UNDON)
 		CP	UNDO_MAX
@@ -718,6 +725,22 @@ STORE1		LD	A,(UNDOI)
 		LD	(DE),A		;what was there
 		LD	A,C
 		JP	WRHL
+
+; CY when HL is in the panel's own memory: the program and its
+; variables in RAM, or in the firmware its variables.  A is kept.
+OWNMEM		PUSH	HL
+		PUSH	DE
+		LD	DE,OWN_LO
+		OR	A
+		SBC	HL,DE
+		CCF
+		JR	NC,OWNMEM1	;below it
+		LD	DE,OWN_HI-OWN_LO
+		OR	A
+		SBC	HL,DE
+OWNMEM1		POP	DE
+		POP	HL
+		RET
 
 ; HL = slot E of the ring.
 UNDOSLOT	LD	D,0
@@ -2183,6 +2206,10 @@ VAREND
 ; Where the editor starts: the page after the program and its variables.
 		IF	ROMBUILD
 FREE		EQU	8000H
+OWN_LO		EQU	VARBASE		;what the panel keeps for itself (OWNMEM)
+OWN_HI		EQU	VAREND
 		ELSE
 FREE		EQU	(VAREND + 0FFH) & 0FF00H
+OWN_LO		EQU	8000H
+OWN_HI		EQU	FREE
 		ENDIF

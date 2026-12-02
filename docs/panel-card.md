@@ -20,7 +20,7 @@ there. In the code and debug views and the menus the plain key does it.
 
 C goes round `bYtE`, `AScii`, `codE`, `dEbuG`, and says which.
 
-## Byte view, `C000 3E`, with F held
+## Byte view, `D000 3E`, with F held
 
 ```
  7 help        8 16 back      9 breakpoint  A find again
@@ -41,7 +41,7 @@ F+2 / F+8 move 7. The line view (`Edit`, `LinES`) shows text line by
 line: F+2 / F+8 are the next line / the one before. Hold F in either to
 see the address.
 
-## Code view, `C000 Ld A,01`
+## Code view, `D000 Ld A,01`
 
 ```
  7 help        8 the one before  9 breakpoint  A find again
@@ -83,7 +83,7 @@ Operands go `A b C d E H L`, `HL bC dE SP`, then memory `(HL) (bC) (dE)
 Then it asks for what the instruction needs, `n`, `d`, `nn` or `Ad`,
 writes it over what is there, and moves on.
 
-## An entry, `Ad C000` or `n  0000`
+## An entry, `Ad D000` or `n  0000`
 
 | Keys | |
 |---|---|
@@ -91,7 +91,7 @@ writes it over what is there, and moves on.
 | F+4 | Rub one out |
 | F+D / F+B | Take it / cancel |
 
-## Debug view, `C000_Ld A,01`
+## Debug view, `D000_Ld A,01`
 
 ```
  7 help        8 registers    9 breakpoint  A trace
@@ -154,7 +154,7 @@ long line, the window of how many, `2 oF 18`.
 then a key is F+key, Return is D, Esc is B, Backspace is 4, `?` is
 help, and the arrows are 8 2 4 6. Return, Esc, Backspace, `?` and the
 arrows work the same in every view. The display is written as a line,
-with the lamps after it: `C000 3E ......`.
+with the lamps after it: `D000 3E ......`.
 
 ## The lamps
 
@@ -171,7 +171,7 @@ with the lamps after it: `C000 3E ......`.
 | `SYS rAM` / `PAnEL` | A fill or copy would write there |
 | `too FAr` | A JR or DJNZ cannot reach |
 | `ALiGn` | The debugger is timing its step |
-| `StoP` / `rEt` / `bP C007` | A run ended: a key / a return / a breakpoint |
+| `StoP` / `rEt` / `bP D007` | A run ended: a key / a return / a breakpoint |
 | `no Sd` / `no HLP` | No card / no help files on it |
 
 Stuck: B backs out of most things. F+E is the monitor, and C opens the
