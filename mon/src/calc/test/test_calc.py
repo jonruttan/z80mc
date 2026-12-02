@@ -15,7 +15,8 @@ NEW = {'d': ['f'], 'c': ['e'], 'e': ['e', 'e']}
 def t(name, keys, show=3):
     keys = [n for k in keys for n in NEW.get(k, [k])]
     out = run('../calc.hex', keys)
-    print('%-22s %s' % (name, ' | '.join(l[:7].rstrip() + (l[7:] if '*' in l[8:] else '') for l in out[-show:])))
+    # a line is what shows, then the six lamps; one that slides is there whole
+    print('%-22s %s' % (name, ' | '.join(l[:-7].rstrip() + (l[-7:] if '*' in l[-6:] else '') for l in out[-show:])))
 SCI = lambda i: nav('SCi', i)
 t('sin 30', REAL + ['3', '0'] + SCI(0))
 t('cos 60', REAL + ['6', '0'] + SCI(1))

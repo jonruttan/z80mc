@@ -87,6 +87,26 @@ CArrY  dbL    bLoc   ConSt  SCi  SEt   HELP
 
 ## From a terminal
 
-`0`-`9` `a`-`f` are the keys, `/` then a key is F+key, Return is F+D,
-Esc is F+B, Backspace is F+4, `?` is F+7, and the arrows are F+8 F+2
-F+4 F+6.
+`CALC.HEX` takes a line of numbers and words, and writes X out in full:
+
+```
+0> 12 34 +
+h 002E  u 46  d 46  b 0000 0000 0010 1110  c 2E '.'  F ------
+```
+
+| Type | For |
+|---|---|
+| `12` `-5` `$1F` `1Fh` `%101` `0o17` `'A` | a word |
+| `1.5` `2e10` | a real |
+| `+ - * /` and the tree's names: `sin` `swap` `16bit` | an operation |
+| `sqrt` `exp` `pow` `mod` `not` `peek` `poke` | `root` `E to` `rAiSE` `rESt` `CPL` `bYtE` `Put bY` |
+| `enter` `undo` `again` | F+D F+3 F+A |
+| `.s` | the stack |
+| `?`, `arith.`, `help sin` | the lists; a list's names; what a name does |
+| `conv.real` | the `rEAL` in `Conv`, not the first of that name |
+| Tab | the keys, and back |
+
+With the keys (Tab, or in the ROM): `0`-`9` `a`-`f` are the keys, `/`
+then a key is F+key, Return is F+D, Esc is F+B, Backspace is F+4, `?`
+is F+7, and the arrows are F+8 F+2 F+4 F+6. A line that slides on the
+display is written whole.

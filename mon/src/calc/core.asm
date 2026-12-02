@@ -158,6 +158,9 @@ START0		XOR	A
 		LD	HL,S_HELLO
 		LD	DE,800
 		CALL	SAY
+		IF	TERM
+		CALL	TINIT		;the terminal: a line at a time (term.asm)
+		ENDIF
 
 MAIN		CALL	DRAW
 		CALL	SERIN
@@ -2655,6 +2658,9 @@ HSLIDE2		LD	A,B
 DRAW		CALL	BLANK
 		XOR	A
 		LD	(ANN),A
+		LD	L,A
+		LD	H,A
+		LD	(WFULL),HL
 		LD	A,(VIEW)
 		LD	HL,DRAWS
 		CALL	JUMPTAB
@@ -2670,6 +2676,8 @@ DRAW		CALL	BLANK
 		LD	(MSGON),A
 		JR	DRAWOUT
 DRAWMSG		CALL	BLANK
+		LD	HL,0
+		LD	(WFULL),HL
 		LD	HL,(MSGP)
 		LD	DE,TXT
 		LD	B,7
@@ -2789,7 +2797,13 @@ RJ4		DEC	HL
 ; slide by CSLIDE, which is stopped at the end; with C not 0 an E and
 ; what follows it stay at the right, and the digits slide beside them.
 WINDOW		LD	(TXT),A
+		LD	HL,(WFULL)	;the terminal has room for all of it: this
+		LD	A,H		;text, unless the line has named a fuller
+		OR	L
+		JR	NZ,WIN0
 		LD	HL,RTXT
+		LD	(WFULL),HL
+WIN0		LD	HL,RTXT
 		LD	B,0		;the digits
 WIN1		LD	A,(HL)
 		OR	A
@@ -3314,11 +3328,85 @@ DRAWH2		LD	A,(HL)
 
 ;----------------------------------------------------------------------
 ; The serial line.  What the display shows is written as a line whenever
-; it changes; keys come in as characters.  In the ROM the panel does
+; it changes, and a line too long for the display, which slides there,
+; is written whole; keys come in as characters.  In the ROM the panel does
 ; both.
 
 		IF	CALCROM=0
-MIRROR		LD	HL,TXT		;the same as last time?
+MIRROR
+		IF	TERM
+		LD	A,(TMODE)	;a terminal taking lines is written to by
+		OR	A		;term.asm, not from the display
+		RET	Z
+		ENDIF
+		LD	HL,(WFULL)
+		LD	A,H
+		OR	L
+		JR	Z,MIRRORT
+		LD	DE,0		;a line that slides: the terminal gets all
+		LD	B,D		;of it at once.  DE = a sum of it, to tell
+					;when it has changed
+MIRRORL		LD	A,(HL)
+		OR	A
+		JR	Z,MIRRORM
+		ADD	A,E
+		LD	E,A
+		LD	A,D
+		ADC	A,0
+		RLCA
+		LD	D,A
+		INC	HL
+		INC	B
+		JR	MIRRORL
+MIRRORM		LD	A,B
+		CP	7
+		JR	C,MIRRORT	;it fits: as the display has it
+		LD	A,(ANN)
+		LD	C,A
+		LD	HL,LASTOUT	;what was last written, for such a line: its
+		LD	A,(TXT)		;letter, FE, the sum, and the lamps
+		CP	(HL)
+		JR	NZ,MIRRORN
+		INC	HL
+		LD	A,(HL)
+		CP	0FEH
+		JR	NZ,MIRRORN
+		INC	HL
+		LD	A,(HL)
+		CP	E
+		JR	NZ,MIRRORN
+		INC	HL
+		LD	A,(HL)
+		CP	D
+		JR	NZ,MIRRORN
+		LD	A,(LASTOUT+7)
+		CP	C
+		RET	Z
+MIRRORN		LD	HL,LASTOUT
+		LD	A,(TXT)
+		LD	(HL),A
+		INC	HL
+		LD	(HL),0FEH
+		INC	HL
+		LD	(HL),E
+		INC	HL
+		LD	(HL),D
+		LD	A,C
+		LD	(LASTOUT+7),A
+		LD	A,0DH
+		CALL	PUT_CHAR
+		LD	A,0AH
+		CALL	PUT_CHAR
+		LD	A,(TXT)
+		CALL	PUT_CHAR
+		LD	HL,(WFULL)
+MIRRORP		LD	A,(HL)
+		OR	A
+		JR	Z,MIRRORA
+		CALL	PUT_CHAR
+		INC	HL
+		JR	MIRRORP
+MIRRORT		LD	HL,TXT		;the same as last time?
 		LD	DE,LASTOUT
 		LD	B,8
 MIRROR1		LD	A,(DE)
@@ -3348,7 +3436,7 @@ MIRROR3		LD	A,(HL)
 MIRROR4		CALL	PUT_CHAR
 		INC	HL
 		DJNZ	MIRROR3
-		LD	A,' '
+MIRRORA		LD	A,' '
 		CALL	PUT_CHAR
 		LD	A,(ANN)		;the lamps, left to right
 		RLCA
@@ -3367,7 +3455,10 @@ SERIN		CALL	IN_CHAR
 		RET	C
 		AND	7FH
 		LD	C,A
-		LD	A,(ESCST)
+		IF	TERM
+		JP	TCHAR		;term.asm: a line's, or back here for a key
+		ENDIF
+SERKEY		LD	A,(ESCST)
 		OR	A
 		JR	Z,SERIN2
 		CP	1
@@ -3437,7 +3528,13 @@ SERIN3		LD	A,1
 ARROWS		DB	98H,92H,96H,94H	;up, down, right, left
 
 ; Esc with nothing after it for 50 ms is F+B.
-ESCTIME		LD	A,(ESCST)
+ESCTIME
+		IF	TERM
+		LD	A,(TMODE)
+		OR	A
+		JP	Z,TESCT
+		ENDIF
+		LD	A,(ESCST)
 		CP	1
 		RET	NZ
 		LD	HL,(TICS)

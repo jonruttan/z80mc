@@ -20,6 +20,7 @@
 
 CALCROM		EQU	1
 REALS		EQU	0
+TERM		EQU	0
 CALC_V		EQU	1		;CALC_VERSION
 
 		INCLUDE	"../../../roms/src/v15jrp/api.inc"

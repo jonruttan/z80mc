@@ -1,9 +1,11 @@
 # runcalc.py HEX "keys..." : run the calculator on the host; keys as the serial line takes them
 # (0-9 a-f, /x = F+x, \r, ?), a space between presses.  Prints what the display mirror says.
+# runcalc.py HEX -l "line" ... : the terminal's lines, as term.asm takes them; prints what it writes.
 import sys
 from z80sim import Z80, FC, FZ
 
-def run(hexfile, keys, loops_per_key=40, quiet=False):
+def run(hexfile, keys, loops_per_key=40, quiet=False, lines=False):
+    if not lines: keys = ['\t'] + list(keys)      # Tab: the terminal takes keys, not lines
     z = Z80()
     start = z.load_hex(hexfile)
     q = []; out = []; state = {'n': 0, 'k': list(keys)}
@@ -29,5 +31,9 @@ def run(hexfile, keys, loops_per_key=40, quiet=False):
     return [l for l in text.replace('\r', '').split('\n') if l]
 
 if __name__ == '__main__':
-    keys = sys.argv[2].replace('\\r', '\r').split(' ')
-    for l in run(sys.argv[1], keys): print(l)
+    if sys.argv[2] == '-l':
+        keys = [c for line in sys.argv[3:] for c in line + '\r']
+        for l in run(sys.argv[1], keys, loops_per_key=6, lines=True): print(l)
+    else:
+        keys = sys.argv[2].replace('\\r', '\r').split(' ')
+        for l in run(sys.argv[1], keys): print(l)
