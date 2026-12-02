@@ -43,6 +43,8 @@ L_FNS		DB	0,0,0, 0, 0,0,0,0, 0,0,0,0,0,0, 0,0,0,0,0	;the short fan: level
 		DB	8,8,8, 8, 8,8,8,8, 8,8,8,8,8,8, 8,8,8,8,8
 L_FSLOPE	DB	0,0,0,0,0, 0, 1,1,1,1, 1,1,1,1,1,1, 1,1,1,1,1	;the fan: the sidings
 		DB	12,12,12,12,12, 12, 11,10,9,8, 11,10,9,8,7,6, 11,10,9,8,7	;slope down to their buffers
+L_LOOP		DB	0,0,0,0,0, 0,0,0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0	;the loop: level
+		DB	8,8,8,8,8, 8,8,8,8,8,8,8, 8,8,8,8,8, 8,8,8,8,8
 L_MTN		DB	0,0,0,0,0,0,0, 1,1,1, 1,1,1, 0,0,0,0,0,0,0, 0FEH,0FEH	;the mountain
 		DB	0,0,0, 0,0,0
 		DB	20,20,20,20,20,20,20, 18,16,14, 12,10,8, 4,4,4,4,4,4,4, 8,16
@@ -64,6 +66,7 @@ L_MTN		DB	0,0,0,0,0,0,0, 1,1,1, 1,1,1, 0,0,0,0,0,0,0, 0FEH,0FEH	;the mountain
 ;	  (4 the engine).  Its steps run down the numbers from its head.
 ; Cars 1-3 are placeholders: a deal draws which car each is.
 LEVELS		DW	LEV1,LEV2,LEV3,LEV4,LEV5,LEV6,LEV7,LEV8,LEV9,LEV10,LEV11
+		DW	LEV12,LEV13
 LEV1		DW	M_SORT,T_OVAL,256
 		DB	7,F_DRAW
 		DW	L_STD
@@ -119,6 +122,16 @@ LEV11		DW	M_SHUFFLE,T_FAN,256		;a goal drawn over the three sidings
 		DW	L_FAN
 		DB	1,1,1,2, 0,0,0, 0,0,0, 0,0,0
 		DB	4, 7,1,1,4, 79,0,1,1, 71,0,1,2, 63,0,1,3
+LEV12		DW	M_ROUND,T_LOOP,256		;the cars from the left spur to the right
+		DB	7,0
+		DW	L_LOOP
+		DB	1,1,1,2, 0,0,0, 3,2,1, 0,0,0
+		DB	4, 175,0FFH,1,4, 135,0,1,1, 127,0,1,2, 119,0,1,3
+LEV13		DW	M_LOOP,T_LOOP,256		;a goal drawn over the two spurs
+		DB	7,F_DRAW
+		DW	L_LOOP
+		DB	1,1,1,2, 0,0,0, 0,0,0, 0,0,0
+		DB	4, 175,0FFH,1,4, 135,0,1,1, 127,0,1,2, 119,0,1,3
 M_SORT		DB	75H,63H,22H,27H,0,0,0		;Sort
 M_SHUNT		DB	75H,6EH,43H,62H,27H,0,0		;SHunt
 M_STEEP		DB	75H,27H,37H,37H,3EH,0,0		;StEEP
@@ -130,6 +143,8 @@ M_FAN		DB	36H,7EH,62H,0,0,0,0		;FAn
 M_SHORT		DB	75H,6EH,63H,22H,27H,0,0		;SHort
 M_SLOPE		DB	75H,07H,63H,3EH,37H,0,0		;SLoPE
 M_SHUFFLE	DB	75H,6EH,43H,36H,36H,07H,37H	;SHuFFLE
+M_ROUND		DB	22H,63H,43H,62H,6BH,0,0		;round
+M_LOOP		DB	07H,63H,63H,3EH,0,0,0		;LooP
 M_LOST		DB	07H,63H,75H,27H,0,0,0		;LoSt
 W_ST		DB	75H,27H				;St
 W_AH		DB	7EH,66H				;Ah
@@ -440,3 +455,62 @@ T_FSLNK	DB	0,P_BUF,0, 8,0,0	;0 E1: steps 0-7
 		DB	127,0,0, 136,0,0	;16 D5: steps 128-135
 		DB	135,0,0, 144,0,0	;17 D6: steps 136-143
 		DB	143,0,0, 0,P_BUF,0	;18 D7: steps 144-151
+
+; The loop: a passing loop on the middle row, with two spurs.  The loop's
+; bottom track is the middle of digits 2-6, 0-4, left to right; its top
+; track goes up digit 2's upper left, along the top of digits 2-6 and
+; down digit 6's upper right, 5-11.  Off its left end the left spur
+; runs along the middle of digit 1, down its lower left and along the
+; bottom of digits 1-3 to a buffer, 12-16; off its right end the right
+; spur along the middle of digit 7, down its lower right and along the
+; bottom of digits 7-5, 17-21.  The left points face out of the left
+; spur, the right out of the right: set, they take a train onto the top
+; track.  Coming the other way a train passes them as it finds them.
+T_LOOP		DB	22
+		DW	T_LPSEG,T_LPLNK
+		DB	96,135, 136,175, 0,0
+		DB	0
+T_LPSEG	DB	1,20H,0	;0 G2
+		DB	2,20H,0	;1 G3
+		DB	3,20H,0	;2 G4
+		DB	4,20H,0	;3 G5
+		DB	5,20H,0	;4 G6
+		DB	1,04H,F_UP	;5 F2
+		DB	1,10H,0	;6 A2
+		DB	2,10H,0	;7 A3
+		DB	3,10H,0	;8 A4
+		DB	4,10H,0	;9 A5
+		DB	5,10H,0	;10 A6
+		DB	5,08H,F_UP	;11 B6
+		DB	0,20H,0	;12 G1
+		DB	0,02H,F_UP	;13 E1
+		DB	0,01H,0	;14 D1
+		DB	1,01H,0	;15 D2
+		DB	2,01H,0	;16 D3
+		DB	6,20H,0	;17 G7
+		DB	6,40H,F_UP	;18 C7
+		DB	6,01H,0	;19 D7
+		DB	5,01H,0	;20 D6
+		DB	4,01H,0	;21 D5
+T_LPLNK	DB	96,0,0, 8,0,0	;0 G2: steps 0-7
+		DB	7,0,0, 16,0,0	;1 G3: steps 8-15
+		DB	15,0,0, 24,0,0	;2 G4: steps 16-23
+		DB	23,0,0, 32,0,0	;3 G5: steps 24-31
+		DB	31,0,0, 136,0,0	;4 G6: steps 32-39
+		DB	96,0,0, 48,0,0	;5 F2: steps 40-47
+		DB	47,0,0, 56,0,0	;6 A2: steps 48-55
+		DB	55,0,0, 64,0,0	;7 A3: steps 56-63
+		DB	63,0,0, 72,0,0	;8 A4: steps 64-71
+		DB	71,0,0, 80,0,0	;9 A5: steps 72-79
+		DB	79,0,0, 88,0,0	;10 A6: steps 80-87
+		DB	87,0,0, 136,0,0	;11 B6: steps 88-95
+		DB	0,1,40, 104,0,0	;12 G1: steps 96-103
+		DB	103,0,0, 112,0,0	;13 E1: steps 104-111
+		DB	111,0,0, 120,0,0	;14 D1: steps 112-119
+		DB	119,0,0, 128,0,0	;15 D2: steps 120-127
+		DB	127,0,0, 0,P_BUF,0	;16 D3: steps 128-135
+		DB	39,2,95, 144,0,0	;17 G7: steps 136-143
+		DB	143,0,0, 152,0,0	;18 C7: steps 144-151
+		DB	151,0,0, 160,0,0	;19 D7: steps 152-159
+		DB	159,0,0, 168,0,0	;20 D6: steps 160-167
+		DB	167,0,0, 0,P_BUF,0	;21 D5: steps 168-175

@@ -266,13 +266,13 @@ def level(n):
     while k.b('LEVEL') != n: k.press(9)
     k.tick(3)
 level(0); names = []
-for i in range(11): k.press(9); names.append(text()); check('level %d' % k.b('LEVEL')); landcheck('level start')
-assert names == ['5Hunt', '5tEEP', 'diP', 'GLA55', 'tunnEL', 'turn', 'FAn', '5Hort', '5LoPE', '5HuFFLE', '5ort'], names          # S and 5 are one pattern
-k.press(7); assert text() == '5HuFFLE'; level(0)
-ok('9 and 7 go round the eleven levels and name each')
+for i in range(13): k.press(9); names.append(text()); check('level %d' % k.b('LEVEL')); landcheck('level start')
+assert names == ['5Hunt', '5tEEP', 'diP', 'GLA55', 'tunnEL', 'turn', 'FAn', '5Hort', '5LoPE', '5HuFFLE', 'round', 'LooP', '5ort'], names          # S and 5 are one pattern
+k.press(7); assert text() == 'LooP'; level(0)
+ok('9 and 7 go round the thirteen levels and name each')
 assert all(neighbours(st) == oval_neighbours(st) for st in range(192))
 ok('the oval\'s links in its tables join the steps as the oval does')
-for n in range(11):
+for n in range(13):
     level(n); assert sum(m[k.a('MASST') + i] for i in range(4)) <= 5, 'level %d is too heavy for the sums' % n
 ok('no level weighs more than 5 in all')
 
@@ -446,6 +446,33 @@ def place3():
 k.tick(70); assert k.b('SOLVED') == 0; place3(); k.tick(3); check('SHuFFLE placed')
 assert k.b('SOLVED') == 1 and text() == 'donE', text()
 ok('SHuFFLE: B draws a goal over all three sidings (%d shapes seen in 24), and the cars stood so say donE' % len(shapes))
+
+level(11); k.tick(70); landcheck('round'); SHUNT[0] = 40          # the loop: the engine must run round its cars
+nb = layout()[1]; assert all(s in nb[t] for s in range(176) for t in nb[s]), 'the loop\'s links do not join both ways'
+assert engine()['steps'][0] == 175 and engine()['nose'] == 0xFF
+pts(0, 0); n0 = engine()['n']; drive(2, lambda: engine()['n'] > n0, 'ahead onto the cut in the left spur')
+assert engine()['n'] == 4 and engine()['veh'][0] == 4, 'the engine is not at the right-hand end'
+drive(-3, lambda: all(st < 40 for st in fsteps()), 'out onto the bottom track')
+for i in range(3): k.press(8); k.tick(3)
+assert engine()['n'] == 1
+drive(-3, lambda: all(st >= 136 for st in fsteps()), 'the engine on into the right spur')
+pts(0, 1); drive(3, lambda: all(100 <= st < 136 for st in fsteps()), 'round the top track into the left spur')
+assert k.b('SOLVED') == 0
+pts(0, 0); n0 = engine()['n']; drive(-2, lambda: engine()['n'] > n0, 'back onto the cars')
+assert engine()['n'] == 4 and engine()['veh'][-1] == 4, 'the engine is not at the left-hand end'
+drive(-3, lambda: max(fsteps()) >= 172, 'pushing them into the right spur')
+for i in range(3): k.press(8); k.tick(3)
+run(5, 'round done'); assert k.b('SOLVED') == 1 and text() == 'donE', (k.b('SOLVED'), text(), cons())
+ok('round: the cars out onto the loop, the engine round them by the top track, and pushed into the right spur: donE')
+
+level(12); k.tick(3)                                        # LooP: a goal drawn over the two spurs
+for i in range(12):
+    k.press(11); k.tick(3)
+    g = [[w for w in m[k.a('GOALL') + 3 * j:k.a('GOALL') + 3 * j + 3] if w] for j in range(3)]
+    assert sorted(g[0] + g[1]) == [1, 2, 3] and 1 <= len(g[0]) <= 2 and not g[2], g
+k.tick(70); assert k.b('SOLVED') == 0; place3(); k.tick(3); check('LooP placed')
+assert k.b('SOLVED') == 1 and text() == 'donE', text()
+ok('LooP: B draws a goal over the two spurs, and the cars stood so say donE')
 
 level(4); k.press(1); notch(-6); lost = False                  # astern into the left siding, too fast to couple
 for i in range(400):

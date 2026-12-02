@@ -95,6 +95,10 @@
 ;	SLoPE	the fan's sidings sloping to their buffers: a car in
 ;		each, all three to be gathered in the middle
 ;	SHuFFLE	the fan, a goal drawn over its three sidings
+;	round	the loop: a passing loop and two spurs.  The cars in the
+;		left spur, the engine in the right; the cars to go to
+;		the right spur, so the engine must run round them
+;	LooP	the loop, a goal drawn over its two spurs
 ;
 ; The puzzle.  The cars are told apart by brightness: three quarters, a
 ; half and a quarter.  They start behind the engine in an order drawn
@@ -147,7 +151,7 @@ DERAILT	EQU	90	;and one that has come off
 CURVE	EQU	7	;what each corner it is bent round takes off a tic
 CMAX	EQU	5500	;faster than this into a corner, it comes off
 NVIEW	EQU	5
-NLEV	EQU	11
+NLEV	EQU	13
 F_GLASS	EQU	1	;a level's flags: a knock loses
 F_DRAW	EQU	2	;the goal is drawn, not the record's
 F_TURN	EQU	4	;the goal is to turn the train, not the sidings

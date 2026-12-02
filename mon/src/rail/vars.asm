@@ -84,7 +84,7 @@ SEGP	DS	2	;its segments' table
 LINKP	DS	2	;its links' table
 SIDES	DS	6	;its sidings: first step and buffer step, each
 LOOPS	DS	1	;its loop's steps: 0 up to this, clockwise
-BEST	DS	22	;each level's best time in seconds (NLEV of them); 0, none yet
+BEST	DS	26	;each level's best time in seconds (NLEV of them); 0, none yet
 TBUF	DS	7	;a time, as patterns
 BBUF	DS	7	;a best time
 TUP	DS	1	;working out the land: 1, the last segment was an upright

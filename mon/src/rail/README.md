@@ -107,6 +107,8 @@ lowest level: the loop always, a siding while its points are set for it.
 | `SHort` | As `FAn`, but the headshunt holds the engine and only two cars |
 | `SLoPE` | The fan with its sidings sloping down to their buffers. A car in each; gather them in the middle |
 | `SHuFFLE` | The fan with a goal drawn over all three sidings, new with each deal |
+| `round` | The loop: the cars in the left spur, the engine in the right. Put the cars in the right spur: the engine must run round them |
+| `LooP` | The loop with a goal drawn over its two spurs, new with each deal |
 
 A level is a record of data in `data.asm` (`LEVELS`): its
 layout, where the stock starts, the goal, what each vehicle weighs, how hard the
@@ -190,6 +192,51 @@ Three more levels use the fan:
 - `SHuFFLE`: the cars start in the middle as in `FAn`, and each deal
   draws a goal over the three sidings: which cars, how many in each,
   in what order. It is never all three back in the middle.
+
+## The loop
+
+In `round` and `LooP` the middle row is a passing loop:
+
+```
+   ┌─ ─ ─ ─ ─┐        the loop's top track
+ ─ ─ ─ ─ ─ ─ ─        its bottom track, between points 1 and 3
+│             │
+ ─ ─ ─   ─ ─ ─        the two spurs, buffers either side of digit 4
+```
+
+The bottom track is the middle of digits 2 to 6; the top track goes up
+digit 2's upper left, along the top and down digit 6's upper right. The
+left spur runs from the loop along the middle of digit 1, down its
+lower left and along the bottom to a buffer under digit 3; the right
+spur the same way round on the right, to a buffer under digit 5.
+
+The left points (1) face out of the left spur: set, a train leaving it
+takes the top track. The right points (3) face out of the right spur
+the same way. A train coming the other way passes them as it finds
+them. Either track holds the engine and all three cars clear of both
+sets of points.
+
+A coupled train cannot change ends on the loop: the engine stays at
+the same end of its cars whichever track it takes. To push cars that
+it has pulled, it runs round them: leave them on one track, take the
+other to their far end, and couple on there.
+
+In `round` the cars stand in the left spur and the engine in the
+right. The cars are to go into the right spur, which the engine can
+only do pushing them:
+
+1. Run ahead into the left spur and couple on gently: the cut of three
+   comes together.
+2. Run astern until the whole train is on the bottom track, and stop.
+3. 8 three times: the cars stand alone.
+4. Run astern into the right spur, past the right points.
+5. Throw the right points (3) and run ahead: round the top track and
+   down into the left spur, past the left points.
+6. Run astern gently onto the cars, couple, and push them into the
+   right spur. 8 three times.
+
+`LooP` draws a goal over the two spurs with each deal: one or two cars
+for the left, the rest for the right.
 
 ## The puzzle
 
