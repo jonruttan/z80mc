@@ -18,6 +18,7 @@
 ;======================================================================
 
 CALCROM		EQU	0
+REALS		EQU	1
 
 		INCLUDE	"core.asm"
 		INCLUDE	"realmod.asm"

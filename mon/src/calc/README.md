@@ -12,7 +12,7 @@ takes the keys and the display from the firmware (`VLED_UPDATE` with
 A = 0) and draws every digit itself.
 
 It has a 16-deep stack that holds words (8 or 16 bits) and reals (IEEE
-754 single precision) side by side, the tree of operations with the
+754 double precision) side by side, the tree of operations with the
 Z80's own flags, the scientific functions, constants and conversions,
 undo, again, recording, LooK and help. `real.asm` is the floating
 point, written here. The `inSt` line reads X's bytes as an instruction,
@@ -24,9 +24,9 @@ with the panel's disassembler (`roms/src/v15jrp/panel/dis.asm`).
 |---|---|
 | `calc.asm` | the calculator whole: includes the rest |
 | `core.asm` | the part meant for a ROM: the stack, typing, the lines, the integer operations, the tree, undo, LooK, the help reader. 7.6 KB, and nothing in it is written to as it runs |
-| `realmod.asm`, `real.asm` | reals: typing and showing them, the scientific functions, constants, conversions, and the arithmetic. 5.3 KB |
+| `realmod.asm`, `real.asm` | reals: typing and showing them, the scientific functions, constants, conversions, and the arithmetic. 7.2 KB |
 | `help.asm` | the help text and the manual. 4.5 KB |
-| `vars.asm` | every variable, in one block: 1.2 KB of RAM |
+| `vars.asm` | every variable, in one block: 1.9 KB of RAM with the reals, 1.0 without |
 | `calccore.asm` | the core alone, with `noreal.asm` and `nohelp.asm` standing in: no reals, and help says it is on the SD card |
 | `calcrom.asm` | the core as a block of the firmware's EPROM at `CALC_ORG`, a view of the panel: below |
 
@@ -41,7 +41,9 @@ texts and `M_HELP`. Whatever supplies those names is the module.
 
 `CALCROM` says which: 0 in `calc.asm` and `calccore.asm`, 1 in
 `calcrom.asm`. The few places they differ are `IF CALCROM` in
-`core.asm` and `vars.asm`.
+`core.asm` and `vars.asm`. `REALS` is 1 in `calc.asm` only: with it a
+place on the stack is nine bytes, a type and a double's eight; without
+it, five.
 
 ## Run
 

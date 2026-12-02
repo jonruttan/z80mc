@@ -82,11 +82,12 @@ RSTORE		CALL	SETXR
 		JR	Z,RSTORE1
 		CALL	RESTORE
 		JP	ERR
-RSTORE1		LD	A,(FA+4)	;Z and S from what came out
-		OR	A
+RSTORE1		LD	HL,(FA+8)	;Z and S from what came out
+		LD	A,H
+		OR	L
 		LD	B,F_Z
 		JR	Z,RSTORE2
-		LD	A,(FA+5)
+		LD	A,(FA+10)
 		AND	F_S
 		LD	B,A
 RSTORE2		LD	A,B
@@ -133,7 +134,7 @@ RTAB		DW	O_ADD,FADD
 		DW	0
 
 RABS		XOR	A
-		LD	(FA+5),A
+		LD	(FA+10),A
 		RET
 
 ; Angles in the unit set.  In degrees the sines take them as they are,
@@ -195,16 +196,14 @@ XINT		LD	A,(CST)
 		OR	A
 		RET	Z
 		LD	HL,CST+1
-		CALL	FLDA
+		CALL	FUNPA
 		CALL	FINT
 		CALL	FFIX
 		JR	C,XFAIL
-		LD	HL,(FA+2)
-		LD	A,H
-		OR	L
+		CALL	FHIZ
 		JR	NZ,XFAIL
 		LD	HL,(FA)
-		LD	A,(FA+5)
+		LD	A,(FA+10)
 		OR	A
 		JR	Z,XINT1
 		LD	DE,8001H	;down to -32768
@@ -253,26 +252,36 @@ XREAL		LD	A,(CST)
 		CALL	NEGHL
 		CALL	FLT16
 		LD	A,80H
-		LD	(FA+5),A
+		LD	(FA+10),A
 		JP	SETXR
 XREAL1		CALL	FLT16
 		JP	SETXR
 
-; Conv > iEEE > bitS: a real's four bytes as two words, the high in X.
+; Conv > iEEE > bitS: the real as a single precision one, its four
+; bytes as two words, the high in X.  No good if a single cannot hold it.
 XBITS		LD	A,(CST)
 		OR	A
 		JR	Z,XFAIL
 		LD	A,(CSIZE)
 		CP	8
 		JR	Z,XFAIL
-		LD	HL,(CST+3)
+		LD	HL,CST+1
+		CALL	FUNPA
+		XOR	A
+		LD	(FERR),A
+		LD	HL,FT5
+		CALL	FPACKS
+		LD	A,(FERR)
+		OR	A
+		JR	NZ,XFAIL
+		LD	HL,(FT5+2)
 		PUSH	HL
-		LD	HL,(CST+1)
+		LD	HL,(FT5)
 		CALL	SETX
 		POP	HL
 		JP	PUSHW
 
-; Conv > iEEE > FLoAt: back again.
+; Conv > iEEE > FLoAt: back again, the single those two words are.
 XFLOAT		LD	A,(CST)
 		LD	HL,CST+E_LEN
 		OR	(HL)
@@ -281,29 +290,18 @@ XFLOAT		LD	A,(CST)
 		CP	8
 		JR	Z,XFAIL
 		CALL	GETX
-		LD	A,H		;an infinity is not a number here
-		ADD	A,A
-		CP	0FEH
-		JR	C,XFLOAT1
-		BIT	7,L
-		JR	NZ,XFAIL
-XFLOAT1		PUSH	HL
+		LD	(FT5+2),HL
 		CALL	GETY
-		PUSH	HL
+		LD	(FT5),HL
+		XOR	A
+		LD	(FERR),A
+		LD	HL,FT5
+		CALL	FUNPS
+		LD	A,(FERR)	;an infinity is not a number here
+		OR	A
+		JP	NZ,XFAIL
 		CALL	POP1
-		POP	DE
-		POP	BC
-		LD	HL,CST
-		LD	(HL),1
-		INC	HL
-		LD	(HL),E
-		INC	HL
-		LD	(HL),D
-		INC	HL
-		LD	(HL),C
-		INC	HL
-		LD	(HL),B
-		RET
+		JP	SETXR
 
 SETDEGS		XOR	A
 		JR	SETANG
@@ -353,12 +351,12 @@ RDIG1		CALL	RSCAN
 		JR	NC,RDIG3
 		BIT	1,C
 		JR	NZ,RDIG2
-		LD	A,D		;nine digits at most
-		CP	9
+		LD	A,D		;sixteen digits at most
+		CP	16
 		JP	NC,TOOBIG
 		JR	RDIGA
-RDIG2		LD	A,E		;and two in the exponent
-		CP	2
+RDIG2		LD	A,E		;and three in the exponent
+		CP	3
 		JP	NC,TOOBIG
 RDIGA		LD	A,B
 		ADD	A,'0'
@@ -423,22 +421,21 @@ RPARSE		CALL	RTEXT
 ; X, a real typed on the q line, times 256 and rounded: a word.  CY when
 ; it does not fit.
 QCONV		LD	HL,CST+1
-		CALL	FLDA
-		LD	A,(FA+4)
-		OR	A
+		CALL	FUNPA
+		LD	HL,(FA+8)
+		LD	A,H
+		OR	L
 		JR	Z,QCONV1
-		ADD	A,8
-		JR	C,QCONVX
-		LD	(FA+4),A
+		LD	DE,8
+		ADD	HL,DE
+		LD	(FA+8),HL
 QCONV1		CALL	FNEAR
 		CALL	FFIX
 		RET	C
-		LD	HL,(FA+2)
-		LD	A,H
-		OR	L
+		CALL	FHIZ
 		JR	NZ,QCONVX
 		LD	HL,(FA)
-		LD	A,(FA+5)
+		LD	A,(FA+10)
 		OR	A
 		JR	NZ,QCONV2
 		BIT	7,H
@@ -529,7 +526,7 @@ RTEXT1		LD	A,(HL)
 SETXR		LD	HL,CST
 		LD	(HL),1
 		INC	HL
-		CALL	FSTA
+		CALL	FPACK
 		LD	A,(CDEPTH)
 		OR	A
 		RET	NZ
@@ -548,7 +545,7 @@ GETR		CALL	ENTRY
 		LD	A,(HL)
 		INC	HL
 		OR	A
-		JP	NZ,FLDA
+		JP	NZ,FUNPA
 		LD	E,(HL)
 		INC	HL
 		LD	D,(HL)
@@ -585,11 +582,38 @@ DLR1		LD	A,(CTYP)
 		LD	A,255
 		LD	(CSLIDE),A
 		LD	C,0
-		JR	DLR3
-DLR2		LD	HL,CST+1
-		CALL	FLDA
+		JP	DLR3
+DLR2		LD	HL,CST
+		CALL	RDEC
+		XOR	A
+		LD	(RFE),A
+		LD	A,16
 		LD	DE,RTXT
-		CALL	FOUT
+		CALL	FFMT
+		LD	HL,RTXT		;written out, with more before the point
+		LD	B,0		;than there are places: as d.dddEnn, or
+DLR2W		LD	A,(HL)		;its first six would read as a number
+		OR	A		;that it is not
+		JR	Z,DLR2X
+		CP	'.'
+		JR	Z,DLR2X
+		CP	'E'
+		JR	Z,DLR20
+		INC	HL
+		INC	B
+		JR	DLR2W
+DLR2X		LD	A,B
+		CP	7
+		JR	C,DLR20
+		LD	A,(CSLIDE)	;slid: every digit, as it is written
+		OR	A
+		JP	NZ,DLR2S
+		LD	A,80H
+		LD	(RFE),A
+		LD	A,16+80H
+		LD	DE,RTXT
+		CALL	FFMT
+DLR20
 		LD	HL,RTXT		;B = the digits before an E, C = the E
 		LD	BC,0		;and after
 DLR2A		LD	A,(HL)
@@ -625,12 +649,10 @@ DLR2C		LD	A,C
 DLR2D		DEC	A
 		JR	NZ,DLR2E
 		INC	A
-DLR2E		PUSH	AF
-		LD	HL,CST+1
-		CALL	FLDA
-		POP	AF
+DLR2E		LD	HL,RFE
+		OR	(HL)
 		LD	DE,RTXT
-		CALL	FOUTN
+		CALL	FFMT
 		JR	DLR2Z
 DLR2S		DEC	A		;slid: every digit, a place on
 		LD	(CSLIDE),A
@@ -648,11 +670,35 @@ DLR3		LD	A,(QTYP)	;a fixed point number being typed says q
 		LD	A,'q'
 		JP	WINDOW
 
-; LooK: the real at HL-1, as much of it as fits.
-LOOKR		INC	HL
-		CALL	FLDA
+; The digits of the real in the place at HL, for FFMT to write out.
+; They are worked out only when the place is not the one last asked
+; for: the display is drawn over and over, and this is the slow part.
+RDEC		PUSH	HL
+		LD	DE,RKEY
+		LD	B,E_LEN
+RDEC1		LD	A,(DE)
+		CP	(HL)
+		JR	NZ,RDEC2
+		INC	HL
+		INC	DE
+		DJNZ	RDEC1
+		POP	HL
+		RET
+RDEC2		POP	HL
+		PUSH	HL
+		LD	DE,RKEY
+		LD	BC,E_LEN
+		LDIR
+		POP	HL
+		INC	HL
+		CALL	FUNPA
+		JP	FDEC
+
+; LooK: the real in the place at HL, as much of it as fits.
+LOOKR		CALL	RDEC
+		LD	A,16
 		LD	DE,RTXT
-		CALL	FOUT
+		CALL	FFMT
 		LD	HL,RTXT
 		LD	DE,TXT+2
 		LD	B,5
@@ -754,18 +800,18 @@ M_KCARD		DB	8
 		ITM	K_OP,O_KBDOS,H_KBDOS,"bdoS  "
 
 ; Reals the lists above push, and the conversions use.
-RC_E		DB	054H,0F8H,02DH,040H
-RC_RT2		DB	0F3H,004H,0B5H,03FH
-RC_PHI		DB	0BDH,01BH,0CFH,03FH
-RC_C		DB	0C2H,0F3H,08EH,04DH
-RC_G		DB	00AH,0E8H,01CH,041H
-RC_Q		DB	0D1H,026H,03DH,020H
-RC_CLOC		DB	000H,024H,074H,04AH
-RC_TICMS	DB	06FH,012H,083H,03FH
-RC_1P8		DB	066H,066H,0E6H,03FH
-RC_32		DB	000H,000H,000H,042H
-RC_2P54		DB	05CH,08FH,022H,040H
-RC_QTR		DB	000H,000H,080H,03EH
+RC_E		DB	09BH,04AH,0BBH,0A2H,058H,054H,0F8H,0ADH,000H,004H,000H
+RC_RT2		DB	084H,064H,0DEH,0F9H,033H,0F3H,004H,0B5H,0FFH,003H,000H
+RC_PHI		DB	00BH,03EH,0A5H,0BFH,0DCH,0BCH,01BH,0CFH,0FFH,003H,000H
+RC_C		DB	000H,000H,000H,000H,050H,0C2H,0F3H,08EH,01BH,004H,000H
+RC_G		DB	099H,02AH,018H,095H,0D4H,009H,0E8H,09CH,002H,004H,000H
+RC_Q		DB	088H,09BH,0B2H,060H,048H,0D1H,026H,0BDH,0C0H,003H,000H
+RC_CLOC		DB	000H,000H,000H,000H,000H,000H,024H,0F4H,014H,004H,000H
+RC_TICMS	DB	03BH,0DFH,04FH,08DH,097H,06EH,012H,083H,0FFH,003H,000H
+RC_1P8		DB	066H,066H,066H,066H,066H,066H,066H,0E6H,0FFH,003H,000H
+RC_32		DB	000H,000H,000H,000H,000H,000H,000H,080H,004H,004H,000H
+RC_2P54		DB	05CH,08FH,0C2H,0F5H,028H,05CH,08FH,0A2H,000H,004H,000H
+RC_QTR		DB	000H,000H,000H,000H,000H,000H,000H,080H,0FDH,003H,000H
 
 M_SET		DB	2
 		ITM	K_SUB,M_SIZE,H_SIZE,"SizE  "

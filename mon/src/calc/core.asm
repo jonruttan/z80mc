@@ -78,10 +78,15 @@ F_N		EQU	02H
 F_C		EQU	01H
 
 ; The stack: DEPTH places of E_LEN bytes: a type, then the number.  Type
-; 0 is a word, in two bytes; type 1 is a real, IEEE 754 single precision,
-; in four.  Places below the last number are 0.
+; 0 is a word, in two bytes; type 1 is a real, IEEE 754 double precision,
+; in eight.  Places below the last number are 0.  Where there are no
+; reals (REALS is 0: calccore.asm, calcrom.asm) a place is five bytes.
 DEPTH		EQU	16
+		IF	REALS
+E_LEN		EQU	9
+		ELSE
 E_LEN		EQU	5
+		ENDIF
 ; What undo keeps: the stack, its count, L, the flags and the size,
 ; which lie together from CST on.
 SNAPLEN		EQU	DEPTH*E_LEN+1+E_LEN+1+1
@@ -1156,6 +1161,9 @@ RUBOCT1		LD	HL,COBUF+4
 ENTRY		LD	L,A
 		ADD	A,A
 		ADD	A,A
+		IF	REALS
+		ADD	A,A		;nine a place
+		ENDIF
 		ADD	A,L
 		LD	L,A
 		LD	H,0
@@ -1191,10 +1199,12 @@ SETW		PUSH	HL
 		LD	(HL),E
 		INC	HL
 		LD	(HL),D
-		INC	HL
+		PUSH	BC
+		LD	B,E_LEN-3	;the rest of the place is 0
+SETW0		INC	HL
 		LD	(HL),0
-		INC	HL
-		LD	(HL),0
+		DJNZ	SETW0
+		POP	BC
 		POP	AF
 		INC	A
 		LD	HL,CDEPTH
@@ -2863,11 +2873,13 @@ DLR		LD	A,(CST)
 DLH		LD	A,(CST)
 		OR	A
 		JR	Z,DLHW
-		LD	HL,(CST+3)	;a real: its four bytes
+		LD	HL,CST+E_LEN-1	;a real: its eight bytes
 		LD	DE,RTXT
-		CALL	HEX4
-		LD	HL,(CST+1)
-		CALL	HEX4
+		LD	B,E_LEN-1
+DLHR		LD	A,(HL)
+		CALL	HEX2
+		DEC	HL
+		DJNZ	DLHR
 		XOR	A
 		LD	(DE),A
 		LD	C,A

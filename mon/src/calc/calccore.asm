@@ -8,6 +8,7 @@
 ;======================================================================
 
 CALCROM		EQU	0
+REALS		EQU	0
 
 		INCLUDE	"core.asm"
 		INCLUDE	"noreal.asm"
