@@ -158,6 +158,9 @@ START0		XOR	A
 		LD	HL,S_HELLO
 		LD	DE,800
 		CALL	SAY
+		IF	TERM
+		CALL	TINIT		;the terminal: a line at a time (term.asm)
+		ENDIF
 
 MAIN		CALL	DRAW
 		CALL	SERIN
@@ -3330,7 +3333,13 @@ DRAWH2		LD	A,(HL)
 ; both.
 
 		IF	CALCROM=0
-MIRROR		LD	HL,(WFULL)
+MIRROR
+		IF	TERM
+		LD	A,(TMODE)	;a terminal taking lines is written to by
+		OR	A		;term.asm, not from the display
+		RET	Z
+		ENDIF
+		LD	HL,(WFULL)
 		LD	A,H
 		OR	L
 		JR	Z,MIRRORT
@@ -3446,7 +3455,10 @@ SERIN		CALL	IN_CHAR
 		RET	C
 		AND	7FH
 		LD	C,A
-		LD	A,(ESCST)
+		IF	TERM
+		JP	TCHAR		;term.asm: a line's, or back here for a key
+		ENDIF
+SERKEY		LD	A,(ESCST)
 		OR	A
 		JR	Z,SERIN2
 		CP	1
@@ -3516,7 +3528,13 @@ SERIN3		LD	A,1
 ARROWS		DB	98H,92H,96H,94H	;up, down, right, left
 
 ; Esc with nothing after it for 50 ms is F+B.
-ESCTIME		LD	A,(ESCST)
+ESCTIME
+		IF	TERM
+		LD	A,(TMODE)
+		OR	A
+		JP	Z,TESCT
+		ENDIF
+		LD	A,(ESCST)
 		CP	1
 		RET	NZ
 		LD	HL,(TICS)

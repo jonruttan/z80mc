@@ -547,12 +547,71 @@ A message goes after a moment, or at the next key.
 
 ## From a terminal
 
-The serial line works beside the keypad. Whatever the display shows is
-written as a line, with the lamps after it as dots and stars. A line
-that has to slide on the display is written whole there: a real with
-all its digits, `r0.3333333333333333`; a real's eight bytes; a long
-instruction. (In the firmware's ROM the panel writes the lines, and
-writes the seven characters.)
+A terminal on the serial line works beside the keypad, on the same
+stack. It has a whole line to type on and to read, so there the
+calculator takes **a line of numbers and words**, does them in turn at
+Return, and writes X out in full:
+
+```
+0> 12 34 +
+h 002E  u 46  d 46  b 0000 0000 0010 1110  c 2E '.'  F ------
+1> 2 sqrt
+r 1.414213562373095  h 3FF6A09E667F3BCD  F ------
+```
+
+The number before `>` is how many numbers the stack has. A word shows
+as its `HEX`, `dEC`, `SiGnEd`, `bin`, `CHAr` and `FLAGS` lines have it,
+and as the line in use has it when that is `oct`, `inSt` or `FiXEd`. A
+real shows as its `rEAL`, `HEX` and `FLAGS` lines. (This is `CALC.HEX`;
+in the firmware's ROM the terminal has the keys only, below.)
+
+**A number pushes.** Every one goes on the stack; there is no Enter
+between two.
+
+| Type | For |
+|---|---|
+| `12` `-5` | a decimal word |
+| `$1F` `0x1F` `1Fh` | hex |
+| `%101` `0b101` | binary |
+| `0o17` | octal |
+| `'A` | a character's code |
+| `1.5` `2e10` `-.5` | a real; and a whole number too big for a word, as `70000` is |
+
+**A word is an operation**, by the name the tree shows it under, in
+capitals or not. Type W and V where the display has `u`, and K where it
+has `h`: `swap` is `SuAP`, `look` is `LooK`. A name's spaces are left
+out: `10to`, `16bit`, `putby`.
+
+| Type | For |
+|---|---|
+| `+` `-` `*` `/` | `Add` `Sub` `Prod` `div` |
+| `sqrt` `sqr` `exp` `pow` `inv` `mod` `not` `shl` `shr` | `root` `SQuArE` `E to` `rAiSE` `rECiP` `rESt` `CPL` `SLA` `SrL` |
+| `peek` `poke` | `PEEh`'s `bYtE` and `Put bY` |
+| `enter` or `dup`, `undo`, `again` | the keys F+D, F+3, F+A |
+| `unsigned` | the `dEC` line (`dec` is the tree's `dEC`, one less) |
+| `.s` or `look` | the stack, the deepest first and X, place 0, last |
+| `?` | how a line is written, and the lists |
+| a list's name and a point: `arith.` | the names in it |
+| `help` and a name: `help sin` | what it does. `help.` lists the manual's pages, and `help.start` is the first |
+| `keys`, or Tab | the keys, below |
+
+Where two things have one name, the first in the tree is meant, and
+`list.name` says which: `real` is the `rEAL` line, and `conv.real` the
+conversion.
+
+A line stops at the first thing that cannot be done and says why:
+`? Err`, `? no rEAL`, `? too biG`, or `?` and the word it did not know.
+What came before it is done. Backspace rubs out; Esc drops the line.
+
+### The keys, from a terminal
+
+Tab changes the terminal to the keypad's keys, a character a key, and
+Tab again comes back to lines. The display is then written as a line
+whenever it changes, with the lamps after it as dots and stars, and a
+line that has to slide on the display is written whole:
+`r0.3333333333333333`. In the firmware's ROM this is all the terminal
+has: the panel reads the keys and writes the display's seven
+characters.
 
 | Type | For |
 |---|---|

@@ -30,6 +30,19 @@ VIEW		DS	1
 TXT		DS	7		;the seven characters to show,
 ANN		DS	1		;then the lamps: the serial line compares the eight
 LASTOUT		DS	8		;what was last written to the serial line
+		IF	TERM
+TMODE		DS	1		;term.asm's: 0 the terminal takes lines, 1 keys
+TLEN		DS	1		;the line being typed, and how much of it
+TBUF		DS	80
+TTOK		DS	2		;the number or word being done, and the next
+TNEXT		DS	2
+TNAME		DS	16		;a word, as names are compared
+TPART		DS	2		;the name after a point, in it
+TBITS		DS	1
+THELPF		DS	1		;help was the last word
+TFAIL		DS	1
+TQUIET		DS	1		;the line wrote something: X is not written
+		ENDIF
 WFULL		DS	2		;the whole text of this draw's line, if it slides
 CTYP		DS	1		;typing: the line + 1, or 0
 CLIFT		DS	1		;the next number pushes

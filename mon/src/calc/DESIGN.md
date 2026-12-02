@@ -104,6 +104,18 @@ reading of the number.
 **Messages that say why.** `no hEY`, `too biG` and `no rEAL` are kept
 apart from `Err`, which is left for a sum that cannot be done.
 
+**A terminal is not a display.** The serial line first copied the
+keypad, a character a key, and wrote out the seven characters. But a
+terminal has a line to type on and eighty columns to read, so
+`term.asm` takes a line of numbers and words, as a Forth does, and
+writes X in every reading at once: nothing to slide, and no line to
+choose. The words are the tree's names, found by walking the tree with
+the letters compared as the display draws them (W and V as U, K as H),
+so `swap` finds `SuAP` and the tree stays the one list of what the
+calculator does. Numbers say their base (`$1F`, `%101`, plain decimal),
+since a bare `add` would otherwise be a hex number on the hex line. The
+keys are still there, behind Tab.
+
 ## The flags
 
 The flags are part of the state, as F is part of the Z80's. An
@@ -192,6 +204,7 @@ ten being cut short at 64 bits and not rounded.
 | the core: stack, typing, lines, integer operations, tree, undo, LooK, reader | 7.6 KB |
 | reals and the scientific side | 7.2 KB |
 | help text and the manual | 4.5 KB |
+| the terminal's lines (`term.asm`) | 2.3 KB |
 | variables | 1.9 KB of RAM; a place on the stack is nine bytes, and undo keeps eight stacks |
 | in the firmware (`calcrom.asm`): the core, no reals, the panel's disassembler and HELP | 7.0 KB from `CALC_ORG`; variables 1.0 KB from `CALC_VARS` |
 
@@ -220,7 +233,4 @@ Nothing in the code is written to as it runs.
   skips the next key when Z is set would give loops and tests. On this
   machine a real program is Z80 code, so this waits until it is asked
   for.
-- **A terminal mode.** On the serial line the tree's names could be
-  typed as words (`1234 56 add`), each result printed on one line in
-  every base.
 - **Exact 32-bit integers** for the double operations.

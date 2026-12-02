@@ -26,6 +26,7 @@ with the panel's disassembler (`roms/src/v15jrp/panel/dis.asm`).
 | `core.asm` | the part meant for a ROM: the stack, typing, the lines, the integer operations, the tree, undo, LooK, the help reader. 7.6 KB, and nothing in it is written to as it runs |
 | `realmod.asm`, `real.asm` | reals: typing and showing them, the scientific functions, constants, conversions, and the arithmetic. 7.2 KB |
 | `help.asm` | the help text and the manual. 4.5 KB |
+| `term.asm` | the terminal, a line at a time. 2.3 KB |
 | `vars.asm` | every variable, in one block: 1.9 KB of RAM with the reals, 1.0 without |
 | `calccore.asm` | the core alone, with `noreal.asm` and `nohelp.asm` standing in: no reals, and help says it is on the SD card |
 | `calcrom.asm` | the core as a block of the firmware's EPROM at `CALC_ORG`, a view of the panel: below |
@@ -169,7 +170,16 @@ There is no cursor here, so memory goes by addresses on the stack:
 
 ## The serial line
 
-The display is also printed on the serial line each time it changes,
+A terminal types lines (`term.asm`, in `calc.asm` only, where `TERM` is
+1): numbers and words, done in turn at Return, and X written out in
+every reading. `12 34 +` gives `h 002E  u 46  d 46  b 0000 0000 0010
+1110  c 2E '.'  F ------`. The words are the tree's own names, found by
+walking the tree, so a new item is a new word; `term.asm`'s start and
+the guide have the rest.
+
+Tab changes to the keys, and back. With the keys, and always where
+there is no `term.asm`, the display is printed on the serial line each
+time it changes,
 a line that slides on the display being printed whole
 (`r3.141592653589793`), and the terminal's keys work: `0`-`9` `a`-`f` are the keys, `/` then a
 key is F+key, Return is F+D, the arrows are F+8 F+2 F+4 F+6, Backspace
