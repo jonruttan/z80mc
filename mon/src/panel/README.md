@@ -17,9 +17,10 @@ registers, tracing. Notes and the extra lines come next.
 
 ## Build
 
-    sh ../build.sh
+    sh ../../../roms/src/v15jrp/build.sh
 
-builds everything into `../out/` (`../README.md`). `main.asm` is the
+builds everything into `roms/src/v15jrp/out/` (the README there has
+the whole image). `main.asm` is the
 panel; `panel.asm` builds it as a program for RAM at 8000, `PANEL.HEX`,
 which runs under any v1.5 firmware and searches the ROM for the three
 things of the firmware's it needs. `panelrom.asm` builds the same code
@@ -34,7 +35,7 @@ makes the same file and a listing:
 
     asmx -e -w -C Z80 -o panel.hex -l panel.lst panel.asm
 
-`../api.inc` is what the blocks of the firmware's image know of each other:
+`roms/src/v15jrp/api.inc` is what the blocks of the firmware's image know of each other:
 the table of jumps the panel's block begins with (its three entries for
 the firmware, then routines another block may call: the hex writers,
 messages, an entry prompt, memory as the views see it, the
