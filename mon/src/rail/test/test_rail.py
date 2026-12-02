@@ -259,13 +259,13 @@ def level(n):
     while k.b('LEVEL') != n: k.press(9)
     k.tick(3)
 level(0); names = []
-for i in range(8): k.press(9); names.append(text()); check('level %d' % k.b('LEVEL')); landcheck('level start')
-assert names == ['5Hunt', '5tEEP', 'diP', 'GLA55', 'tunnEL', 'turn', 'FAn', '5ort'], names          # S and 5 are one pattern
-k.press(7); assert text() == 'FAn'; level(0)
-ok('9 and 7 go round the eight levels and name each')
+for i in range(11): k.press(9); names.append(text()); check('level %d' % k.b('LEVEL')); landcheck('level start')
+assert names == ['5Hunt', '5tEEP', 'diP', 'GLA55', 'tunnEL', 'turn', 'FAn', '5Hort', '5LoPE', '5HuFFLE', '5ort'], names          # S and 5 are one pattern
+k.press(7); assert text() == '5HuFFLE'; level(0)
+ok('9 and 7 go round the eleven levels and name each')
 assert all(neighbours(st) == oval_neighbours(st) for st in range(192))
 ok('the oval\'s links in its tables join the steps as the oval does')
-for n in range(8):
+for n in range(11):
     level(n); assert sum(m[k.a('MASST') + i] for i in range(4)) <= 5, 'level %d is too heavy for the sums' % n
 ok('no level weighs more than 5 in all')
 
@@ -384,6 +384,61 @@ pts(0, 1); fetch('from the bottom'); pts(0, 0); drop(66, 'to the middle')
 pts(1, 0); fetch('from the top'); pts(0, 0); drop(58, 'to the middle')
 run(5, 'FAn done'); assert k.b('SOLVED') == 1 and text() == 'donE', (k.b('SOLVED'), text(), cons())
 ok('FAn: the cut out into the headshunt, a car to each siding, and back into the middle turned round: donE')
+
+SHUNT = [40]                                                # the headshunt's steps are those below this
+def inshunt(): return all(st < SHUNT[0] for st in fsteps())
+def drop(upto, tag, back=True):
+    drive(3, lambda: max(fsteps()) >= upto, tag); k.press(8); k.tick(3)
+    if back: drive(-3, inshunt, tag)
+level(8); k.tick(70); landcheck('SHort'); SHUNT[0] = 24                # the short fan: the headshunt holds two cars
+nb = layout()[1]; assert all(s in nb[t] for s in range(152) for t in nb[s]), 'the short fan\'s links do not join both ways'
+pts(0, 0); couple0 = engine()['n']; drive(2, lambda: engine()['n'] > couple0, 'onto the cut')
+assert engine()['n'] == 4
+k.press(8); k.tick(3); drive(-3, inshunt, 'two out')       # the cut will not fit: one left at the buffer
+assert engine()['n'] == 3 and max(fsteps()) == 23, ('two cars and the engine fill the headshunt', fsteps())
+pts(1, 0); drop(90, 'to the top'); pts(0, 1); drop(130, 'to the bottom')
+pts(0, 0); fetch('the one left'); pts(1, 0); drop(74, 'short of the other in the top')
+pts(0, 1); fetch('from the bottom'); pts(0, 0); drop(60, 'to the middle buffer')
+pts(1, 0); n0 = engine()['n']; drive(2, lambda: engine()['n'] > n0, 'onto the near one')
+n0 = engine()['n']; drive(2, lambda: engine()['n'] > n0, 'and the far one'); drive(-3, inshunt, 'both out')
+pts(0, 0); drop(48, 'to the middle', back=False); k.press(8); k.tick(3)
+run(5, 'SHort done'); assert k.b('SOLVED') == 1 and text() == 'donE', (k.b('SOLVED'), text(), cons())
+ok('SHort: the cut split where it stood, its cars round the sidings and back in the middle turned round: donE')
+
+level(9); k.tick(70); landcheck('SLoPE'); SHUNT[0] = 40                # the fan's sidings slope to their buffers
+pts(0, 0); fetch('the middle one'); pts(1, 0); drop(100, 'to the top')
+run(120, 'rolling'); top = sorted(c['steps'][0] for c in cons() if not c['nose'] and 80 <= c['steps'][0] < 128)
+assert len(top) == 2 and top[1] - top[0] == 8, ('the car let go rolled down onto the other', cons())
+n0 = engine()['n']; drive(1, lambda: engine()['n'] > n0, 'onto them'); assert engine()['n'] == 3, 'not the pair'
+drive(-3, inshunt, 'the pair out, uphill'); pts(0, 0); drop(70, 'the far one to the middle')
+pts(0, 1); fetch('from the bottom'); pts(0, 0); drop(60, 'to the middle', back=False)
+k.press(8); k.tick(3); drive(-3, inshunt, 'away'); run(150, 'settling')
+assert k.b('SOLVED') == 1, (k.b('SOLVED'), text(), cons())
+ok('SLoPE: cars let go roll down to the buffer or the next car; gathered in the middle in order: donE')
+
+level(10); k.tick(3); shapes = set()                          # SHuFFLE: a goal drawn over the three sidings
+for i in range(24):
+    k.press(11); k.tick(3)
+    g = [list(m[k.a('GOALL') + 3 * j:k.a('GOALL') + 3 * j + 3]) for j in range(3)]
+    assert sorted(w for gs in g for w in gs if w) == [1, 2, 3], g
+    assert all(gs == [w for w in gs if w] + [0] * (3 - len([w for w in gs if w])) for gs in g), g
+    shape = tuple(len([w for w in gs if w]) for gs in g); assert shape != (0, 0, 3), g
+    shapes.add(shape)
+assert len(shapes) >= 5, shapes
+def place3():
+    base = k.a('CONS')
+    for i in range(4 * CSIZE): m[base + i] = 0
+    for i in range(256): m[OCC + i] = 0
+    recs = [(4, 1, list(range(7, -1, -1)))]
+    for j in range(3):
+        buf = m[k.a('SIDES') + 2 * j + 1]
+        recs += [(w, 0, list(range(buf - 8 * i, buf - 8 - 8 * i, -1))) for i, w in enumerate(m[k.a('GOALL') + 3 * j:k.a('GOALL') + 3 * j + 3]) if w]
+    for n, (w, nose, steps) in enumerate(recs):
+        a = base + CSIZE * n; m[a] = 1; m[a + 5] = nose; m[a + C_VEH] = w
+        for j, st in enumerate(steps): m[a + C_STEPS + j] = st; m[OCC + st] = n + 1
+k.tick(70); assert k.b('SOLVED') == 0; place3(); k.tick(3); check('SHuFFLE placed')
+assert k.b('SOLVED') == 1 and text() == 'donE', text()
+ok('SHuFFLE: B draws a goal over all three sidings (%d shapes seen in 24), and the cars stood so say donE' % len(shapes))
 
 level(4); k.press(1); notch(-6); lost = False                  # astern into the left siding, too fast to couple
 for i in range(400):

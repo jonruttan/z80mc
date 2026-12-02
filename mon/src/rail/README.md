@@ -11,7 +11,7 @@ The keys at a glance are on [the card](../../../docs/rail-card.md).
 
     x -l asm -- -C Z80 -o rail.hex rail.asm
 
-x-asm needs about 1 GB for this file.
+x-asm needs about 1.3 GB for this file.
 
 ## Run
 
@@ -100,6 +100,9 @@ lowest level: the loop always, a siding while its points are set for it.
 | `tunnEL` | The mountain: the right-hand side is a tunnel. The goal is drawn at random |
 | `turn` | The cross: no sidings, the middle row one line from the left points to the right. Turn the train round |
 | `FAn` | The fan: a headshunt and three sidings. Turn the cars end for end in the middle siding |
+| `SHort` | As `FAn`, but the headshunt holds the engine and only two cars |
+| `SLoPE` | The fan with its sidings sloping down to their buffers. A car in each; gather them in the middle |
+| `SHuFFLE` | The fan with a goal drawn over all three sidings, new with each deal |
 
 A level is a record of data at the end of `rail.asm` (`LEVELS`): its
 layout, where the stock starts, the goal, what each vehicle weighs, how hard the
@@ -170,6 +173,20 @@ nearest and it couples them all, and 8 then leaves them one at a time,
 the farthest first. So the cut can be drawn out whole, a car left in
 each siding on the way, and taken back in the other order.
 
+Three more levels use the fan:
+
+- `SHort`: the headshunt is only digit 1's lower left and the middle of
+  digits 1 and 2. Backed to its buffer, it holds the engine and two
+  cars, so the cut of three cannot be drawn out whole: couple on, leave
+  the farthest car where it stands with 8, and take the other two.
+- `SLoPE`: the sidings slope gently down to their buffers. A car let go
+  in one rolls down to the buffer or to the car already there, and
+  leans on it, so cars let go in a siding end up as one cut. Pull them
+  out gently: they are uphill.
+- `SHuFFLE`: the cars start in the middle as in `FAn`, and each deal
+  draws a goal over the three sidings: which cars, how many in each,
+  in what order. It is never all three back in the middle.
+
 ## The puzzle
 
 `GoAL` shows which car is to stand in each siding, counted from its
@@ -216,6 +233,9 @@ when keys are pressed, and none have been yet.
   left.
 - A car just uncoupled is pushed, not coupled, until a gap has opened.
   Uncouple on the move and it keeps its speed.
+- Stock leaning down a slope on a car at a buffer never quite stops:
+  it is nudged on a little every tic. Anything that slow counts as
+  standing for `donE`.
 
 ## How it works
 

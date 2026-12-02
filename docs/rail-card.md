@@ -73,7 +73,7 @@ trAin  GoAL  HiLLS  routE  coUPLE
 ## The levels
 
 ```
-Sort  SHunt  StEEP  diP  GLASS  tunnEL  turn  FAn
+Sort  SHunt  StEEP  diP  GLASS  tunnEL  turn  FAn  SHort  SLoPE  SHuFFLE
 ```
 
 | | |
@@ -86,6 +86,9 @@ Sort  SHunt  StEEP  diP  GLASS  tunnEL  turn  FAn
 | `tunnEL` | Digit 7's uprights are a long tunnel: they glow while something is in it. The right points are inside |
 | `turn` | The middle row joins the two sets of points. Turn the train: back round through it, the whole train, and stop facing anticlockwise |
 | `FAn` | A headshunt and three sidings. Turn the three cars end for end in the middle one |
+| `SHort` | As `FAn`, but the headshunt holds only two cars: split the cut where it stands |
+| `SLoPE` | The sidings slope to their buffers: a car let go rolls down. Gather the three in the middle |
+| `SHuFFLE` | A goal drawn over all three sidings, new with each deal (B) |
 
 ## The puzzle
 

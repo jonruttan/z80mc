@@ -91,6 +91,10 @@
 ;		of points, a tunnel under digit 4.  Turn the train
 ;	FAn	the fan: a headshunt and three sidings off it, two sets
 ;		of points.  Turn the three cars end for end in the middle
+;	SHort	the same, the headshunt holding the engine and two cars
+;	SLoPE	the fan's sidings sloping to their buffers: a car in
+;		each, all three to be gathered in the middle
+;	SHuFFLE	the fan, a goal drawn over its three sidings
 ;
 ; The puzzle.  The cars are told apart by brightness: three quarters, a
 ; half and a quarter.  They start behind the engine in an order drawn
@@ -143,7 +147,7 @@ DERAILT	EQU	90	;and one that has come off
 CURVE	EQU	7	;what each corner it is bent round takes off a tic
 CMAX	EQU	5500	;faster than this into a corner, it comes off
 NVIEW	EQU	5
-NLEV	EQU	8
+NLEV	EQU	11
 F_GLASS	EQU	1	;a level's flags: a knock loses
 F_DRAW	EQU	2	;the goal is drawn, not the record's
 F_TURN	EQU	4	;the goal is to turn the train, not the sidings
@@ -596,12 +600,16 @@ MAPCAR	OR	A
 		RET
 
 ; A goal drawn at random: one car or two for the left siding, the rest
-; for the right.
+; for the right.  With a third siding, the cars in an order drawn and
+; shared out as one of SHAPES says.
 DRAWGOAL	LD	HL,GOALL
 		LD	B,9
 DRAWG1	LD	(HL),0
 		INC	HL
 		DJNZ	DRAWG1
+		LD	A,(SIDES+5)
+		OR	A
+		JR	NZ,DRAW3
 		CALL	RAND6
 		PUSH	HL
 		CALL	RAND
@@ -620,6 +628,45 @@ DRAWG1	LD	(HL),0
 DRAWG2	LD	(GOALR),A
 		LD	A,(HL)
 		LD	(GOALR+1),A
+		RET
+DRAW3	CALL	RAND6		;HL = the order
+		PUSH	HL
+		CALL	RAND		;which shape, 0-8
+		RRCA
+		RRCA
+		AND	0FH
+DRAW3A	CP	9
+		JR	C,DRAW3B
+		SUB	9
+		JR	DRAW3A
+DRAW3B	LD	C,A
+		ADD	A,A
+		ADD	A,C
+		LD	E,A
+		LD	D,0
+		LD	HL,SHAPES
+		ADD	HL,DE
+		EX	DE,HL		;DE = how many for each siding
+		POP	HL
+		LD	IX,GOALL
+		LD	C,3
+DRAW3C	LD	A,(DE)
+		INC	DE
+		PUSH	IX
+		OR	A
+		JR	Z,DRAW3E
+		LD	B,A
+DRAW3D	LD	A,(HL)
+		INC	HL
+		LD	(IX+0),A
+		INC	IX
+		DJNZ	DRAW3D
+DRAW3E	POP	IX
+		INC	IX
+		INC	IX
+		INC	IX
+		DEC	C
+		JR	NZ,DRAW3C
 		RET
 
 ; The level before, or the next: dealt, and its name shown.
@@ -807,7 +854,7 @@ TENS1	SUB	10
 TENS2	ADD	A,10
 		RET
 
-; Is the puzzle done?  Nothing may be moving and the engine must stand
+; Is the puzzle done?  Nothing may be moving (STILLX) and the engine must stand
 ; alone.  SIDE and DIST say, for each car by its weight, the siding it
 ; stands wholly in (1 to 3, or 0 none) and how far its nearer
 ; end is from the buffer; each siding must then hold its goal's cars,
@@ -827,8 +874,7 @@ CHECK1	LD	A,C
 		LD	A,(IX+C_N)
 		OR	A
 		JR	Z,CHECK8
-		LD	A,(IX+C_V)
-		OR	(IX+C_VH)
+		CALL	STILLX
 		RET	NZ
 		LD	A,(IX+C_NOSE)
 		OR	A
@@ -964,8 +1010,7 @@ CHECKT	CALL	FINDENG
 		LD	A,(IX+C_N)
 		CP	4
 		RET	NZ
-		LD	A,(IX+C_V)
-		OR	(IX+C_VH)
+		CALL	STILLX
 		RET	NZ
 		CALL	STEPSX		;every step on the loop
 		LD	A,(LOOPS)
@@ -1008,6 +1053,18 @@ CHECKT5	CALL	HEADUP		;1: it faces up the numbers, clockwise
 		OR	A
 		RET	NZ
 		JP	CHECKOK
+
+; Z when consist IX is as good as standing: slower than 64.  Stock
+; leaning down a slope on a car that stands against a buffer is nudged
+; on a little every tic and never quite stops; it counts as standing.
+STILLX	LD	L,(IX+C_V)
+		LD	H,(IX+C_VH)
+		BIT	7,H
+		CALL	NZ,NEGHL
+		LD	A,L
+		AND	0C0H
+		OR	H
+		RET
 
 ; Z when siding E holds the cars of the goal at HL, in its order, and
 ; no others.
@@ -2811,6 +2868,11 @@ SEQ		DB	24,16,24,8,24,16,24,0,24,16,24,8,24,16,24
 ; The speed each notch asks for, 0 to 8.
 WANT		DW	0,282,704,1267,1971,2816,3784,4893,6160
 
+; How a drawn goal shares the cars out over three sidings: how many in
+; the first, the second and the third.  Never all three in the third,
+; where they may start.
+SHAPES		DB	1,1,1, 2,1,0, 1,2,0, 2,0,1, 0,2,1, 1,0,2, 0,1,2, 3,0,0, 0,3,0
+
 ; The six orders of the three cars, by weight.
 ORDERS		DB	1,2,3, 1,3,2, 2,1,3, 2,3,1, 3,1,2, 3,2,1
 
@@ -2838,6 +2900,10 @@ L_CROSS		DB	0,0,0,0,0,0,0, 2,2, 0,0,0,0,0,0,0, 0FEH,0FEH	;the cross
 		DB	12,12,12,12,12,12,12,12
 L_FAN		DB	0,0,0,0,0, 0, 0,0,0,0, 0,0,0,0,0,0, 0,0,0,0,0	;the fan: level
 		DB	8,8,8,8,8, 8, 8,8,8,8, 8,8,8,8,8,8, 8,8,8,8,8
+L_FNS		DB	0,0,0, 0, 0,0,0,0, 0,0,0,0,0,0, 0,0,0,0,0	;the short fan: level
+		DB	8,8,8, 8, 8,8,8,8, 8,8,8,8,8,8, 8,8,8,8,8
+L_FSLOPE	DB	0,0,0,0,0, 0, 1,1,1,1, 1,1,1,1,1,1, 1,1,1,1,1	;the fan: the sidings
+		DB	12,12,12,12,12, 12, 11,10,9,8, 11,10,9,8,7,6, 11,10,9,8,7	;slope down to their buffers
 L_MTN		DB	0,0,0,0,0,0,0, 1,1,1, 1,1,1, 0,0,0,0,0,0,0, 0FEH,0FEH	;the mountain
 		DB	0,0,0, 0,0,0
 		DB	20,20,20,20,20,20,20, 18,16,14, 12,10,8, 4,4,4,4,4,4,4, 8,16
@@ -2858,7 +2924,7 @@ L_MTN		DB	0,0,0,0,0,0,0, 1,1,1, 1,1,1, 0,0,0,0,0,0,0, 0FEH,0FEH	;the mountain
 ;	  the engine, how many vehicles, and the vehicles head first
 ;	  (4 the engine).  Its steps run down the numbers from its head.
 ; Cars 1-3 are placeholders: a deal draws which car each is.
-LEVELS		DW	LEV1,LEV2,LEV3,LEV4,LEV5,LEV6,LEV7,LEV8
+LEVELS		DW	LEV1,LEV2,LEV3,LEV4,LEV5,LEV6,LEV7,LEV8,LEV9,LEV10,LEV11
 LEV1		DW	M_SORT,T_OVAL,256
 		DB	7,F_DRAW
 		DW	L_STD
@@ -2899,6 +2965,21 @@ LEV8		DW	M_FAN,T_FAN,256		;the cars turned end for end in the middle
 		DW	L_FAN
 		DB	1,1,1,2, 0,0,0, 0,0,0, 3,2,1
 		DB	4, 7,1,1,4, 79,0,1,1, 71,0,1,2, 63,0,1,3
+LEV9		DW	M_SHORT,T_FNS,256		;the same, the headshunt holding two cars
+		DB	7,0
+		DW	L_FNS
+		DB	1,1,1,2, 0,0,0, 0,0,0, 3,2,1
+		DB	4, 7,1,1,4, 63,0,1,1, 55,0,1,2, 47,0,1,3
+LEV10		DW	M_SLOPE,T_FAN,256		;one car in each siding, sloping to the buffers;
+		DB	7,0			;all three to the middle
+		DW	L_FSLOPE
+		DB	1,1,1,2, 0,0,0, 0,0,0, 1,2,3
+		DB	4, 7,1,1,4, 127,0,1,1, 167,0,1,2, 79,0,1,3
+LEV11		DW	M_SHUFFLE,T_FAN,256		;a goal drawn over the three sidings
+		DB	7,F_DRAW
+		DW	L_FAN
+		DB	1,1,1,2, 0,0,0, 0,0,0, 0,0,0
+		DB	4, 7,1,1,4, 79,0,1,1, 71,0,1,2, 63,0,1,3
 M_SORT		DB	75H,63H,22H,27H,0,0,0		;Sort
 M_SHUNT		DB	75H,6EH,43H,62H,27H,0,0		;SHunt
 M_STEEP		DB	75H,27H,37H,37H,3EH,0,0		;StEEP
@@ -2907,6 +2988,9 @@ M_GLASS		DB	57H,07H,7EH,75H,75H,0,0		;GLASS
 M_TUNNEL	DB	27H,43H,62H,62H,37H,07H,0	;tunnEL
 M_TURN		DB	27H,43H,22H,62H,0,0,0		;turn
 M_FAN		DB	36H,7EH,62H,0,0,0,0		;FAn
+M_SHORT		DB	75H,6EH,63H,22H,27H,0,0		;SHort
+M_SLOPE		DB	75H,07H,63H,3EH,37H,0,0		;SLoPE
+M_SHUFFLE	DB	75H,6EH,43H,36H,36H,07H,37H	;SHuFFLE
 M_LOST		DB	07H,63H,75H,27H,0,0,0		;LoSt
 W_ST		DB	75H,27H				;St
 W_AH		DB	7EH,66H				;Ah
@@ -3171,6 +3255,53 @@ T_FNLNK	DB	0,P_BUF,0, 8,0,0	;0 D2: steps 0-7
 		DB	151,0,0, 160,0,0	;19 D6: steps 152-159
 		DB	159,0,0, 0,P_BUF,0	;20 D7: steps 160-167
 
+; The short fan: the fan with a headshunt of three segments, up digit 1's
+; lower left from its buffer and along the middle, 0-2: it holds the
+; engine and two cars.  The middle row on, 3; the middle siding 4-7; the
+; top 8-13; the bottom 14-18.
+T_FNS		DB	19
+		DW	T_FSSEG,T_FSLNK
+		DB	64,111, 112,151, 32,63
+		DB	0
+T_FSSEG	DB	0,02H,F_UP	;0 E1
+		DB	0,20H,0	;1 G1
+		DB	1,20H,0	;2 G2
+		DB	2,20H,0	;3 G3
+		DB	3,20H,0	;4 G4
+		DB	4,20H,0	;5 G5
+		DB	5,20H,0	;6 G6
+		DB	6,20H,0	;7 G7
+		DB	2,04H,F_UP+F_GLOWL	;8 F3
+		DB	2,10H,F_GLOWL	;9 A3
+		DB	3,10H,F_GLOWL	;10 A4
+		DB	4,10H,F_GLOWL	;11 A5
+		DB	5,10H,F_GLOWL	;12 A6
+		DB	6,10H,F_GLOWL	;13 A7
+		DB	3,02H,F_UP+F_GLOWR	;14 E4
+		DB	3,01H,F_GLOWR	;15 D4
+		DB	4,01H,F_GLOWR	;16 D5
+		DB	5,01H,F_GLOWR	;17 D6
+		DB	6,01H,F_GLOWR	;18 D7
+T_FSLNK	DB	0,P_BUF,0, 8,0,0	;0 E1: steps 0-7
+		DB	7,0,0, 16,0,0	;1 G1: steps 8-15
+		DB	15,0,0, 24,1,64	;2 G2: steps 16-23
+		DB	23,0,0, 32,2,112	;3 G3: steps 24-31
+		DB	31,0,0, 40,0,0	;4 G4: steps 32-39
+		DB	39,0,0, 48,0,0	;5 G5: steps 40-47
+		DB	47,0,0, 56,0,0	;6 G6: steps 48-55
+		DB	55,0,0, 0,P_BUF,0	;7 G7: steps 56-63
+		DB	23,0,0, 72,0,0	;8 F3: steps 64-71
+		DB	71,0,0, 80,0,0	;9 A3: steps 72-79
+		DB	79,0,0, 88,0,0	;10 A4: steps 80-87
+		DB	87,0,0, 96,0,0	;11 A5: steps 88-95
+		DB	95,0,0, 104,0,0	;12 A6: steps 96-103
+		DB	103,0,0, 0,P_BUF,0	;13 A7: steps 104-111
+		DB	31,0,0, 120,0,0	;14 E4: steps 112-119
+		DB	119,0,0, 128,0,0	;15 D4: steps 120-127
+		DB	127,0,0, 136,0,0	;16 D5: steps 128-135
+		DB	135,0,0, 144,0,0	;17 D6: steps 136-143
+		DB	143,0,0, 0,P_BUF,0	;18 D7: steps 144-151
+
 ;----------------------------------------------------------------------
 VARS
 CONS	DS	180	;four consists, CSIZE each
@@ -3255,7 +3386,7 @@ SEGP	DS	2	;its segments' table
 LINKP	DS	2	;its links' table
 SIDES	DS	6	;its sidings: first step and buffer step, each
 LOOPS	DS	1	;its loop's steps: 0 up to this, clockwise
-BEST	DS	16	;each level's best time in seconds (NLEV of them); 0, none yet
+BEST	DS	22	;each level's best time in seconds (NLEV of them); 0, none yet
 TBUF	DS	7	;a time, as patterns
 BBUF	DS	7	;a best time
 TUP	DS	1	;working out the land: 1, the last segment was an upright
