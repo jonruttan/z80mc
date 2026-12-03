@@ -157,6 +157,7 @@ F_DRAW	EQU	2	;the goal is drawn, not the record's
 F_TURN	EQU	4	;the goal is to turn the train, not the sidings
 P_T	EQU	27H	;t: a time
 P_B	EQU	67H	;b: a best time
+P_F	EQU	36H	;F: fuel
 
 OCC	EQU	0A300H	;for each step, the consist on it (1-4) or 0; a page
 

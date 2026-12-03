@@ -43,13 +43,12 @@ GOAL3	DS	3	;and the third
 SIDE	DS	4	;for each car's weight: the siding it stands in
 DIST	DS	4	;and how far from the buffer
 SAYT	DS	1	;tics left to show what is being said
-SAYQP	DS	2	;what is to be said next
-SAYQT	DS	1	;and for how many tics; 0, nothing
-SAYQ2P	DS	2	;and after that
-SAYQ2T	DS	1
+SAYQ	DS	12	;what is to be said next, in turn, four at most:
+			;each its patterns and its tics; 0 tics, none
 TFRAC	DS	1	;the time since the deal: 256ths of 9 a tic
 TSECS	DS	2	;and the seconds
-TLIVE	DS	1	;1: the time being said is to count on
+TLIVE	DS	1	;what being said is to count on: 1 the time, 2 the fuel
+FUELA	DS	4	;the engine's work since the deal: pull times speed
 GAMEEND
 KPREV	DS	2	;the keys read down last tic
 KHELD	DS	2	;the keys taken as down
@@ -87,6 +86,9 @@ LOOPS	DS	1	;its loop's steps: 0 up to this, clockwise
 BEST	DS	26	;each level's best time in seconds (NLEV of them); 0, none yet
 TBUF	DS	7	;a time, as patterns
 BBUF	DS	7	;a best time
+BESTF	DS	26	;each level's least fuel (NLEV of them); 0, none yet
+FBUF	DS	7	;fuel, as patterns
+LBUF	DS	7	;a least fuel
 TUP	DS	1	;working out the land: 1, the last segment was an upright
 
 VARSEND

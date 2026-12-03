@@ -218,9 +218,13 @@ place(False); k.tick(4); assert k.b('SOLVED') == 0
 place(True); k.tick(3); check('right order'); assert k.b('SOLVED') == 1 and text() == 'donE'
 ok('cars in the sidings: wrong order is not done, right order says donE')
 
-def solve_in(secs):
-    """Deal again, set the clock, stand the cars as the goal asks; what is said after donE."""
-    k.press(11); k.tick(3); m[k.a('TSECS')] = secs & 0xFF; m[k.a('TSECS') + 1] = secs >> 8
+def setfuel(units):
+    v = units * 4096
+    for i in range(4): m[k.a('FUELA') + i] = (v >> 8 * i) & 0xFF
+def fuela(): return sum(m[k.a('FUELA') + i] << 8 * i for i in range(4))
+def solve_in(secs, fuel=100):
+    """Deal again, set the clock and the fuel, stand the cars as the goal asks; what is said after donE."""
+    k.press(11); k.tick(3); m[k.a('TSECS')] = secs & 0xFF; m[k.a('TSECS') + 1] = secs >> 8; setfuel(fuel)
     place(True); k.tick(3); assert text() == 'donE', text()
     said = []
     for i in range(400):
@@ -231,18 +235,18 @@ def solve_in(secs):
 s0 = k.w('TSECS'); k.tick(60); assert k.w('TSECS') == s0, 'the clock ran on after donE'
 k.press(11); k.tick(3); a = k.w('TSECS'); k.tick(256); assert k.w('TSECS') - a == 9, k.w('TSECS') - a
 ok('the clock: 9 seconds in 256 tics, and stopped once done')
-assert solve_in(205) == ['b  3 25'], 'first time, the best'
-assert solve_in(300) == ['t  5 00', 'b  3 25'], 'slower: the time, then the best'
-assert solve_in(205) == ['t  3 25', 'b  3 25'], 'as fast is not a new best'
-assert solve_in(64) == ['b  1 04'], 'faster: the new best'
-assert solve_in(9000) == ['t 99 59', 'b  1 04'], 'a long time shows as 99 59'
+assert solve_in(205, 100) == ['b  3 25', 'bF  100'], 'first time, the best and the least'
+assert solve_in(300, 120) == ['t  5 00', 'b  3 25', ' F  120', 'bF  100'], 'slower and more: each, then the best'
+assert solve_in(205, 100) == ['t  3 25', 'b  3 25', ' F  100', 'bF  100'], 'as fast and as little are not new'
+assert solve_in(64, 90) == ['b  1 04', 'bF   90'], 'faster and less: new best and least'
+assert solve_in(9000, 20000) == ['t 99 59', 'b  1 04', ' F 9999', 'bF   90'], 'a long time shows as 99 59, much fuel as 9999'
 k.press(9); k.press(7)
 said = []
 for i in range(200):
     k.tick(); t = text()
     if k.b('TEXTON') and t not in said: said.append(t)
-assert said == ['5ort', 'b  1 04'], said
-ok('donE, then the time (b when it is the best yet), then the best; a level chosen says its best')
+assert said == ['5ort', 'b  1 04', 'bF   90'], said
+ok('donE, then the time and the fuel (b when the best or least yet), then the best and least; a level chosen says them')
 
 k.press(11); k.tick(3); m[k.a('TSECS')] = 125; m[k.a('TFRAC')] = 0
 k.press(13, 2, 1); assert text() == 't  2 05', text()
@@ -252,6 +256,17 @@ for i in range(120):
     if text().startswith('b'): break
 assert text() == 'b  1 04', text()
 ok('D: the time so far, counting on while it shows, then the best')
+
+k.press(11); k.tick(3); assert fuela() == 0, 'the fuel is not 0 at the deal'
+run(60, 'standing'); assert fuela() == 0, 'fuel burnt standing'
+notch(4); run(80, 'running'); f1 = fuela(); assert f1 > 0, 'no fuel burnt running'
+k.press(0); run(40, 'coasting'); assert fuela() == f1, 'fuel burnt coasting'
+stop(); setfuel(33); k.press(5, 2, 1); assert text() == ' F   33', text()
+for i in range(120):
+    k.tick()
+    if text().startswith('b'): break
+assert text() == 'bF   90', text()
+ok('fuel: none standing or coasting, some running; 5 says it so far, then the least')
 
 deals = set()
 random.seed(3)

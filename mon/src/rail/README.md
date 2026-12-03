@@ -58,6 +58,7 @@ To put cars in a siding:
 | C | the next view; it says which |
 | B | the level dealt again, with a new draw of the cars; the clock starts again |
 | D | the time since the deal, counting on while it shows, then the level's best |
+| 5 | the fuel since the deal, counting on while it shows, then the level's least |
 | 7, 9 | the level before, the next; it says which |
 | F | held: the throttle and speed in figures |
 | F+E | back to the monitor |
@@ -246,7 +247,7 @@ When they stand so, the engine has none coupled and nothing is moving,
 the display says `donE`. Which cars and in what order is what counts;
 where in the siding they stand does not.
 
-## The time
+## The time and the fuel
 
 Each deal is timed, from the deal to `donE`. After `donE` the display
 says the time in minutes and seconds:
@@ -256,10 +257,25 @@ says the time in minutes and seconds:
 | `b  3 25` | 3 minutes 25 seconds, the best yet on this level, and kept as its best |
 | `t  5 00` | 5 minutes, not the best; the best follows it as `b  3 25` |
 
+After the time comes the fuel the engine has burnt:
+
+| | |
+|---|---|
+| `bF  142` | 142, the least yet on this level, and kept as its least |
+| ` F  187` | 187, not the least; the least follows it as `bF  142` |
+
 D says the time so far, `t  1 23`, and it counts on while it shows;
 then the level's best, if it has one. Choosing a level with 7 or 9 says
-its name and then its best. The bests are kept until the game is left with F+E. 99 59 is the
-most it shows.
+its name and then its best time and least fuel. 5 says the fuel so far, ` F   42`, then the
+least. The bests are kept until the game is left with F+E. 99 59 is the
+most time it shows, 9999 the most fuel.
+
+The fuel is the engine's work: each tic it pulls, it burns its pull
+times its speed. Standing, coasting and braking burn none. A heavy
+train or a hill keeps it pulling, and so burns more; the weak engine
+in `StEEP` burns less a step. Running at speed and braking hard wastes
+fuel, so does a run that need not have been made. A unit is one step,
+an eighth of a segment, moved while the engine pulls at full strength.
 
 The clock is the game's own: with interrupts off there is no other. A
 tic counts as 9/256 of a second, which is what a tic takes on average

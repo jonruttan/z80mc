@@ -11,7 +11,7 @@ with `RAIL.HEX` at the SD menu, or `G8000` after loading; F+E leaves.
 
 ```
  7 level -      8 uncouple     9 level +      A -
- 4 throttle -   5 -            6 throttle +   B deal again
+ 4 throttle -   5 fuel         6 throttle +   B deal again
  1 left points  2 brake        3 right points C next view
  0 coast        F figures      E (F+E: leave) D time
 ```
@@ -26,6 +26,7 @@ with `RAIL.HEX` at the SD menu, or `G8000` after loading; F+E leaves.
 | C | The next view; it says which |
 | B | The level dealt again, a new draw; the clock starts again |
 | D | The time since the deal, counting on; then the level's best |
+| 5 | The fuel since the deal, counting on; then the level's least |
 | 7 / 9 | The level before / the next; it says which |
 | F held | `Ah 5 21`: ahead, notch 5, 2.1 segments a second. `bA` astern, `St` stopped, `br` the brake |
 
@@ -99,9 +100,13 @@ Put the cars in the sidings as `GoAL` shows, in its order from each
 buffer. Take the engine away and stop: `donE`.
 
 Then the time from the deal: `b  3 25` is 3 minutes 25 seconds and the
-level's best yet; `t  5 00` is not, and the best follows it. 7 or 9
-says a level's best after its name, and D the time so far. The
-bests last until F+E.
+level's best yet; `t  5 00` is not, and the best follows it. Then
+the fuel: `bF  142` the least yet, ` F  187` not, and the least
+follows. 7 or 9 says a level's best and least after its name, D the
+time so far and 5 the fuel so far. They last until F+E.
+
+Fuel is burnt only while the engine pulls: shut the throttle early and
+coast in, rather than braking, to use less.
 
 ## What it does
 
