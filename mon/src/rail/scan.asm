@@ -199,10 +199,24 @@ KEY10F	BIT	3,D		;B: the level dealt again
 		POP	DE
 		POP	HL
 KEY10B	BIT	5,D		;D: the time so far, then the best
-		JR	Z,KEY10G
+		JR	Z,KEY10H
 		PUSH	HL
 		PUSH	DE
 		CALL	SAYTIME
+		POP	DE
+		POP	HL
+KEY10H	BIT	5,E		;5: the fuel so far, then the least
+		JR	Z,KEY10I
+		PUSH	HL
+		PUSH	DE
+		CALL	SAYFUEL
+		POP	DE
+		POP	HL
+KEY10I	BIT	2,D		;A: the track bright and the stock dark, or back
+		JR	Z,KEY10G
+		PUSH	HL
+		PUSH	DE
+		CALL	INVTOG
 		POP	DE
 		POP	HL
 KEY10G	BIT	4,D		;C: the next view, and its name

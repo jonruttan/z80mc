@@ -230,7 +230,9 @@ LEVSET	LD	(LEVEL),A
 		LD	A,60
 		CALL	SAY
 		CALL	BESTAT
-		JP	SAYBEST
+		CALL	SAYBEST
+		CALL	BESTFAT
+		JP	SAYLEAST
 
 ; A knock in a level where that loses: say so, and deal it again when
 ; that has been said.
@@ -278,23 +280,39 @@ SAY	LD	(SAYP),HL
 		LD	(SAYT),A
 		XOR	A
 		LD	(TLIVE),A
-		LD	(SAYQT),A
-		LD	(SAYQ2T),A
+		LD	(SAYQ+2),A
+		LD	(SAYQ+5),A
+		LD	(SAYQ+8),A
+		LD	(SAYQ+11),A
 		RET
 
 ; The seven patterns at HL for A tics, once what is being said, and
-; one other thing at most, have been.
-QSAY	PUSH	AF
-		LD	A,(SAYQT)
+; what is waiting, have been: four things may wait.  All kept.
+QSAY	PUSH	BC
+		PUSH	HL
+		LD	HL,SAYQ+2	;the first free place: its tics 0
+		LD	B,4
+QSAY1	LD	C,A
+		LD	A,(HL)
 		OR	A
-		JR	NZ,QSAY1
-		POP	AF
-		LD	(SAYQP),HL
-		LD	(SAYQT),A
+		LD	A,C
+		JR	Z,QSAY2
+		INC	HL
+		INC	HL
+		INC	HL
+		DJNZ	QSAY1
+		POP	HL		;no room: not said
+		POP	BC
 		RET
-QSAY1	POP	AF
-		LD	(SAYQ2P),HL
-		LD	(SAYQ2T),A
+QSAY2	LD	(HL),A
+		POP	BC		;the patterns
+		DEC	HL
+		LD	(HL),B
+		DEC	HL
+		LD	(HL),C
+		LD	H,B
+		LD	L,C
+		POP	BC
 		RET
 
 ; D: the time since the deal, counting on while it shows, then the
@@ -311,6 +329,123 @@ FMTNOW	LD	HL,(TSECS)
 		LD	DE,TBUF
 		LD	A,P_T
 		JP	FMTIME
+
+; A: the track's levels turned over, or back, and which it is now.
+INVTOG	LD	A,(INVERT)
+		XOR	1
+		LD	(INVERT),A
+		LD	HL,M_INVERT
+		JR	NZ,INVTOG1
+		LD	HL,M_PLAIN
+INVTOG1	LD	A,45
+		JP	SAY
+
+; 5: the fuel since the deal, counting on while it shows, then the
+; level's least.
+SAYFUEL	CALL	FFNOW
+		LD	HL,FBUF
+		LD	A,90
+		CALL	SAY
+		LD	A,2
+		LD	(TLIVE),A
+		CALL	BESTFAT
+		JP	SAYLEAST
+FFNOW	CALL	FUELNOW
+		LD	DE,FBUF
+		XOR	A
+		JP	FMTFUEL
+
+; HL = the fuel since the deal: FUELA in 4096ths, 65535 at most.
+FUELNOW	LD	A,(FUELA+3)
+		CP	10H
+		JR	C,FUELN1
+		LD	HL,0FFFFH
+		RET
+FUELN1	PUSH	BC
+		LD	HL,(FUELA+2)
+		LD	A,(FUELA+1)
+		LD	B,4
+FUELN2	ADD	A,A
+		ADC	HL,HL
+		DJNZ	FUELN2
+		POP	BC
+		RET
+
+; HL = where this level's least fuel is kept.
+BESTFAT	LD	A,(LEVEL)
+		ADD	A,A
+		LD	E,A
+		LD	D,0
+		LD	HL,BESTF
+		ADD	HL,DE
+		RET
+
+; The least fuel kept at HL, said after what is being said: bF   98.
+; Nothing if there is none yet.
+SAYLEAST	LD	E,(HL)
+		INC	HL
+		LD	D,(HL)
+		LD	A,D
+		OR	E
+		RET	Z
+		EX	DE,HL
+		LD	DE,LBUF
+		LD	A,P_B
+		CALL	FMTFUEL
+		LD	HL,LBUF
+		LD	A,90
+		JP	QSAY
+
+; HL fuel as seven patterns at DE: the pattern A (b for the least yet,
+; or 0), F, and the fuel, 9999 at most: bF  142.
+FMTFUEL	LD	(DE),A
+		INC	DE
+		LD	A,P_F
+		LD	(DE),A
+		INC	DE
+		XOR	A
+		LD	(DE),A
+		INC	DE
+		PUSH	DE
+		EX	DE,HL
+		LD	HL,9999
+		OR	A
+		SBC	HL,DE
+		EX	DE,HL
+		POP	DE
+		JR	NC,FMTF1
+		LD	HL,9999
+FMTF1	LD	BC,1000
+		CALL	FDIG
+		LD	BC,100
+		CALL	FDIG
+		LD	BC,10
+		CALL	FDIG
+		LD	A,L
+		CALL	DIGIT
+		LD	(DE),A
+		RET
+; The figure of HL in BCs at DE, HL left the rest: blank while it and
+; the figures before it are 0.
+FDIG	XOR	A
+FDIG1	OR	A
+		SBC	HL,BC
+		JR	C,FDIG2
+		INC	A
+		JR	FDIG1
+FDIG2	ADD	HL,BC
+		OR	A
+		JR	NZ,FDIG3
+		DEC	DE
+		LD	A,(DE)
+		INC	DE
+		OR	A
+		JR	Z,FDIG4		;a leading 0: blank
+		XOR	A
+FDIG3	CALL	DIGIT
+FDIG4	LD	(DE),A
+		INC	DE
+		RET
 
 ; HL = where this level's best time is kept.
 BESTAT	LD	A,(LEVEL)
@@ -529,7 +664,8 @@ DONE1	LD	DE,(TSECS)
 		CALL	FMTIME
 		LD	HL,TBUF
 		LD	A,115
-		JP	QSAY
+		CALL	QSAY
+		JR	DONEF
 DONE2	PUSH	HL
 		LD	HL,(TSECS)
 		LD	DE,TBUF
@@ -539,7 +675,46 @@ DONE2	PUSH	HL
 		LD	A,90
 		CALL	QSAY
 		POP	HL
-		JP	SAYBEST
+		CALL	SAYBEST
+DONEF	CALL	BESTFAT		;then the fuel: bF if it is the level's least
+		LD	E,(HL)		;yet, kept; F if not, and the least after it
+		INC	HL
+		LD	D,(HL)
+		DEC	HL
+		LD	A,D
+		OR	E
+		JR	Z,DONEF1	;no least yet
+		PUSH	HL
+		CALL	FUELNOW
+		EX	DE,HL
+		SCF			;the least less the fuel less 1: carry
+		SBC	HL,DE		;unless this took less
+		POP	HL
+		JR	C,DONEF2
+DONEF1	PUSH	HL
+		CALL	FUELNOW
+		EX	DE,HL
+		POP	HL
+		LD	(HL),E
+		INC	HL
+		LD	(HL),D
+		CALL	FUELNOW
+		LD	DE,FBUF
+		LD	A,P_B
+		CALL	FMTFUEL
+		LD	HL,FBUF
+		LD	A,115
+		JP	QSAY
+DONEF2	PUSH	HL
+		CALL	FUELNOW
+		LD	DE,FBUF
+		XOR	A
+		CALL	FMTFUEL
+		LD	HL,FBUF
+		LD	A,90
+		CALL	QSAY
+		POP	HL
+		JP	SAYLEAST
 
 ; A turn level is done when nothing moves and the engine, with all
 ; three cars coupled, stands wholly on the loop facing anticlockwise:

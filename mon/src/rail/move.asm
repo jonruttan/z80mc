@@ -48,6 +48,7 @@ MOVE0A	OR	A
 		JP	P,MOVE3	;as fast as asked
 		CALL	ACCEL
 		ADD	HL,DE
+		CALL	FUELUP
 		JR	MOVE3
 MOVE1	NEG		;towards the tail
 		CALL	WANTED
@@ -62,6 +63,7 @@ MOVE1	NEG		;towards the tail
 		CALL	ACCEL
 		OR	A
 		SBC	HL,DE
+		CALL	FUELUP
 		JR	MOVE3
 MOVE2	OR	A
 		SBC	HL,DE
@@ -176,6 +178,49 @@ WANTED	PUSH	HL
 		INC	HL
 		LD	D,(HL)
 		POP	HL
+		RET
+
+; The engine has pulled this tic: its work, the pull times the speed
+; HL, into FUELA, while the puzzle is open.  The pull is 256 at most.
+; All kept.
+FUELUP	PUSH	AF
+		PUSH	HL
+		PUSH	DE
+		PUSH	BC
+		LD	A,(SOLVED)
+		OR	A
+		JR	NZ,FUELUP9
+		BIT	7,H
+		CALL	NZ,NEGHL
+		LD	A,(PULL+1)	;256: the speed as it is
+		OR	A
+		JR	NZ,FUELUP3
+		EX	DE,HL		;below: the speed times the pull, over 256
+		LD	HL,0
+		LD	C,L
+		LD	A,(PULL)
+		LD	B,8
+FUELUP1	ADD	HL,HL		;C:HL the product
+		RL	C
+		ADD	A,A
+		JR	NC,FUELUP2
+		ADD	HL,DE
+		JR	NC,FUELUP2
+		INC	C
+FUELUP2	DJNZ	FUELUP1
+		LD	L,H
+		LD	H,C
+FUELUP3	LD	DE,(FUELA)
+		ADD	HL,DE
+		LD	(FUELA),HL
+		JR	NC,FUELUP9
+		LD	HL,(FUELA+2)
+		INC	HL
+		LD	(FUELA+2),HL
+FUELUP9	POP	BC
+		POP	DE
+		POP	HL
+		POP	AF
 		RET
 
 ; DE = what the engine adds a tic to consist IX: the level's pull over

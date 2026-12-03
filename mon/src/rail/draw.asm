@@ -46,22 +46,25 @@ CLEAR2	LD	A,(SAYT)
 		LD	A,(REDEAL)	;said: a lost level is dealt again
 		OR	A
 		JP	NZ,NEWGAME
-		LD	A,(SAYQT)	;or the next thing waiting to be said
+		LD	A,(SAYQ+2)	;or the next thing waiting to be said
 		OR	A
 		RET	Z
 		LD	(SAYT),A
-		LD	HL,(SAYQP)
+		LD	HL,(SAYQ)
 		LD	(SAYP),HL
-		LD	HL,(SAYQ2P)
-		LD	(SAYQP),HL
-		LD	A,(SAYQ2T)
-		LD	(SAYQT),A
+		LD	HL,SAYQ+3
+		LD	DE,SAYQ
+		LD	BC,9
+		LDIR
 		XOR	A
-		LD	(SAYQ2T),A
+		LD	(SAYQ+11),A
 		LD	(TLIVE),A
-CLEAR2A	LD	A,(TLIVE)	;the time, D's, kept up to date
-		OR	A
-		CALL	NZ,FMTNOW
+CLEAR2A	LD	A,(TLIVE)	;D's time, or 5's fuel, kept up to date
+		DEC	A
+		CALL	Z,FMTNOW
+		LD	A,(TLIVE)
+		CP	2
+		CALL	Z,FFNOW
 		LD	HL,(SAYP)
 CLEAR3	LD	A,1
 		LD	(TEXTON),A
@@ -552,7 +555,16 @@ SEGS2		OR	A		;empty track shows at level 1, unless it
 SEGS2A		OR	A
 		JR	Z,SEGS4
 SEGS3		LD	A,1
-SEGS4		LD	C,A
+SEGS4		OR	A		;inverted: levels 1-15 shown as 15-1, so the
+		JR	Z,SEGS4A	;track is bright and the stock dark; what is
+		LD	C,A		;dark stays dark
+		LD	A,(INVERT)
+		OR	A
+		LD	A,C
+		JR	Z,SEGS4A
+		LD	A,16
+		SUB	C
+SEGS4A		LD	C,A
 		POP	AF
 		PUSH	AF
 		CALL	SEGAT
