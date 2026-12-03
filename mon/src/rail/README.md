@@ -56,6 +56,7 @@ To put cars in a siding:
 | 1, 3 | throw the left points, the right points |
 | 8 | uncouple the car farthest from the engine |
 | C | the next view; it says which |
+| A | invert: the track bright and the stock dark, saying `InuErt`; again goes back, saying `PLAIn` |
 | B | the level dealt again, with a new draw of the cars; the clock starts again |
 | D | the time since the deal, counting on while it shows, then the level's best |
 | 5 | the fuel since the deal, counting on while it shows, then the level's least |
@@ -92,6 +93,12 @@ Left to right:
 
 The engine shows at full in all of them. Empty track glows at the
 lowest level: the loop always, a siding while its points are set for it.
+
+A inverts the display in any view: each lit segment's level 1-15 is
+shown as 15-1, so empty track is at full, the engine at the lowest, a
+light car brighter than a heavy one. What is dark stays dark, so a
+siding still lights only while its points are set for it. It lasts
+through deals and levels until A again.
 
 ## Levels
 

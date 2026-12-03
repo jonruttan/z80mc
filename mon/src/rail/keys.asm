@@ -330,6 +330,16 @@ FMTNOW	LD	HL,(TSECS)
 		LD	A,P_T
 		JP	FMTIME
 
+; A: the track's levels turned over, or back, and which it is now.
+INVTOG	LD	A,(INVERT)
+		XOR	1
+		LD	(INVERT),A
+		LD	HL,M_INVERT
+		JR	NZ,INVTOG1
+		LD	HL,M_PLAIN
+INVTOG1	LD	A,45
+		JP	SAY
+
 ; 5: the fuel since the deal, counting on while it shows, then the
 ; level's least.
 SAYFUEL	CALL	FFNOW

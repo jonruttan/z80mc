@@ -90,6 +90,7 @@ BESTF	DS	26	;each level's least fuel (NLEV of them); 0, none yet
 FBUF	DS	7	;fuel, as patterns
 LBUF	DS	7	;a least fuel
 TUP	DS	1	;working out the land: 1, the last segment was an upright
+INVERT	DS	1	;1: the track's levels turned over, bright track, dark stock
 
 VARSEND
 		DS	64

@@ -10,7 +10,7 @@ with `RAIL.HEX` at the SD menu, or `G8000` after loading; F+E leaves.
 ## The keys
 
 ```
- 7 level -      8 uncouple     9 level +      A -
+ 7 level -      8 uncouple     9 level +      A invert
  4 throttle -   5 fuel         6 throttle +   B deal again
  1 left points  2 brake        3 right points C next view
  0 coast        F figures      E (F+E: leave) D time
@@ -24,6 +24,7 @@ with `RAIL.HEX` at the SD menu, or `G8000` after loading; F+E leaves.
 | 1 / 3 | Throw the left / right points |
 | 8 | Uncouple the car farthest from the engine |
 | C | The next view; it says which |
+| A | Invert: track bright, stock dark (`InuErt`); again for `PLAIn` |
 | B | The level dealt again, a new draw; the clock starts again |
 | D | The time since the deal, counting on; then the level's best |
 | 5 | The fuel since the deal, counting on; then the level's least |
@@ -70,6 +71,9 @@ trAin  GoAL  HiLLS  routE  coUPLE
 | `HiLLS` | The track by height |
 | `routE` | The way ahead; bright as far as the train would coast |
 | `coUPLE` | The engine's own cars bright, loose stock dim |
+
+A turns any view over: empty track full, the engine dimmest, the cars
+between. It stays until A again.
 
 ## The levels
 

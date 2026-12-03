@@ -65,7 +65,7 @@ class Card:
 
 k = Card(); m = k.c.m
 FONT = {0x5F:'0',0x48:'1',0x3B:'2',0x79:'3',0x6C:'4',0x75:'5',0x77:'6',0x58:'7',0x7F:'8',0x7C:'9',0x6B:'d',0x63:'o',0x62:'n',0x37:'E',
-        0x57:'G',0x7E:'A',0x07:'L',0x27:'t',0x22:'r',0x40:'i',0x66:'h',0x67:'b',0x6E:'H',0x43:'u',0x23:'c',0x4F:'U',0x3E:'P',0x36:'F',0:' '}
+        0x57:'G',0x7E:'A',0x07:'L',0x27:'t',0x22:'r',0x40:'i',0x66:'h',0x67:'b',0x6E:'H',0x43:'u',0x23:'c',0x4F:'U',0x3E:'P',0x36:'F',0x06:'I',0:' '}
 def text():
     pg = k.b('FRONT') << 8
     return ''.join(FONT.get(m[pg + c] & 0x7F, '?') for c in range(7)).rstrip()
@@ -177,6 +177,18 @@ names = []
 for i in range(5): k.press(12); names.append(text())
 assert names == ['GoAL', 'HiLL5', 'routE', 'coUPLE', 'trAin'], names     # S and 5 are one pattern
 ok('C goes round the five views and names each')
+
+def picture(): return [[level(c, b) for b in range(7)] for c in range(7)]
+k.tick(50); before = picture(); lamps = m[(k.b('FRONT') << 8) + 7]
+k.press(10); said = text(); k.tick(50); after = picture()
+assert said == 'InuErt', said
+assert after == [[16 - v if v else 0 for v in col] for col in before], (before, after)
+assert after[4][4] == 1 and any(v == 15 for col in after for v in col), 'the engine is not dim, or no track bright'
+k.press(10); said = text(); k.tick(50)
+assert said == 'PLAIn' and picture() == before, (said, picture())
+k.press(10); k.press(11); k.tick(50); assert k.b('INVERT') == 1 and picture()[4][4] == 1, 'a deal undid the inverting'
+k.press(10); k.tick(50)
+ok('A turns the track bright and the stock dark, and back; a deal keeps it')
 
 notch(4); run(60, 'ahead')
 k.F = True; k.tick(3); t = text(); k.F = False; k.tick(2)

@@ -15,6 +15,7 @@
 ;	1, 3	throw the left points, the right points
 ;	8	uncouple the car farthest from the engine
 ;	C	the next view; it says which
+;	A	invert: the track bright, the stock dark; again, back
 ;	D	the time since the deal, then the level's best
 ;	B	the level dealt again
 ;	7, 9	the level before, the next; it says which
@@ -74,7 +75,8 @@
 ;		next buffer or vehicle, seven and a half segments
 ;		at most
 ;	coUPLE	the engine's own cars bright, loose stock dim
-; The engine shows at full in all of them.
+; The engine shows at full in all of them.  A turns any of them over:
+; each lit segment's level 1-15 shown as 15-1, dark kept dark.
 ;
 ; The levels.  A level is a record of data (LEVELS, in data.asm): its
 ; layout, where the stock starts, the goal, what each vehicle weighs, how hard the

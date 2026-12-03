@@ -555,7 +555,16 @@ SEGS2		OR	A		;empty track shows at level 1, unless it
 SEGS2A		OR	A
 		JR	Z,SEGS4
 SEGS3		LD	A,1
-SEGS4		LD	C,A
+SEGS4		OR	A		;inverted: levels 1-15 shown as 15-1, so the
+		JR	Z,SEGS4A	;track is bright and the stock dark; what is
+		LD	C,A		;dark stays dark
+		LD	A,(INVERT)
+		OR	A
+		LD	A,C
+		JR	Z,SEGS4A
+		LD	A,16
+		SUB	C
+SEGS4A		LD	C,A
 		POP	AF
 		PUSH	AF
 		CALL	SEGAT
