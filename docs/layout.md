@@ -90,6 +90,10 @@ or the SD card's loader starts. The reset button brings the EPROM back.
 
 `cpm/src/cd/Makefile` builds with M80 and L80 under a CP/M emulator.
 
+`sh tools/src/sdcard/sdcard.sh` builds the programs and the firmware
+and copies them to the SD card; [sdcard.md](sdcard.md) says what goes
+there and what to type on the card.
+
 The handbook in `docs/handbook/` becomes the front panel's HELP outline
 with awk; `docs/handbook/README.md` says more:
 
